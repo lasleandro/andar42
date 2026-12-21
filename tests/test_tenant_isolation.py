@@ -183,8 +183,12 @@ def test_rls_application_role_owns_no_table(pg_engine):
     assert owned == []
 
 
-@pytest.mark.parametrize("statement", ["UPDATE audit_events SET action = 'tenant.renamed'", "DELETE FROM audit_events"])
-def test_trail_application_role_cannot_change_or_remove_events(pg_engine, two_tenants, statement):
+@pytest.mark.parametrize("statement", [
+    "UPDATE audit_events SET action = 'tenant.renamed'", "DELETE FROM audit_events",
+    "UPDATE flow_versions SET title = 'changed'", "DELETE FROM flow_versions",
+])
+def test_write_once_tables_application_role_cannot_change_or_remove_rows(pg_engine, two_tenants, statement):
+    """The trail is append-only, and a published flow version is never changed (a correction is a new version)."""
     with Session(pg_engine) as db, db.begin():
         set_tenant_context(db, two_tenants[0])
         with pytest.raises(DBAPIError, match="permission denied"):

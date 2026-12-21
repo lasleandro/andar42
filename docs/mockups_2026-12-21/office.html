@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Escritório</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  .desks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 16px; }
+  .desk { display: flex; flex-direction: column; border: 1px solid var(--line); border-top: 4px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
+  .desk.state-data { border-top-color: var(--blue); }
+  .desk.state-approval { border-top-color: var(--violet); }
+  .desk.state-failure { border-top-color: var(--danger); background: linear-gradient(180deg, var(--danger-soft), var(--surface) 40%); }
+  .desk.state-free { border-top-color: var(--success); }
+  .desk.is-receiving { animation: pulse 1.6s ease-out 2; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(25, 103, 88, .45); } 100% { box-shadow: 0 0 0 14px rgba(25, 103, 88, 0); } }
+  .desk-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 8px; }
+  .desk-head h3 { flex: 1; margin: 0; font-size: 14px; }
+  .desk-counts { display: flex; gap: 14px; padding: 0 14px 10px; color: var(--ink-muted); font-size: 12px; }
+  .desk-counts strong { color: var(--ink); font-size: 18px; margin-right: 3px; }
+  .desk-tasks { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .desk-tasks li { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-alt); }
+  .desk-tasks li > span:not(.badge), .desk-tasks li > a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk-people { display: flex; align-items: center; gap: 6px; margin-top: auto; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 12px; }
+  .desk-people .avatar { width: 24px; height: 24px; font-size: 10px; margin-left: -8px; border: 2px solid var(--surface); }
+  .desk-people .avatar:first-child { margin-left: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; }
+  .my-task { display: grid; gap: 4px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .my-task:last-child { border-bottom: 0; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<header class="global-header">
+  <div class="brand"><button class="app-launcher" aria-label="Aplicativos"><svg class="i"><use href="#i-grid"/></svg></button><span class="brand-mark"><svg class="i"><use href="#i-building"/></svg></span>Andar 42</div>
+  <div class="global-search"><svg class="i"><use href="#i-search"/></svg><span>Buscar casos, processos, partes, tarefas…</span><span class="kbd">/</span></div>
+  <div class="header-tools">
+    <span class="office-pill"><svg class="i i-sm"><use href="#i-building"/></svg>Escritório de demonstração<svg class="i i-sm"><use href="#i-chevron"/></svg></span>
+    <button class="tool-button" aria-label="Ajuda"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="tool-button" aria-label="Alertas"><svg class="i"><use href="#i-bell"/></svg><span class="tool-badge">2</span></button>
+    <a class="tool-button" href="connectors.html" aria-label="Configurações"><svg class="i"><use href="#i-settings"/></svg></a>
+    <span class="avatar">AD</span>
+  </div>
+</header>
+<nav class="app-nav" aria-label="Áreas">
+  <span class="app-name">Ofícios</span>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-home"/></svg>Início</a>
+  <a class="app-tab is-current" href="office.html"><svg class="i"><use href="#i-building"/></svg>Escritório</a>
+  <a class="app-tab" href="tasks.html"><svg class="i"><use href="#i-inbox"/></svg>Tarefas<span class="count">5</span></a>
+  <a class="app-tab" href="case.html"><svg class="i"><use href="#i-briefcase"/></svg>Casos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-calendar"/></svg>Prazos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-heart"/></svg>Saúde<span class="count" style="color:var(--danger);background:var(--danger-soft)">3</span></a>
+</nav>
+
+<main class="page">
+  <div class="card">
+    <div class="page-header">
+      <span class="icon-tile lg"><svg class="i i-lg"><use href="#i-building"/></svg></span>
+      <div><div class="kicker">Escritório · Projeto Ofícios</div><h1>O trabalho de hoje, mesa por mesa</h1></div>
+      <div class="actions">
+        <div class="btn-group"><a class="btn" href="tasks.html"><svg class="i"><use href="#i-list"/></svg>Lista</a><a class="btn primary" href="office.html"><svg class="i"><use href="#i-kanban"/></svg>Escritório</a><a class="btn" href="network.html"><svg class="i"><use href="#i-users"/></svg>Rede</a></div>
+        <button class="btn"><svg class="i"><use href="#i-refresh"/></svg>Atualizado há 12 s</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="metrics" style="margin:16px 0">
+    <div class="card metric"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-inbox"/></svg></span><div><div class="value">5</div><div class="label">Tarefas abertas</div></div></div>
+    <div class="card metric"><span class="icon-tile tile-warning"><svg class="i"><use href="#i-clock"/></svg></span><div><div class="value">1</div><div class="label">Vencem hoje</div></div></div>
+    <div class="card metric"><span class="icon-tile tile-danger"><svg class="i"><use href="#i-alert"/></svg></span><div><div class="value">1</div><div class="label">Caso parado</div></div></div>
+    <div class="card metric"><span class="icon-tile tile-success"><svg class="i"><use href="#i-check"/></svg></span><div><div class="value">3</div><div class="label">Respondidos esta semana</div></div></div>
+  </div>
+
+  <div class="page-grid">
+    <section class="card" aria-label="Mesas do escritório">
+      <div class="card-header"><span class="icon-tile"><svg class="i"><use href="#i-building"/></svg></span><h2>Mesas</h2>
+        <div class="legend"><span class="badge info">Aguardando dados</span><span class="badge violet">Aguardando aprovação</span><span class="badge bad">Com falha</span><span class="badge ok">Livre</span></div></div>
+      <div class="desks">
+        <article class="desk state-data">
+          <div class="desk-head"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-inbox"/></svg></span><h3>Recepção</h3><span class="badge info">Aguardando dados</span></div>
+          <div class="desk-counts"><span><strong>1</strong>tarefa</span><span><strong>0</strong>atrasadas</span></div>
+          <ul class="desk-tasks"><li><svg class="i i-sm"><use href="#i-user"/></svg><span>Triagem: Maria Silva (2 casos possíveis)</span><span class="badge warn">8 h</span></li></ul>
+          <div class="desk-people"><span class="avatar">AD</span><span class="avatar">CR</span>Controladoria</div>
+        </article>
+        <article class="desk state-data is-receiving">
+          <div class="desk-head"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-scale"/></svg></span><h3>Cadastro</h3><span class="badge info">Aguardando dados</span></div>
+          <div class="desk-counts"><span><strong>1</strong>tarefa</span><span><strong>0</strong>atrasadas</span></div>
+          <ul class="desk-tasks"><li><svg class="i i-sm"><use href="#i-shield"/></svg><span>Conflito: Empresa Alfa Ltda</span><span class="badge ok">1 d</span></li></ul>
+          <div class="desk-people"><span class="avatar">AD</span>Conflitos</div>
+        </article>
+        <article class="desk state-failure">
+          <div class="desk-head"><span class="icon-tile tile-danger"><svg class="i"><use href="#i-folder"/></svg></span><h3>Arquivo</h3><span class="badge bad">Com falha</span></div>
+          <div class="desk-counts"><span><strong>0</strong>tarefas</span><span><strong>1</strong>parado</span></div>
+          <ul class="desk-tasks"><li><svg class="i i-sm" style="color:var(--danger)"><use href="#i-pause"/></svg><span>0008888-40.2026: Drive pausado</span><a href="connectors.html" class="small">Ver</a></li></ul>
+          <div class="desk-people"><span class="avatar">CR</span>Controladoria</div>
+        </article>
+        <article class="desk state-data">
+          <div class="desk-head"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-calendar"/></svg></span><h3>Controladoria</h3><span class="badge info">Aguardando dados</span></div>
+          <div class="desk-counts"><span><strong>1</strong>tarefa</span><span><strong>0</strong>atrasadas</span></div>
+          <ul class="desk-tasks"><li><svg class="i i-sm"><use href="#i-calendar"/></svg><span>Confirmar prazos: 0007777-30.2026</span><span class="badge warn">4 h</span></li></ul>
+          <div class="desk-people"><span class="avatar">AD</span><span class="avatar">CR</span>Controladoria</div>
+        </article>
+        <article class="desk state-data">
+          <div class="desk-head"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-pen"/></svg></span><h3>Assistência</h3><span class="badge info">Aguardando dados</span></div>
+          <div class="desk-counts"><span><strong>1</strong>tarefa</span><span><strong>0</strong>atrasadas</span></div>
+          <ul class="desk-tasks"><li><svg class="i i-sm"><use href="#i-file"/></svg><span>Redigir minuta: 0005555-20.2026</span><span class="badge ok">8 h</span></li></ul>
+          <div class="desk-people"><span class="avatar">BT</span><span class="avatar">AD</span>Redação</div>
+        </article>
+        <article class="desk state-approval">
+          <div class="desk-head"><span class="icon-tile tile-violet"><svg class="i"><use href="#i-send"/></svg></span><h3>Secretaria</h3><span class="badge violet">Aguardando aprovação</span></div>
+          <div class="desk-counts"><span><strong>1</strong>tarefa</span><span><strong>0</strong>atrasadas</span></div>
+          <ul class="desk-tasks"><li><svg class="i i-sm"><use href="#i-send"/></svg><a href="case.html"><span>Aprovar envio: 0004321-10.2026</span></a><span class="badge ok">8 h</span></li></ul>
+          <div class="desk-people"><span class="avatar">AD</span>Aprovação externa</div>
+        </article>
+      </div>
+      <div class="card-footer muted small">Um caso passou de Recepção para Cadastro há 20 s.</div>
+    </section>
+
+    <aside class="stack">
+      <section class="card">
+        <div class="card-header"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-inbox"/></svg></span><h3>Minhas tarefas</h3><a href="tasks.html" class="small">Ver todas</a></div>
+        <div class="my-task"><div class="spread"><strong>Confirmar prazos</strong><span class="badge warn">vence em 4 h</span></div><span class="muted small">0007777-30.2026 · 11ª Vara do Trabalho</span></div>
+        <div class="my-task"><div class="spread"><strong>Aprovar envio</strong><span class="badge ok">em dia</span></div><span class="muted small">0004321-10.2026 · 1ª Vara Cível</span></div>
+        <div class="my-task"><div class="spread"><strong>Triagem da entrada</strong><span class="badge ok">em dia</span></div><span class="muted small">Maria Silva · planilha de liberações</span></div>
+      </section>
+      <section class="card">
+        <div class="card-header"><span class="icon-tile tile-danger"><svg class="i"><use href="#i-heart"/></svg></span><h3>Saúde do projeto</h3><span class="badge bad">3 problemas</span></div>
+        <div class="card-body stack" style="gap:10px">
+          <div class="row"><svg class="i" style="color:var(--warning)"><use href="#i-pause"/></svg><span style="flex:1">Google Workspace pausado</span><a href="connectors.html" class="small">Abrir</a></div>
+          <div class="row"><svg class="i" style="color:var(--danger)"><use href="#i-key"/></svg><span style="flex:1">Sem chave do modelo</span><a href="connectors.html" class="small">Abrir</a></div>
+          <div class="row"><svg class="i" style="color:var(--danger)"><use href="#i-alert"/></svg><span style="flex:1">1 caso parado no Arquivo</span><a href="#" class="small">Abrir</a></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

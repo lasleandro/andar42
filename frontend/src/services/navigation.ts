@@ -2,3 +2,8 @@
 export function reloadPage(): void {
   window.location.reload()
 }
+
+/** Open another page of the app in place of this one (the back button skips this one). */
+export function replacePage(path: string): void {
+  window.location.replace(path)
+}

@@ -31,6 +31,13 @@
   --color-peach: #ffedcd;
   --color-sky: #dbe9fc;
 
+  /* The commercial proposal's look (v4): navy headings on cream, mint panels, and the three roles of a desk:
+     the platform's agents (accent on mint-soft), the AI agents (ai on ai-soft), the office's team (warning on peach). */
+  --color-navy: #1d3a4f;
+  --color-mint-soft: #e3f2ed;
+  --color-ai: #6b4fbb;
+  --color-ai-soft: #eee9fa;
+
   --radius-control: 0.75rem;
   --radius-panel: 1.5rem;
 

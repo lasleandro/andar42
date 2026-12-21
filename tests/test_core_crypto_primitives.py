@@ -27,3 +27,9 @@ def test_password_hash_verifies_and_garbage_hash_is_a_refusal_not_an_error():
     assert not passwords.verify_password("wrong", hashed)
     for bad in (None, "", "not-a-bcrypt-hash", "$2b$12$short"):
         assert passwords.verify_password("x", bad) is False
+
+
+def test_content_digest_ignores_key_order_and_sees_one_changed_character():
+    assert tokens.content_digest({"a": 1, "b": "ofício"}) == tokens.content_digest({"b": "ofício", "a": 1})
+    assert tokens.content_digest({"a": 1, "b": "ofício"}) != tokens.content_digest({"a": 1, "b": "ofícios"})
+    assert len(tokens.content_digest([])) == 64

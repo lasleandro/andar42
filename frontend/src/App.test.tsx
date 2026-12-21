@@ -25,7 +25,7 @@ describe('application shell', () => {
   it('renders in Brazilian Portuguese by default', async () => {
     answerHealth(200, { status: 'ready' })
     renderApp()
-    expect(screen.getByRole('heading', { level: 1, name: 'Andar 42' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Andar 42' })).toBeTruthy()
     expect(screen.getByRole('banner').textContent).toContain('Início')
     expect(screen.getByRole('combobox', { name: 'Idioma da interface' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Status da plataforma' })).toBeTruthy()
@@ -37,7 +37,7 @@ describe('application shell', () => {
     window.localStorage.setItem('andar42.ui.locale', 'en-US')
     answerHealth(200, { status: 'ready' })
     renderApp()
-    expect(screen.getByRole('heading', { level: 1, name: 'Andar 42' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Andar 42' })).toBeTruthy()
     expect(screen.getByRole('banner').textContent).toContain('Home')
     expect(screen.getByRole('combobox', { name: 'Interface language' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Platform status' })).toBeTruthy()
@@ -63,7 +63,7 @@ describe('platform status card', () => {
   it('asks the readiness endpoint once and shows that the platform is ready', async () => {
     const fetchMock = answerHealth(200, { status: 'ready' })
     renderApp()
-    expect(screen.getByText('Verificando…')).toBeTruthy()
+    expect(await screen.findByText('Verificando…')).toBeTruthy()
     expect(await screen.findByText('Pronta')).toBeTruthy()
     expect(screen.getByText('A plataforma está pronta para uso.')).toBeTruthy()
     const healthCalls = fetchMock.mock.calls.filter(([path]) => path === '/health/ready')

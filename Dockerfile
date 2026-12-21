@@ -50,6 +50,7 @@ RUN python /tmp/check_runtime_tls_stack.py && rm /tmp/check_runtime_tls_stack.py
 
 COPY alembic.ini ./alembic.ini
 COPY backend/ ./backend/
+COPY templates/ ./templates/
 # Served by the API (APP_ROLE=web).
 COPY --from=frontend-builder /build/frontend/dist ./frontend/dist/
 COPY --chmod=0555 deploy/startup.sh /app/startup.sh

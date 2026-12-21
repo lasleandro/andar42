@@ -15,6 +15,8 @@ container_registry = {
 
 app_service_plan_sku = "B2"
 worker_enabled       = false
+# Kognita's address for the worker alerts (heartbeat stopped, timer overdue). Empty: no alerts.
+alert_email          = ""
 
 network = {
   address_space                = ["10.43.0.0/16"]

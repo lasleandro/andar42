@@ -1,0 +1,96 @@
+# The "Ofícios e controladoria" project template (roadmap FC4 step 6). Generic for law offices: an installation maps
+# its own spreadsheet columns to these field names (sheet bindings) and points at its own Drive folder.
+key: oficios
+version: "1"
+name: Ofícios e controladoria
+# Codes of the cases this template opens: PREFIX-YEAR-NUMBER.
+case_prefix: OF
+# The flow started for every new entry.
+intake_flow: oficio_intake
+# Drive: the subfolders of every case folder, and where the originals go.
+folders:
+  subfolders: [Originais, Minutas, Respostas]
+  originals: Originais
+# How an entry is linked to a case: by the process number (the CNJ unified numbering), found in the entry's
+# `reference` field or in a message's subject and text; otherwise a party name already on a case is a doubt.
+link:
+  reference_pattern: '\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b'
+# The fields an intake spreadsheet row may carry, and the fields written to the register row of a case.
+intake_fields: [reference, party_name, party_document, summary]
+register_fields: [case_code, reference, title, folder]
+# What the model reads from a case's ofício (FC5). Each value goes to a person before it counts; `required` fields
+# must be found in the original for the extraction to be complete.
+extraction:
+  instructions: |
+    Os documentos são ofícios judiciais ou administrativos recebidos por um escritório de advocacia, em português.
+    Extraia os campos pedidos tal como estão escritos no documento.
+  fields:
+    - {name: reference, description: "Número do processo, no formato CNJ (NNNNNNN-DD.AAAA.J.TR.OOOO)", required: true}
+    - {name: issuer, description: "Órgão, vara ou juízo que expediu o ofício", required: true}
+    - {name: oficio_number, description: "Número do ofício", required: false}
+    - {name: request, description: "O que o ofício pede ao destinatário, em uma frase", required: true}
+    - {name: response_term, description: "Prazo para responder, como escrito (por exemplo: 10 dias, 48 horas)", required: true}
+    - {name: term_start, description: "A partir de quando o prazo corre, como escrito, se o ofício disser", required: false}
+# The three clocks of the controladoria (FC5). Every date here is a suggestion: a person confirms each one, or says
+# why it does not apply. The margins are this template's default policy until the office's rules (D-11) replace them;
+# the holidays are installation data (the project's `holidays` setting).
+deadlines:
+  policy_version: "default-1"
+  timezone: America/Sao_Paulo
+  # Received after this hour, or on a day without business: counts as received on the next business day.
+  cutoff: "18:00"
+  # How "dias" is counted when the document does not say.
+  default_day_unit: business_days
+  units: {"dias úteis": business_days, "dias uteis": business_days, "dias corridos": calendar_days, "dias": default, "horas": hours}
+  # The extracted field that holds the term, and the one that holds its start, when the document gives it.
+  term_field: response_term
+  # A case whose filing deadline is closer than this is at the limit: an urgent alert to the holder role at once.
+  urgent_within_hours: 48
+  kinds:
+    - {name: protocolo, title: Protocolo, from: term}
+    - {name: cliente, title: Cliente, business_days_before: 4}
+    - {name: interno, title: Interno, business_days_before: 2}
+# Alerts (FC5). Before each confirmed deadline, the people of the role that holds it are alerted; a case at the limit
+# alerts the holder role at once, with a short window to acknowledge. An alert not acknowledged in time goes to the
+# substitute role, once. The texts carry the case code, the kind and the date only: never a party name or a subject.
+alerts:
+  milestones_hours_before: [48, 4]
+  holder_role: controladoria
+  substitute_role: project_admin
+  ack_within_minutes: {milestone: 240, urgent: 30}
+  date_format: "%d/%m/%Y %H:%M"
+  texts:
+    milestone: "Prazo {kind} do caso {code}"
+    urgent: "Caso {code} chegou no limite do prazo"
+    due: "Vence em {date}"
+    open: "Abrir no Andar 42"
+    acknowledge: "Ciente"
+    acknowledged: "Ciência registrada."
+    email_footer: "Este aviso não traz dados do caso. Abra o Andar 42 para ver os detalhes e registrar a ciência."
+# Drafting (FC5). The office's Google Docs template (the project's `draft_template_document_id` setting) is copied
+# into the case's drafts folder and its `{{name}}` placeholders filled from the case, its confirmed deadlines and the
+# fields found in the ofício. A placeholder with no source gets the marker, which the lawyer must replace before the
+# draft goes to review. The answer goes to the sender of the ofício, in its thread, as a PDF of the approved draft.
+drafting:
+  template_setting: draft_template_document_id
+  folder: Minutas
+  message_class: resposta_oficio
+  writer_role: redacao
+  name: "Minuta {code}"
+  placeholders:
+    codigo: case.code
+    processo: field.reference
+    orgao: field.issuer
+    numero_oficio: field.oficio_number
+    pedido: field.request
+    prazo: field.response_term
+    data_protocolo: deadline.protocolo
+  unsourced_marker: "[PREENCHER: {name}]"
+  date_format: "%d/%m/%Y"
+  subject: "Re: {subject}"
+  cover: "Segue em anexo a resposta ao ofício."
+  attachment_name: "Resposta {code}.pdf"
+# Providências (FC5): the follow-up tasks a confirmed send creates, by class of message. A send made by hand and
+# recorded by a person creates them too, marked as manual.
+follow_ups:
+  - {rule: retorno_oficio, message_class: resposta_oficio, title: "Acompanhar o retorno do ofício", role: controladoria, due_days: 10}

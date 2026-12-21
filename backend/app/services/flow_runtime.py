@@ -1,0 +1,197 @@
+"""The runtime of a run's nodes on the database: node activations, tasks, timers and effects (`flows/compiler.py`).
+
+Each method uses its own short transaction, bound to the run's tenant, and commits it before returning: what a node
+did is on disk before LangGraph records the step, so a node run again after a crash finds it. No external call is made
+inside a transaction.
+
+Effects follow `flows/effects.py`: for a protected capability, the approval's content fingerprint must equal the
+content's fingerprint now, and whoever approved must still hold the approval's role; the intent is committed before the call; a call without an answer is `unknown` and is never
+made again. A capability whose connection is not usable (`services/connections.py`) raises `ConnectionSuspended`
+before anything is written or called.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from ..core.database import set_tenant_context
+from ..flows.catalog import INTERNAL, Catalog
+from ..flows.definition import ConnectorCall, HumanTask, WaitTimer
+from ..flows.effects import (CallResult, ConnectionSuspended, Connector, EffectUncertain, LookupUnsupported,
+                             RecordingConnector)
+from ..models import FlowEffect, FlowRun, FlowTask, FlowTimer, NodeActivation
+from .audit import record_event
+from .connections import usable
+from .flow_tasks import open_task, still_holds
+
+#: Effect status to the outcome a connector node routes on.
+_OUTCOMES = {"done": "ok", "denied": "denied", "unknown": "unknown"}
+_ACTIONS = {"done": "flow.effect_executed", "denied": "flow.effect_denied", "unknown": "flow.effect_unknown"}
+
+
+def effect_key(tenant_id: int, run_id: int, node: str, visit: int) -> str:
+    """The idempotency key the provider receives: the same for every attempt of one visit of one node."""
+    return f"t{tenant_id}-r{run_id}-{node}-v{visit}"
+
+
+class DatabaseRuntime:
+    def __init__(self, sessions: Callable[[], Session], tenant_id: int, catalog: Catalog,
+                 connectors: Mapping[str, Connector], simulation: bool = False):
+        """In a `simulation`, every capability on a connection gets a recording connector (no external call) and
+        timers are due at once, so the run goes through its whole path; its effect rows are the list of what it would
+        have done. The platform's own actions (`INTERNAL`) and the capabilities that only read run as usual."""
+        self.sessions = sessions
+        self.tenant_id = tenant_id
+        self.catalog = catalog
+        self.simulation = simulation
+        self.connectors = ({name: connectors[name] if (capability.connection == INTERNAL or capability.reads)
+                            and name in connectors
+                            else RecordingConnector(capability.outputs)
+                            for name, capability in catalog.capabilities.items()} if simulation else connectors)
+
+    @contextmanager
+    def _tx(self) -> Iterator[Session]:
+        with self.sessions() as db:
+            set_tenant_context(db, self.tenant_id)
+            yield db
+            db.commit()
+
+    # ── Path and tasks ──────────────────────────────────────────────────────
+
+    def entered(self, run_id: int, node: str, visit: int) -> None:
+        with self._tx() as db:
+            db.execute(insert(NodeActivation).values(tenant_id=self.tenant_id, run_id=run_id, node=node, visit=visit,
+                                                     entered_at=datetime.now(timezone.utc))
+                       .on_conflict_do_nothing(constraint="uq_flow_node_activations_visit"))
+
+    def task(self, run_id: int, node: str, visit: int, spec: HumanTask, bound: dict[str, Any],
+             guards: dict[str, tuple[str, dict[str, Any]]]) -> str | None:
+        with self._tx() as db:
+            row = self._task(db, run_id, node, visit)
+            if row is not None:
+                return row.decision
+        for capability, _ in guards.values():
+            self._require_connection(run_id, capability)
+        content = {effect: self.connectors[capability].fingerprint(self.tenant_id, inputs)
+                   for effect, (capability, inputs) in guards.items()}
+        with self._tx() as db:
+            return open_task(db, db.get(FlowRun, run_id), node, visit, spec, bound, content).decision
+
+    def _task(self, db: Session, run_id: int, node: str, visit: int) -> FlowTask | None:
+        return db.query(FlowTask).filter(FlowTask.run_id == run_id, FlowTask.node == node,
+                                         FlowTask.visit == visit).one_or_none()
+
+    def timer(self, run_id: int, node: str, visit: int, spec: WaitTimer) -> bool:
+        """Set the timer of this visit once (its due time does not move on a second pass); True once it fired."""
+        with self._tx() as db:
+            now = datetime.now(timezone.utc)
+            db.execute(insert(FlowTimer).values(tenant_id=self.tenant_id, run_id=run_id, node=node, visit=visit,
+                                                due_at=now if self.simulation else now + spec.duration, created_at=now)
+                       .on_conflict_do_nothing(constraint="uq_flow_timers_visit"))
+            fired = db.scalar(select(FlowTimer.fired_at).where(FlowTimer.run_id == run_id, FlowTimer.node == node,
+                                                               FlowTimer.visit == visit))
+            return fired is not None
+
+    # ── Effects ─────────────────────────────────────────────────────────────
+
+    def _require_connection(self, run_id: int, capability: str) -> None:
+        """Raise `ConnectionSuspended` when the capability's connection may not be used now. A simulation calls
+        nothing outside, so it needs no connection."""
+        if self.simulation:
+            return
+        kind = self.catalog.capabilities[capability].connection
+        with self._tx() as db:
+            if not usable(db, db.get(FlowRun, run_id).project_id, kind):
+                raise ConnectionSuspended(kind)
+
+    def call(self, run_id: int, node: str, visit: int, spec: ConnectorCall, inputs: dict[str, Any]) -> tuple[str, dict]:
+        connector = self.connectors[spec.capability]
+        key = effect_key(self.tenant_id, run_id, node, visit)
+        with self._tx() as db:
+            effect = self._effect(db, run_id, node, visit)
+            if effect is not None and effect.status != "intended":
+                return _OUTCOMES[effect.status], effect.receipt.get("outputs", {})
+            resumed = effect is not None
+        self._require_connection(run_id, spec.capability)
+        if resumed:  # the worker died between the call and the receipt: ask the provider
+            settled = self._settle(connector, run_id, node, visit, spec, key)
+            if settled is not None:
+                return settled
+        receipt: dict[str, Any] = {"capability": spec.capability, "idempotency_key": key, "simulated": self.simulation}
+        if self.catalog.capabilities[spec.capability].protected:
+            refusal = self._check_approval(run_id, node, spec, connector, inputs, receipt)
+            if refusal is not None:
+                return self._finish(run_id, node, visit, spec, key, "denied", receipt | {"refusal": refusal})
+        if not resumed:
+            self._intend(run_id, node, visit, spec, key, receipt.get("approval_task_id"))
+        try:
+            result = connector.execute(self.tenant_id, key, inputs)
+        except EffectUncertain:
+            return self._finish(run_id, node, visit, spec, key, "unknown", receipt)
+        return self._finish_with(run_id, node, visit, spec, key, result, receipt)
+
+    def _effect(self, db: Session, run_id: int, node: str, visit: int) -> FlowEffect | None:
+        return db.query(FlowEffect).filter(FlowEffect.run_id == run_id, FlowEffect.node == node,
+                                           FlowEffect.visit == visit).one_or_none()
+
+    def _settle(self, connector: Connector, run_id, node, visit, spec, key) -> tuple[str, dict] | None:
+        """The outcome of an intent without receipt, from the provider; None when the provider has no record of it."""
+        receipt = {"capability": spec.capability, "idempotency_key": key, "settled_by_lookup": True}
+        try:
+            result = connector.lookup(self.tenant_id, key)
+        except LookupUnsupported:
+            return self._finish(run_id, node, visit, spec, key, "unknown", receipt)
+        if result is None:
+            return None
+        return self._finish_with(run_id, node, visit, spec, key, result, receipt)
+
+    def _check_approval(self, run_id, node, spec: ConnectorCall, connector: Connector, inputs, receipt) -> str | None:
+        """None when an approval covers this exact content; otherwise why not. Fills the receipt's approval fields."""
+        with self._tx() as db:
+            approval = (db.query(FlowTask).filter(FlowTask.run_id == run_id, FlowTask.node == spec.approval,
+                                                  FlowTask.decision == "approved")
+                        .order_by(FlowTask.visit.desc()).first())
+            if approval is None:
+                return "no_approval"
+            approved = approval.content_digests.get(node)
+            receipt |= {"approval_task_id": approval.id, "approved_by": approval.decided_by, "approved_digest": approved}
+            if not still_holds(db, approval):
+                return "approver_no_longer_authorized"
+        executed = connector.fingerprint(self.tenant_id, inputs)
+        receipt |= {"executed_digest": executed, "matches_approval": executed == approved}
+        return None if executed == approved else "changed_after_approval"
+
+    def _intend(self, run_id, node, visit, spec: ConnectorCall, key: str, approval_task_id: int | None) -> None:
+        with self._tx() as db:
+            db.add(FlowEffect(tenant_id=self.tenant_id, run_id=run_id, node=node, visit=visit, capability=spec.capability,
+                              idempotency_key=key, approval_task_id=approval_task_id, status="intended", receipt={}))
+
+    def _finish_with(self, run_id, node, visit, spec, key, result: CallResult, receipt: dict) -> tuple[str, dict]:
+        status = "done" if result.outcome == "ok" else "denied"
+        return self._finish(run_id, node, visit, spec, key, status,
+                            receipt | {"reference": result.reference, "outputs": result.outputs if status == "done" else {}})
+
+    def _finish(self, run_id, node, visit, spec: ConnectorCall, key: str, status: str, receipt: dict) -> tuple[str, dict]:
+        """Write the receipt (on the intent, or on a new row for an effect refused before any intent) and its trail
+        event, in one transaction."""
+        now = datetime.now(timezone.utc)
+        with self._tx() as db:
+            effect = self._effect(db, run_id, node, visit)
+            if effect is None:
+                effect = FlowEffect(tenant_id=self.tenant_id, run_id=run_id, node=node, visit=visit,
+                                    capability=spec.capability, idempotency_key=key,
+                                    approval_task_id=receipt.get("approval_task_id"))
+                db.add(effect)
+            effect.status, effect.receipt, effect.completed_at = status, receipt, now
+            record_event(db, tenant_id=self.tenant_id, actor_user_id=None, action=_ACTIONS[status], resource_type="flow_run",
+                         resource_id=run_id, cause=f"run:{run_id}",
+                         details={"node": node, "visit": visit, "capability": spec.capability,
+                                  "refusal": receipt.get("refusal"), "reference": receipt.get("reference")})
+        return _OUTCOMES[status], receipt.get("outputs", {})

@@ -24,8 +24,11 @@ Requirements: conda, Node.js 22, and a PostgreSQL 16 server (the team uses a loc
    (`PG_MIGRATION_USER`) that owns the databases `andar42db` and `andar42db_test` and runs the migrations, and an
    application role (`PG_LOCAL_USER`) with only `CONNECT` on both; the migrations grant it data access. The tests
    rebuild `andar42db_test` on every run. Then `conda run -n andar42 python -m alembic upgrade head`.
-4. **Start.** `conda activate andar42 && python start_server.py` starts the API and the frontend together; Ctrl+C
-   stops both. (Avoid `conda run` here: it does not pass Ctrl+C on to the script.) The frontend is at `http://localhost:5142`, the API documentation at `http://127.0.0.1:8042/docs`.
+4. **Start.** `conda activate andar42 && python start_server.py` starts the API, the flow worker and the frontend
+   together; Ctrl+C stops all three. (Avoid `conda run` here: it does not pass Ctrl+C on to the script.) The
+   frontend is at `http://localhost:5142`, the API documentation at `http://127.0.0.1:8042/docs`. The worker fires
+   timers and moves flow runs on; its health is at `http://127.0.0.1:8043/health/live`, and it looks for work every
+   `FLOW_WORKER_POLL_SECONDS` (30 by default; lower it locally to see runs move faster).
 5. **Sign-in.** Sign-in is with Google only (a Workspace account). Create an OAuth client of type "Web application"
    in a Google Cloud project, with the redirect URI `http://localhost:5142/api/v1/auth/google/callback`, and put
    its id and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Then map a tenant to your Workspace domain
@@ -37,6 +40,13 @@ Requirements: conda, Node.js 22, and a PostgreSQL 16 server (the team uses a loc
    characters or more) in `.env`. The home page then shows a "Conta de administrador (desenvolvimento)" form; the
    account is the administrator of the office "Andar 42 (desenvolvimento)", created at its first sign-in. The
    settings refuse these values outside `ENVIRONMENT=development`.
+
+   To see the virtual office with work on it, stop `start_server.py` and run `python scripts/demo_office.py`. It
+   loads a second office, "Escritório de demonstração", whose cases went through the real flow with an in-memory
+   Google, and makes the development administrator its administrator; switch to it from the office name in the
+   header. Its Google connection is left paused, so nothing is called outside: a task decided there moves its case
+   on until the next step that needs Google, where the run stops and shows on the health page.
+   `python scripts/demo_office.py --retire` sets it aside, so the next run loads a new one.
 
 ## Tests
 
@@ -50,9 +60,14 @@ Requirements: conda, Node.js 22, and a PostgreSQL 16 server (the team uses a loc
 | Path | What it holds |
 | --- | --- |
 | `backend/app/` | The API (FastAPI). `core/crypto` is the only place that uses cryptography; `models/` the tables. |
+| `backend/app/flows/` | The flow layer: the definition and its JSON Schema, the publication rules, the compiler to LangGraph. [docs/FLOW_LAYER_2026-12-21.md](docs/FLOW_LAYER_2026-12-21.md) explains it. |
+| `backend/app/mcp_adapter/` | The MCP server for the customer's AI assistant and its OAuth routes, off unless `MCP_ENABLED`. [docs/OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md](docs/OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md) explains it, with the virtual office, the flow view and the health panel. |
+| `backend/app/connectors/` | The narrow interfaces to Google Workspace (Gmail, Drive, Sheets, Docs), Google Chat and Gemini. |
+| `backend/app/flow_worker.py`, `intake_worker.py`, `alert_worker.py`, `worker_app.py` | The worker process: fires timers and moves runs on, reads the Workspace mailboxes and spreadsheets, sends and escalates alerts, behind `/health/live`. [docs/INTAKE_AND_CASES_2026-12-21.md](docs/INTAKE_AND_CASES_2026-12-21.md) explains intake; [docs/DEADLINES_ANSWERS_AND_ALERTS_2026-12-21.md](docs/DEADLINES_ANSWERS_AND_ALERTS_2026-12-21.md) the deadlines, answers and alerts. |
+| `templates/` | Project templates: settings, flows, the office layout and labelled samples. `juridico_oficios/` is the founder customer's. |
 | `backend/migrations/` | Alembic migrations, including the row-level security policies. |
 | `frontend/` | The web application (React, TypeScript, Vite, Tailwind). |
-| `scripts/` | Tools decoupled from the application: TLS checks and probes. |
+| `scripts/` | Tools decoupled from the application: TLS checks and probes, tenant creation, the demonstration office, AI assistant registration, the flow schema export. |
 | `tests/` | Backend tests. |
 | `deploy/` | Azure infrastructure (OpenTofu) and the container start script. [deploy/README.md](deploy/README.md) lists the first-deployment steps. |
 | `docs/` | Project document, roadmaps and reference documents. |

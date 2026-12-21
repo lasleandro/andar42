@@ -27,6 +27,7 @@ def test_audit_reader_lists_newest_first_only_the_sessions_tenant(api_client, pg
     body = api_client.get("/api/v1/audit/events", headers=headers).json()
     assert [event["action"] for event in body["data"]] == ["auth.signed_out", "auth.signed_in"]
     assert body["data"][0]["actor_email"].endswith("@a.test") and body["next_cursor"] is None
+    assert set(body["data"][0]["actor_avatar"]) == {"body", "skin", "hair", "hair_color", "shirt", "pants", "shoes"}
 
 
 def test_audit_reader_pages_with_the_cursor(api_client, pg_engine, make_member):

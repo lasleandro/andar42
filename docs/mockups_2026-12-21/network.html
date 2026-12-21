@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Rede do escritório</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  .net-wrap { position: relative; overflow: hidden; border-radius: 0 0 var(--radius) var(--radius); background:
+    radial-gradient(circle at 15% 20%, rgba(182, 216, 204, .35), transparent 40%), radial-gradient(circle at 85% 80%, rgba(255, 237, 205, .6), transparent 45%), var(--surface); }
+  svg.net { display: block; width: 100%; height: auto; }
+  .lane-label { fill: var(--ink-muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .lane { fill: rgba(31, 54, 71, .025); }
+  .edge { fill: none; stroke: #b9cbc6; stroke-linecap: round; }
+  .edge.hot { stroke: var(--accent); }
+  .edge.approval { stroke: var(--violet); stroke-dasharray: 6 5; }
+  .edge.assist { stroke: #9fb3c8; stroke-dasharray: 2 6; }
+  .edge-label { fill: var(--ink-muted); font-size: 10px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+  .node { cursor: pointer; }
+  .node text.name { fill: var(--ink); font-size: 12px; font-weight: 700; text-anchor: middle; }
+  .node text.role { fill: var(--ink-muted); font-size: 10.5px; text-anchor: middle; }
+  .node:hover .halo, .node.is-selected .halo { opacity: 1; }
+  .halo { opacity: 0; transition: opacity .15s; }
+  .initials { fill: #fff; font-size: 14px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+  .tag-ai { fill: var(--violet); } .tag-rule { fill: #2e8b77; } .tag-ext { fill: #6b7f90; }
+  .tag-text { fill: #fff; font-size: 9px; font-weight: 800; text-anchor: middle; dominant-baseline: central; letter-spacing: .04em; }
+  .count { fill: var(--danger); } .count-text { fill: #fff; font-size: 10px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+  .case-dot { fill: var(--accent); stroke: #fff; stroke-width: 2; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 12px; }
+  .legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { display: inline-block; width: 22px; height: 0; border-top: 3px solid; }
+  .detail-avatar { display: grid; place-items: center; width: 56px; height: 56px; color: #fff; font-weight: 800; font-size: 18px; }
+  .detail-avatar.human { border-radius: 99px; }
+  .detail-avatar.agent { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); background: linear-gradient(135deg, var(--violet), var(--accent)); }
+  .facts { list-style: none; margin: 0; padding: 0; }
+  .facts li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .facts li:last-child { border-bottom: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 99px; background: var(--surface); font-weight: 600; }
+  .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  @media (prefers-reduced-motion: reduce) { .case-dot { display: none; } }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<header class="global-header">
+  <div class="brand"><button class="app-launcher" aria-label="Aplicativos"><svg class="i"><use href="#i-grid"/></svg></button><span class="brand-mark"><svg class="i"><use href="#i-building"/></svg></span>Andar 42</div>
+  <div class="global-search"><svg class="i"><use href="#i-search"/></svg><span>Buscar casos, processos, partes, tarefas…</span><span class="kbd">/</span></div>
+  <div class="header-tools">
+    <span class="office-pill"><svg class="i i-sm"><use href="#i-building"/></svg>Escritório de demonstração<svg class="i i-sm"><use href="#i-chevron"/></svg></span>
+    <button class="tool-button" aria-label="Ajuda"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="tool-button" aria-label="Alertas"><svg class="i"><use href="#i-bell"/></svg><span class="tool-badge">2</span></button>
+    <a class="tool-button" href="connectors.html" aria-label="Configurações"><svg class="i"><use href="#i-settings"/></svg></a>
+    <span class="avatar">AD</span>
+  </div>
+</header>
+<nav class="app-nav" aria-label="Áreas">
+  <span class="app-name">Ofícios</span>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-home"/></svg>Início</a>
+  <a class="app-tab is-current" href="office.html"><svg class="i"><use href="#i-building"/></svg>Escritório</a>
+  <a class="app-tab" href="tasks.html"><svg class="i"><use href="#i-inbox"/></svg>Tarefas<span class="count">5</span></a>
+  <a class="app-tab" href="case.html"><svg class="i"><use href="#i-briefcase"/></svg>Casos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-calendar"/></svg>Prazos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-heart"/></svg>Saúde<span class="count" style="color:var(--danger);background:var(--danger-soft)">3</span></a>
+</nav>
+
+<main class="page">
+  <div class="card">
+    <div class="page-header">
+      <span class="icon-tile lg"><svg class="i i-lg"><use href="#i-users"/></svg></span>
+      <div><div class="kicker">Escritório · Projeto Ofícios</div><h1>A equipe em rede: pessoas e agentes</h1></div>
+      <div class="actions">
+        <div class="btn-group"><a class="btn" href="tasks.html"><svg class="i"><use href="#i-list"/></svg>Lista</a><a class="btn" href="office.html"><svg class="i"><use href="#i-kanban"/></svg>Mesas</a><a class="btn primary" href="network.html"><svg class="i"><use href="#i-users"/></svg>Rede</a></div>
+      </div>
+    </div>
+    <div class="meta-row"><div class="chips"><span class="chip on">Esta semana</span><span class="chip">Hoje</span><span class="chip">30 dias</span></div><div class="chips"><span class="chip on">Pessoas</span><span class="chip on">Agentes</span><span class="chip">Só o caminho de um caso</span></div></div>
+  </div>
+
+  <div class="page-grid" style="margin-top:16px">
+    <section class="card">
+      <div class="card-header"><span class="icon-tile tile-violet"><svg class="i"><use href="#i-sparkles"/></svg></span><h2>Quem passa trabalho para quem</h2><span class="muted small">Espessura: casos passados nesta semana · pontos: casos em trânsito agora</span></div>
+      <div class="net-wrap">
+        <svg class="net" viewBox="0 0 1180 560" role="img" aria-label="Rede de pessoas e agentes do escritório">
+          <defs>
+            <linearGradient id="agent" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b4fbb"/><stop offset="1" stop-color="#196758"/></linearGradient>
+            <linearGradient id="rule" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fa38a"/><stop offset="1" stop-color="#196758"/></linearGradient>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#9fb3ae"/></marker>
+            <marker id="arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#196758"/></marker>
+            <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#6b4fbb"/></marker>
+          </defs>
+
+          <!-- Desks as lanes, left to right, as in the office -->
+          <g>
+            <rect class="lane" x="120" y="16" width="158" height="440" rx="12"/><text class="lane-label" x="199" y="38" text-anchor="middle">Recepção</text>
+            <rect class="lane" x="286" y="16" width="158" height="440" rx="12"/><text class="lane-label" x="365" y="38" text-anchor="middle">Cadastro</text>
+            <rect class="lane" x="452" y="16" width="158" height="440" rx="12"/><text class="lane-label" x="531" y="38" text-anchor="middle">Arquivo</text>
+            <rect class="lane" x="618" y="16" width="158" height="440" rx="12"/><text class="lane-label" x="697" y="38" text-anchor="middle">Controladoria</text>
+            <rect class="lane" x="784" y="16" width="158" height="440" rx="12"/><text class="lane-label" x="863" y="38" text-anchor="middle">Assistência</text>
+            <rect class="lane" x="950" y="16" width="158" height="440" rx="12"/><text class="lane-label" x="1029" y="38" text-anchor="middle">Secretaria</text>
+          </g>
+
+          <!-- Hand-offs -->
+          <g>
+            <path id="e-mail" class="edge hot" stroke-width="5" marker-end="url(#arrow-hot)" d="M76 170 C120 170 140 250 168 258"/>
+            <path id="e-sheet" class="edge" stroke-width="2" marker-end="url(#arrow)" d="M76 360 C120 360 140 290 168 276"/>
+            <path id="e-triage" class="edge" stroke-width="2" marker-end="url(#arrow)" d="M220 290 C260 420 560 440 666 300"/>
+            <text class="edge-label" x="420" y="420">2 dúvidas de vínculo</text>
+            <path id="e-conflict" class="edge hot" stroke-width="5" marker-end="url(#arrow-hot)" d="M230 258 C280 230 300 190 334 180"/>
+            <text class="edge-label" x="262" y="205">6</text>
+            <path id="e-cleared" class="edge hot" stroke-width="5" marker-end="url(#arrow-hot)" d="M396 180 C440 190 470 240 500 258"/>
+            <text class="edge-label" x="455" y="205">5 liberados</text>
+            <path id="e-file" class="edge hot" stroke-width="5" marker-end="url(#arrow-hot)" d="M562 258 C600 240 630 170 666 160"/>
+            <path id="e-read" class="edge hot" stroke-width="4" marker-end="url(#arrow-hot)" d="M697 190 L697 232"/>
+            <text class="edge-label" x="705" y="216">4 lidos</text>
+            <path id="e-dates" class="edge hot" stroke-width="4" marker-end="url(#arrow-hot)" d="M697 360 C697 330 697 320 697 298"/>
+            <path id="e-confirm" class="edge hot" stroke-width="4" marker-end="url(#arrow-hot)" d="M728 268 C780 250 800 180 832 165"/>
+            <text class="edge-label" x="760" y="214">3 confirmados</text>
+            <path id="e-draft" class="edge hot" stroke-width="4" marker-end="url(#arrow-hot)" d="M863 195 C863 240 863 270 863 300"/>
+            <path id="e-ready" class="edge approval" stroke-width="3" marker-end="url(#arrow-violet)" d="M894 330 C940 320 960 230 998 205"/>
+            <text class="edge-label" x="920" y="262" style="fill:#6b4fbb">aprovação</text>
+            <path id="e-send" class="edge hot" stroke-width="3" marker-end="url(#arrow-hot)" d="M1029 232 L1029 312"/>
+            <text class="edge-label" x="1037" y="276">2 enviados</text>
+            <path id="e-out" class="edge hot" stroke-width="3" marker-end="url(#arrow-hot)" d="M1062 345 C1100 345 1110 300 1132 280"/>
+            <path class="edge assist" stroke-width="2" d="M640 505 C600 470 520 380 506 300"/>
+            <path class="edge assist" stroke-width="2" d="M680 505 C700 430 700 330 697 300"/>
+            <path class="edge assist" stroke-width="2" d="M720 505 C800 470 850 400 860 362"/>
+            <text class="edge-label" x="760" y="470" style="fill:#6b7f90">consultas, só leitura</text>
+          </g>
+
+          <!-- Cases moving now -->
+          <circle class="case-dot" r="6"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#e-conflict"/></animateMotion></circle>
+          <circle class="case-dot" r="6"><animateMotion dur="5s" begin="1s" repeatCount="indefinite"><mpath href="#e-file"/></animateMotion></circle>
+          <circle class="case-dot" r="6" style="fill:#6b4fbb"><animateMotion dur="4.5s" begin=".5s" repeatCount="indefinite"><mpath href="#e-ready"/></animateMotion></circle>
+
+          <!-- Sources and destination -->
+          <g class="node" data-kind="source" data-name="Caixa controladoria@" data-role="Gmail · notificações em tempo real" data-facts="Mensagens nesta semana|9;Com ofício anexo|7">
+            <circle cx="56" cy="170" r="20" fill="#e4eefb" stroke="#2c6aa8"/><use href="#i-mail" x="46" y="160" width="20" height="20" stroke="#2c6aa8" fill="none" stroke-width="2"/>
+            <text class="role" x="56" y="208">Gmail</text></g>
+          <g class="node" data-kind="source" data-name="Planilha de liberações" data-role="Google Planilhas · linhas liberadas" data-facts="Linhas liberadas nesta semana|2">
+            <circle cx="56" cy="360" r="20" fill="#e4eefb" stroke="#2c6aa8"/><use href="#i-sheet" x="46" y="350" width="20" height="20" stroke="#2c6aa8" fill="none" stroke-width="2"/>
+            <text class="role" x="56" y="398">Planilha</text></g>
+          <g class="node" data-kind="source" data-name="Órgãos e tribunais" data-role="Destino das respostas aprovadas" data-facts="Respostas enviadas|2;Aguardando confirmação|0">
+            <circle cx="1150" cy="268" r="20" fill="#e2f4ea" stroke="#1a7a55"/><use href="#i-scale" x="1140" y="258" width="20" height="20" stroke="#1a7a55" fill="none" stroke-width="2"/>
+            <text class="role" x="1150" y="306">Tribunais</text></g>
+
+          <!-- Agents: hexagons; IA (violet) or automação (blue) -->
+          <g class="node" data-kind="agent" data-tag="AUTOMAÇÃO" data-name="Triador" data-role="Liga cada entrada ao seu caso, por processo e parte" data-facts="Entradas nesta semana|11;Ligadas sem ajuda|8;Enviadas a uma pessoa|2;Supervisão|Carla Ramos">
+            <polygon points="185,240 215,240 230,266 215,292 185,292 170,266" fill="url(#rule)"/>
+            <use href="#i-search" x="189" y="255" width="22" height="22" stroke="#fff" fill="none" stroke-width="2"/>
+            <rect class="tag-rule" x="162" y="298" width="76" height="15" rx="7.5"/><text class="tag-text" x="200" y="305.5">AUTOMAÇÃO</text>
+            <text class="name" x="200" y="330">Triador</text></g>
+
+          <g class="node" data-kind="agent" data-tag="AUTOMAÇÃO" data-name="Arquivista" data-role="Cria a pasta no Drive e registra o caso na planilha" data-facts="Casos arquivados|5;Falhas|1 (conexão pausada);Supervisão|Carla Ramos">
+            <polygon points="516,240 546,240 561,266 546,292 516,292 501,266" fill="url(#rule)"/>
+            <use href="#i-folder" x="520" y="255" width="22" height="22" stroke="#fff" fill="none" stroke-width="2"/>
+            <rect class="tag-rule" x="493" y="298" width="76" height="15" rx="7.5"/><text class="tag-text" x="531" y="305.5">AUTOMAÇÃO</text>
+            <text class="name" x="531" y="330">Arquivista</text>
+            <circle class="count" cx="556" cy="244" r="9"/><text class="count-text" x="556" y="244">!</text></g>
+
+          <g class="node is-selected" data-kind="agent" data-tag="IA" data-name="Leitor de ofícios" data-role="Lê o ofício e propõe órgão, pedido e prazo, cada valor com a página de onde veio" data-facts="Modelo|Gemini (chave do escritório);Ofícios lidos|4;Campos com fonte|11 de 12;Valores aceitos sem mudança|10;Supervisão|Carla Ramos confirma os prazos">
+            <polygon class="halo" points="682,124 712,124 729,160 712,196 682,196 665,160" fill="none" stroke="#6b4fbb" stroke-width="8" stroke-opacity=".25"/>
+            <polygon points="682,134 712,134 727,160 712,186 682,186 667,160" fill="url(#agent)"/>
+            <use href="#i-sparkles" x="686" y="149" width="22" height="22" stroke="#fff" fill="none" stroke-width="2"/>
+            <rect class="tag-ai" x="682" y="98" width="30" height="15" rx="7.5"/><text class="tag-text" x="697" y="105.5">IA</text>
+            <text class="name" x="697" y="84">Leitor de ofícios</text></g>
+
+          <g class="node" data-kind="agent" data-tag="AUTOMAÇÃO" data-name="Prazos" data-role="Conta os prazos em dias úteis a partir do recebimento" data-facts="Sugestões|4;Ofícios no limite|0;Supervisão|Carla Ramos">
+            <polygon points="682,362 712,362 727,388 712,414 682,414 667,388" fill="url(#rule)"/>
+            <use href="#i-calendar" x="686" y="377" width="22" height="22" stroke="#fff" fill="none" stroke-width="2"/>
+            <rect class="tag-rule" x="659" y="420" width="76" height="15" rx="7.5"/><text class="tag-text" x="697" y="427.5">AUTOMAÇÃO</text>
+            <text class="name" x="697" y="451">Prazos</text></g>
+
+          <g class="node" data-kind="agent" data-tag="AUTOMAÇÃO" data-name="Redator" data-role="Copia o modelo do escritório e preenche os campos lidos; marca o que falta" data-facts="Minutas preparadas|3;Campos marcados para completar|2;Supervisão|Beatriz Torres">
+            <polygon points="848,140 878,140 893,166 878,192 848,192 833,166" fill="url(#rule)"/>
+            <use href="#i-file" x="852" y="155" width="22" height="22" stroke="#fff" fill="none" stroke-width="2"/>
+            <rect class="tag-rule" x="825" y="104" width="76" height="15" rx="7.5"/><text class="tag-text" x="863" y="111.5">AUTOMAÇÃO</text>
+            <text class="name" x="912" y="162" style="text-anchor:start">Redator</text></g>
+
+          <g class="node" data-kind="agent" data-tag="AUTOMAÇÃO" data-name="Mensageiro" data-role="Envia só a versão aprovada e confirma o envio na caixa" data-facts="Respostas enviadas|2;Envios sem confirmação|0;Nunca envia sem aprovação|bloqueado pelo fluxo">
+            <polygon points="1014,316 1044,316 1059,342 1044,368 1014,368 999,342" fill="url(#rule)"/>
+            <use href="#i-send" x="1018" y="331" width="22" height="22" stroke="#fff" fill="none" stroke-width="2"/>
+            <rect class="tag-rule" x="991" y="374" width="76" height="15" rx="7.5"/><text class="tag-text" x="1029" y="381.5">AUTOMAÇÃO</text>
+            <text class="name" x="1029" y="405">Mensageiro</text></g>
+
+          <g class="node" data-kind="agent" data-tag="EXTERNO" data-name="Assistente de IA (MCP)" data-role="Claude, com o consentimento de cada pessoa · só leitura" data-facts="Consultas nesta semana|14;Pessoas que autorizaram|3;Pode mudar algo|não">
+            <polygon points="665,486 695,486 710,512 695,538 665,538 650,512" fill="#e9eef3" stroke="#6b7f90" stroke-width="1.5"/>
+            <use href="#i-bot" x="669" y="501" width="22" height="22" stroke="#6b7f90" fill="none" stroke-width="2"/>
+            <rect class="tag-ext" x="715" y="497" width="62" height="15" rx="7.5"/><text class="tag-text" x="746" y="504.5">EXTERNO</text>
+            <text class="name" x="784" y="510" style="text-anchor:start">Assistente de IA</text><text class="role" x="784" y="525" style="text-anchor:start">via MCP · só leitura</text></g>
+
+          <!-- People: circles with initials; ring = situação, badge = open tasks -->
+          <g class="node" data-kind="human" data-color="#2c6aa8" data-initials="DA" data-name="Diego Alves" data-role="Conflitos" data-facts="Tarefas abertas|1;Decididas nesta semana|6;Tempo médio|2 h 10 min">
+            <circle cx="365" cy="180" r="30" fill="none" stroke="#1a7a55" stroke-width="3"/>
+            <circle cx="365" cy="180" r="25" fill="#2c6aa8"/><text class="initials" x="365" y="180">DA</text>
+            <circle class="count" cx="388" cy="158" r="9"/><text class="count-text" x="388" y="158">1</text>
+            <text class="name" x="365" y="228">Diego Alves</text><text class="role" x="365" y="243">Conflitos</text></g>
+
+          <g class="node" data-kind="human" data-color="#196758" data-initials="CR" data-name="Carla Ramos" data-role="Controladoria" data-facts="Tarefas abertas|2;Vencem hoje|1;Decididas nesta semana|9;Supervisiona|Triador, Arquivista, Leitor, Prazos">
+            <circle cx="697" cy="268" r="30" fill="none" stroke="#9a5a06" stroke-width="3"/>
+            <circle cx="697" cy="268" r="25" fill="#196758"/><text class="initials" x="697" y="268">CR</text>
+            <circle class="count" cx="720" cy="246" r="9"/><text class="count-text" x="720" y="246">2</text>
+            <text class="name" x="760" y="266" style="text-anchor:start">Carla Ramos</text><text class="role" x="760" y="281" style="text-anchor:start">Controladoria</text></g>
+
+          <g class="node" data-kind="human" data-color="#c07a16" data-initials="BT" data-name="Beatriz Torres" data-role="Redação" data-facts="Tarefas abertas|1;Minutas prontas nesta semana|3;Devolvidas para ajuste|1">
+            <circle cx="863" cy="330" r="30" fill="none" stroke="#1a7a55" stroke-width="3"/>
+            <circle cx="863" cy="330" r="25" fill="#c07a16"/><text class="initials" x="863" y="330">BT</text>
+            <circle class="count" cx="886" cy="308" r="9"/><text class="count-text" x="886" y="308">1</text>
+            <text class="name" x="863" y="378">Beatriz Torres</text><text class="role" x="863" y="393">Redação</text></g>
+
+          <g class="node" data-kind="human" data-color="#6b4fbb" data-initials="PM" data-name="Paulo Mendes" data-role="Sócio · aprova os envios" data-facts="Aprovações pendentes|1;Aprovadas nesta semana|2;Pedidos de ajuste|1">
+            <circle cx="1029" cy="200" r="30" fill="none" stroke="#1a7a55" stroke-width="3"/>
+            <circle cx="1029" cy="200" r="25" fill="#6b4fbb"/><text class="initials" x="1029" y="200">PM</text>
+            <circle class="count" cx="1052" cy="178" r="9"/><text class="count-text" x="1052" y="178">1</text>
+            <text class="name" x="1029" y="128">Paulo Mendes</text><text class="role" x="1029" y="143">Aprovação</text></g>
+        </svg>
+      </div>
+      <div class="legend-row">
+        <span><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#196758"/></svg>Pessoa</span>
+        <span><svg width="22" height="22" viewBox="0 0 22 22"><polygon points="6,2 16,2 21,11 16,20 6,20 1,11" fill="url(#agent)"/></svg>Agente com IA</span>
+        <span><svg width="22" height="22" viewBox="0 0 22 22"><polygon points="6,2 16,2 21,11 16,20 6,20 1,11" fill="#2e8b77"/></svg>Automação por regras</span>
+        <span><i class="sw" style="border-color:var(--accent)"></i>Passagem de casos</span>
+        <span><i class="sw" style="border-color:var(--violet);border-top-style:dashed"></i>Exige aprovação humana</span>
+        <span><i class="sw" style="border-color:#9fb3c8;border-top-style:dotted"></i>Consulta de assistente</span>
+        <span><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="#9a5a06" stroke-width="3"/></svg>Anel: algo vence hoje</span>
+      </div>
+    </section>
+
+    <aside class="stack">
+      <section class="card" aria-live="polite">
+        <div class="card-body stack" style="gap:12px">
+          <div class="row" style="gap:14px"><div id="d-avatar" class="detail-avatar agent"><svg class="i i-lg" style="stroke:#fff"><use href="#i-sparkles"/></svg></div>
+            <div><div class="row"><strong id="d-name" style="font-size:16px">Leitor de ofícios</strong><span id="d-tag" class="badge violet">IA</span></div><div id="d-role" class="muted">Lê o ofício e propõe órgão, pedido e prazo, cada valor com a página de onde veio</div></div></div>
+          <ul id="d-facts" class="facts"></ul>
+          <div class="note small">Nenhum agente decide sozinho o que vai para fora: os prazos passam por Carla e cada envio por uma aprovação de quem não redigiu.</div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-header"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-users"/></svg></span><h3>Equipe desta semana</h3></div>
+        <div class="card-body"><ul class="facts">
+          <li><span>Pessoas</span><strong>4 · 5 tarefas abertas</strong></li>
+          <li><span>Agentes do escritório</span><strong>6 (1 com IA)</strong></li>
+          <li><span>Feito pelos agentes</span><strong>23 passos</strong></li>
+          <li><span>Decidido por pessoas</span><strong>18 decisões</strong></li>
+        </ul></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<script>
+  // Mockup only: a node clicked fills the side panel from its data attributes.
+  const TAGS = { IA: 'violet', 'AUTOMAÇÃO': 'ok', EXTERNO: 'muted' }
+  const AGENT_ICONS = { Triador: 'search', Arquivista: 'folder', 'Leitor de ofícios': 'sparkles', Prazos: 'calendar', Redator: 'file', Mensageiro: 'send', 'Assistente de IA (MCP)': 'bot' }
+  function show(node) {
+    document.querySelectorAll('.node').forEach(n => n.classList.toggle('is-selected', n === node))
+    const d = node.dataset
+    const avatar = document.getElementById('d-avatar')
+    avatar.className = 'detail-avatar ' + (d.kind === 'human' ? 'human' : 'agent')
+    avatar.style.background = d.kind === 'human' ? d.color : d.tag === 'IA' ? '' : d.tag === 'EXTERNO' ? '#6b7f90' : 'linear-gradient(135deg, #3fa38a, #196758)'
+    avatar.innerHTML = d.kind === 'human' ? d.initials : `<svg class="i i-lg" style="stroke:#fff"><use href="#i-${AGENT_ICONS[d.name] || 'mail'}"/></svg>`
+    document.getElementById('d-name').textContent = d.name
+    const tag = document.getElementById('d-tag')
+    tag.hidden = !d.tag
+    if (d.tag) { tag.textContent = d.tag; tag.className = 'badge ' + TAGS[d.tag] }
+    document.getElementById('d-role').textContent = d.role
+    document.getElementById('d-facts').innerHTML = d.facts.split(';').map(f => {
+      const [k, v] = f.split('|'); return `<li><span class="muted">${k}</span><strong>${v}</strong></li>`
+    }).join('')
+  }
+  document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () => show(n)))
+  show(document.querySelector('.node.is-selected'))
+</script>
+</body>
+</html>

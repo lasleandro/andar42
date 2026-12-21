@@ -47,6 +47,8 @@ def pg_engine():
             current = connection.scalar(text("SELECT obj_description('public'::regnamespace, 'pg_namespace')"))
             if current != run_mark:
                 connection.execute(text("DROP SCHEMA public CASCADE"))
+                # LangGraph's checkpoints: thread ids repeat run ids, which start again in a rebuilt schema
+                connection.execute(text("DROP SCHEMA IF EXISTS lg CASCADE"))
                 connection.execute(text("CREATE SCHEMA public"))
                 connection.execute(text(f"COMMENT ON SCHEMA public IS '{run_mark}'"))  # rolled back with a failed migration
                 command.upgrade(_alembic_config(connection), "head")
@@ -57,6 +59,16 @@ def pg_engine():
     engine = create_engine(settings.database_url(database), hide_parameters=True)
     yield engine
     engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def flow_checkpointer(pg_engine):
+    """LangGraph's PostgreSQL checkpointer on the test database (schema `lg`), as the flow worker opens it."""
+    from backend.app.flow_worker import open_checkpointer
+
+    saver = open_checkpointer(pg_engine.url)
+    yield saver
+    saver.conn.close()
 
 
 #: The Google client the sign-in tests act as. Never a real registration.
@@ -147,7 +159,7 @@ def api_client(pg_engine, auth_settings):
     from sqlalchemy.orm import sessionmaker
 
     from backend.app import main
-    from backend.app.api import guards
+    from backend.app.api import guards, hooks
     from backend.app.config import Settings
     from backend.app.core.database import get_db
 
@@ -161,6 +173,8 @@ def api_client(pg_engine, auth_settings):
                                    frontend_dist="/nonexistent-andar42-bundle"))
     app.dependency_overrides[get_db] = test_db
     guards._ADMIN_WRITE_BUCKETS.clear()
+    guards._MEMBER_WRITE_BUCKETS.clear()
+    hooks._BUCKETS.clear()
     return TestClient(app)
 
 
@@ -195,3 +209,46 @@ def make_member(pg_engine, auth_settings):
             return tenant_id, user.id, {"Authorization": f"Bearer {token}"}
 
     return make
+
+
+class MemorySecretStore:
+    """The secret store of a test: values in a dict, so no test writes the development store's file."""
+
+    provider = "memory"
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def put(self, value: str):
+        from backend.app.services.connector_secrets import SecretBinding
+
+        binding = SecretBinding(self.provider, uuid.uuid4().hex)
+        self.values[binding.binding_id] = value
+        return binding
+
+    def resolve(self, binding) -> str:
+        return self.values[binding.binding_id]
+
+    def delete(self, binding) -> None:
+        self.values.pop(binding.binding_id, None)
+
+
+@pytest.fixture
+def memory_secrets(monkeypatch) -> MemorySecretStore:
+    from backend.app.services import tenant_secrets
+
+    store = MemorySecretStore()
+    monkeypatch.setattr(tenant_secrets, "get_secret_store", lambda: store)
+    return store
+
+
+@pytest.fixture(scope="session")
+def service_account_key() -> str:
+    """A service account JSON key, shaped as Google issues them, on the session's test RSA key."""
+    from cryptography.hazmat.primitives import serialization
+
+    pem = _google_test_key().private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                           serialization.NoEncryption()).decode()
+    return json.dumps({"type": "service_account", "project_id": "andar42-test", "private_key_id": "k1",
+                       "private_key": pem, "client_email": "andar42@andar42-test.iam.gserviceaccount.com",
+                       "client_id": "1", "token_uri": "https://oauth2.googleapis.com/token"})

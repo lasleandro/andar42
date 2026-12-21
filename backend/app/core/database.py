@@ -5,7 +5,8 @@ The schema is owned by Alembic (`backend/migrations`); the application never cal
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 
 from sqlalchemy import create_engine, text
@@ -55,3 +56,13 @@ def set_email_context(db: Session, email: str) -> None:
     """Bind the current transaction to a verified e-mail address, so sign-in can read the invitations addressed to it
     in every tenant. Only after the identity provider has verified the address. Transaction-local, like the tenant."""
     db.execute(text("SELECT set_config('app.user_email', :email, true)"), {"email": email})
+
+
+@contextmanager
+def tenant_transaction(sessions: Callable[[], Session], tenant_id: int) -> Iterator[Session]:
+    """One short transaction bound to a tenant, committed when the block ends without an error: the unit of work of
+    the background jobs, which call no external service while it is open."""
+    with sessions() as db:
+        set_tenant_context(db, tenant_id)
+        yield db
+        db.commit()

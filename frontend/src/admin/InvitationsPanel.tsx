@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/button'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Send } from 'lucide-react'
 import { useLocale } from '../localeContext'
@@ -7,6 +8,7 @@ import { createInvitation, listInvitations, newIdempotencyKey, revokeInvitation,
 import { Field } from '../ui/controls'
 import { emptyGrant, GrantFields, grantComplete, grantLabel } from './grants'
 import { useApply } from './useApply'
+import { Input } from '../components/ui/input'
 
 export default function InvitationsPanel({ projects }: { projects: Project[] }) {
   const { locale } = useLocale()
@@ -34,7 +36,7 @@ export default function InvitationsPanel({ projects }: { projects: Project[] }) 
   return <div className="flex flex-col gap-6">
     <form className="flex flex-col gap-4 rounded-control bg-surface-raised p-4" onSubmit={event => void invite(event)}>
       <Field label={message(locale, 'admin.invitations.email')}>
-        <input className="tenant-input" type="email" required maxLength={255} value={email}
+        <Input type="email" required maxLength={255} value={email}
           onChange={event => { setEmail(event.target.value); setKey(newIdempotencyKey()) }} />
       </Field>
       <label className="flex items-center gap-2 text-sm text-ink">
@@ -42,9 +44,9 @@ export default function InvitationsPanel({ projects }: { projects: Project[] }) 
         {message(locale, 'admin.invitations.addGrant')}
       </label>
       {withGrant && <GrantFields value={grant} onChange={next => { setGrant(next); setKey(newIdempotencyKey()) }} projects={projects} />}
-      <button type="submit" className="btn is-primary self-start" disabled={withGrant && !grantComplete(grant)}>
+      <Button type="submit" className="self-start" disabled={withGrant && !grantComplete(grant)}>
         <Send size={16} aria-hidden="true" />{message(locale, 'admin.invitations.new')}
-      </button>
+      </Button>
     </form>
     {failed && <p className="text-ink-muted">{message(locale, 'admin.loadFailed')}</p>}
     {invitations?.length === 0 && <p className="text-ink-muted">{message(locale, 'admin.invitations.empty')}</p>}
@@ -57,8 +59,8 @@ export default function InvitationsPanel({ projects }: { projects: Project[] }) 
               message(locale, 'admin.invitations.validUntil', { date: new Date(invitation.expires_at).toLocaleDateString(locale) })].join(' · ')}
           </p>
         </div>
-        <button type="button" className="btn" aria-label={message(locale, 'admin.invitations.revokeOf', { email: invitation.email })}
-          onClick={() => void apply(revokeInvitation(invitation.id))}>{message(locale, 'admin.invitations.revoke')}</button>
+        <Button type="button" variant="outline" aria-label={message(locale, 'admin.invitations.revokeOf', { email: invitation.email })}
+          onClick={() => void apply(revokeInvitation(invitation.id))}>{message(locale, 'admin.invitations.revoke')}</Button>
       </li>)}
     </ul>
   </div>

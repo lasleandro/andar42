@@ -19,6 +19,17 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+#: Rows the application writes and never changes or removes: the trail (append-only) and published flow versions
+#: (a correction is a new version). A table is skipped until the migration that creates it has run.
+WRITE_ONCE_TABLES = ("audit_events", "flow_versions")
+#: The ways across tenants (migrations 5c4912d44206, c657137c47cd and ab8932c0299d), executable by the application
+#: role only.
+WORKER_FUNCTIONS = ("flow_fire_due_timers(integer)", "flow_claim_wakeup(text, integer, integer)", "flow_queue_lag()",
+                    "intake_find_channel(text, text)", "intake_tenants()", "oauth_code_tenant(text)",
+                    "oauth_token_tenant(text)")
+#: LangGraph's checkpoint tables; the worker creates them there (they hold run positions, no tenant data).
+CHECKPOINT_SCHEMA = "lg"
+
 
 def grant_application_role(connection: Connection, role: str) -> None:
     """Data access for the application role on every table and sequence, now and for tables created later by the owner.
@@ -29,12 +40,18 @@ def grant_application_role(connection: Connection, role: str) -> None:
         f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {quoted}",
         f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {quoted}",
         f"REVOKE INSERT, UPDATE, DELETE ON alembic_version FROM {quoted}",
-        # The trail is append-only: the application writes events and never changes or removes one.
-        f"REVOKE UPDATE, DELETE ON audit_events FROM {quoted}",
         f"ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {quoted}",
         f"ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {quoted}",
     ):
         connection.execute(text(statement))
+    for table in WRITE_ONCE_TABLES:
+        if connection.scalar(text("SELECT to_regclass(:name)"), {"name": f"public.{table}"}) is not None:
+            connection.execute(text(f"REVOKE UPDATE, DELETE ON {table} FROM {quoted}"))
+    for function in WORKER_FUNCTIONS:
+        if connection.scalar(text("SELECT to_regprocedure(:name)"), {"name": function}) is not None:
+            connection.execute(text(f"GRANT EXECUTE ON FUNCTION {function} TO {quoted}"))
+    if connection.scalar(text("SELECT to_regnamespace(:name)"), {"name": CHECKPOINT_SCHEMA}) is not None:
+        connection.execute(text(f"GRANT USAGE, CREATE ON SCHEMA {CHECKPOINT_SCHEMA} TO {quoted}"))
 
 
 def _migrate(connection: Connection) -> None:

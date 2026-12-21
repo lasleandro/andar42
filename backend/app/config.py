@@ -41,6 +41,33 @@ class Settings(BaseSettings):
     # Built frontend served by the API. Empty: frontend/dist of the repository, when it has been built.
     frontend_dist: str = ""
 
+    # Flow worker (roadmap §4.5): its health port, how often it looks for due timers and wake-ups, how long a claimed
+    # wake-up stays leased before another worker may take it, and how many attempts a wake-up gets before its run fails.
+    worker_port: int = 8043
+    flow_worker_poll_seconds: float = 30
+    flow_wakeup_lease_seconds: int = 300
+    flow_max_attempts: int = 5
+
+    # Workspace intake (roadmap FC4). Gmail pushes arrive through Pub/Sub: the topic the mailboxes are watched on, and
+    # the audience and service account of the push subscription's signed token. Drive pushes arrive at
+    # `<HOOKS_BASE_URL>/api/v1/hooks/drive` (public HTTPS; empty: no Drive channel is opened). Channels are renewed
+    # this long before they expire; a Drive channel lives at most a day. Without any push, each mailbox is read again
+    # every `MAILBOX_SYNC_SECONDS`, and each connection is tested every `CONNECTION_CHECK_SECONDS`.
+    pubsub_topic: str = ""
+    pubsub_push_audience: str = ""
+    pubsub_push_service_account: str = ""
+    hooks_base_url: str = ""
+    hook_requests_per_minute: int = 600
+    channel_renew_before_seconds: int = 21600
+    drive_channel_ttl_seconds: int = 86400
+    mailbox_sync_seconds: int = 900
+    connection_check_seconds: int = 900
+    # The tenant's model (roadmap FC5): Gemini with the tenant's own key, which is in the secret store; the platform
+    # has no key of its own. The model a tenant starts with, and how long one call may take.
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    gemini_default_model: str = "gemini-2.5-flash"
+    ai_timeout_seconds: float = 120.0
+
     pg_local_host: str = "localhost"
     pg_local_port: int = 5432
     pg_local_user: str
@@ -62,6 +89,13 @@ class Settings(BaseSettings):
     refresh_token_hours: int = 12
     # Send cookies only over HTTPS. Required outside development.
     cookie_secure: bool = False
+
+    # The MCP server for the customer's AI assistant (`/mcp/`) and its OAuth server (`/authorize`, `/token`). Off
+    # unless enabled; `public_base_url` is the API's public address, the OAuth issuer (https outside development).
+    mcp_enabled: bool = False
+    public_base_url: str = "http://localhost:8042"
+    oauth_access_token_minutes: int = 60
+    oauth_refresh_token_days: int = 30
 
     # Master key of the envelope (backend/app/core/crypto): base64 of 32 bytes, and its id. Until the secret store
     # of FC2 step 6, the key comes from here (Key Vault reference on Azure).

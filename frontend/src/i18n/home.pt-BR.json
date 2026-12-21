@@ -9,5 +9,9 @@
   "home.status.reason.databaseUnavailable": "O banco de dados não está respondendo.",
   "home.status.reason.schemaNotCurrent": "O banco de dados ainda não foi atualizado para esta versão.",
   "home.status.reason.unknown": "O servidor informou um motivo não reconhecido ({code}).",
-  "home.status.reason.noResponse": "Não foi possível obter resposta do servidor."
+  "home.status.reason.noResponse": "Não foi possível obter resposta do servidor.",
+  "home.choose.title": "Por onde você quer começar?",
+  "home.choose.settings": "Pessoas, papéis, conectores, chaves e mesas.",
+  "home.choose.office": "As mesas, os casos e as tarefas da equipe.",
+  "home.choose.projects": "Projetos do escritório"
 }

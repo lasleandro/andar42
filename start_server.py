@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Start the Andar 42 API and the frontend dev server together; Ctrl+C stops both.
+"""Start the Andar 42 API, the flow worker and the frontend dev server together; Ctrl+C stops all three.
 
 Run from the repository root with the project environment: `conda activate andar42 && python start_server.py`.
-(`conda run` does not forward Ctrl+C to the script, which then cannot stop the two servers.)
-Ports and hosts come from `.env` (API_HOST, API_PORT, FRONTEND_PORT).
+(`conda run` does not forward Ctrl+C to the script, which then cannot stop the servers.)
+Ports and hosts come from `.env` (API_HOST, API_PORT, WORKER_PORT, FRONTEND_PORT).
 """
 
 from __future__ import annotations
@@ -23,6 +23,12 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 def backend_command(host: str, port: int) -> list[str]:
     """The API under uvicorn with reload, in the interpreter running this script (the andar42 environment)."""
     return [sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", host, "--port", str(port),
+            "--reload", "--reload-dir", "backend"]
+
+
+def worker_command(host: str, port: int) -> list[str]:
+    """The flow worker (timers and wake-ups of runs) behind its health endpoint, reloaded like the API."""
+    return [sys.executable, "-m", "uvicorn", "backend.app.worker_app:app", "--host", host, "--port", str(port),
             "--reload", "--reload-dir", "backend"]
 
 
@@ -59,7 +65,7 @@ def _interrupt(signum, frame) -> None:
 
 
 def main() -> int:
-    # A terminal sends SIGINT; a supervisor or `kill` sends SIGTERM. Both stop the two servers.
+    # A terminal sends SIGINT; a supervisor or `kill` sends SIGTERM. Both stop every server.
     signal.signal(signal.SIGTERM, _interrupt)
     settings = get_settings()
     if shutil.which("npm") is None:
@@ -71,6 +77,8 @@ def main() -> int:
     processes = [
         # Each in its own process group, so stopping it reaches its children too.
         subprocess.Popen(backend_command(settings.api_host, settings.api_port), cwd=PROJECT_ROOT,
+                         start_new_session=True),
+        subprocess.Popen(worker_command(settings.api_host, settings.worker_port), cwd=PROJECT_ROOT,
                          start_new_session=True),
         subprocess.Popen(frontend_command(settings.frontend_port), cwd=FRONTEND_DIR, start_new_session=True,
                          env=frontend_env(settings.api_host, settings.api_port)),

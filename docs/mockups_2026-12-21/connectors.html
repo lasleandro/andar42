@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Configurações, Conectores</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  .setup { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .setup-nav { padding: 10px 0; }
+  .setup-nav h4 { margin: 12px 16px 4px; color: var(--ink-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .setup-nav a { display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-left: 3px solid transparent; color: var(--ink); font-weight: 600; }
+  .setup-nav a:hover { text-decoration: none; background: var(--surface-alt); }
+  .setup-nav a.is-current { border-left-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .connector-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+  .connector { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+  .connector:hover { border-color: var(--accent); }
+  .connector.is-selected { border: 2px solid var(--accent); padding: 13px; background: linear-gradient(180deg, var(--accent-soft), var(--surface) 60%); }
+  .connector p { margin: 0; color: var(--ink-muted); font-size: 12px; }
+  .section-title { margin: 0 0 10px; font-size: 13px; }
+  .checks th:not(:first-child), .checks td:not(:first-child) { text-align: center; }
+  .key-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 8px; background: var(--surface-alt); }
+  .mapping { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .mapping:last-child { border-bottom: 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<header class="global-header">
+  <div class="brand"><button class="app-launcher" aria-label="Aplicativos"><svg class="i"><use href="#i-grid"/></svg></button><span class="brand-mark"><svg class="i"><use href="#i-building"/></svg></span>Andar 42</div>
+  <div class="global-search"><svg class="i"><use href="#i-search"/></svg><span>Buscar nas configurações…</span><span class="kbd">/</span></div>
+  <div class="header-tools">
+    <span class="office-pill"><svg class="i i-sm"><use href="#i-building"/></svg>Escritório de demonstração<svg class="i i-sm"><use href="#i-chevron"/></svg></span>
+    <button class="tool-button" aria-label="Ajuda"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="tool-button" aria-label="Alertas"><svg class="i"><use href="#i-bell"/></svg><span class="tool-badge">2</span></button>
+    <a class="tool-button" href="connectors.html" aria-label="Configurações" style="color:var(--accent);background:var(--accent-soft)"><svg class="i"><use href="#i-settings"/></svg></a>
+    <span class="avatar">AD</span>
+  </div>
+</header>
+<nav class="app-nav" aria-label="Áreas">
+  <span class="app-name">Configurações</span>
+  <a class="app-tab" href="office.html"><svg class="i"><use href="#i-building"/></svg>Voltar ao escritório</a>
+</nav>
+
+<main class="page">
+  <div class="setup">
+    <nav class="card setup-nav" aria-label="Configurações do escritório">
+      <h4>Escritório</h4>
+      <a href="#"><svg class="i"><use href="#i-users"/></svg>Pessoas e papéis</a>
+      <a href="#"><svg class="i"><use href="#i-mail"/></svg>Convites</a>
+      <a href="#"><svg class="i"><use href="#i-folder"/></svg>Projetos e carteiras</a>
+      <h4>Integrações</h4>
+      <a href="connectors.html" class="is-current"><svg class="i"><use href="#i-plug"/></svg>Conectores</a>
+      <a href="#"><svg class="i"><use href="#i-sparkles"/></svg>Assistentes de IA</a>
+      <h4>Operação</h4>
+      <a href="#"><svg class="i"><use href="#i-heart"/></svg>Saúde dos projetos</a>
+      <a href="#"><svg class="i"><use href="#i-shield"/></svg>Trilha de auditoria</a>
+    </nav>
+
+    <div class="stack">
+      <section class="card">
+        <div class="page-header">
+          <span class="icon-tile lg"><svg class="i i-lg"><use href="#i-plug"/></svg></span>
+          <div><div class="kicker">Integrações</div><h1>Conectores</h1></div>
+          <div class="actions"><span class="muted">4 disponíveis para este escritório · 2 configurados · 1 com atenção</span></div>
+        </div>
+        <div class="connector-grid">
+          <article class="connector is-selected">
+            <div class="spread"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-building"/></svg></span><span class="badge warn"><svg class="i i-sm"><use href="#i-pause"/></svg>Pausado</span></div>
+            <strong>Google Workspace</strong>
+            <p>Gmail, Drive, Planilhas, Docs e Chat do escritório, por uma conta de serviço com delegação.</p>
+            <span class="muted small">1 conexão · projeto Ofícios</span>
+          </article>
+          <article class="connector">
+            <div class="spread"><span class="icon-tile tile-violet"><svg class="i"><use href="#i-sparkles"/></svg></span><span class="badge bad">Sem chave</span></div>
+            <strong>Gemini</strong>
+            <p>Lê os ofícios e sugere prazos e minutas, com a chave do próprio escritório.</p>
+            <span class="muted small">Não configurado</span>
+          </article>
+          <article class="connector">
+            <div class="spread"><span class="icon-tile tile-success"><svg class="i"><use href="#i-bot"/></svg></span><span class="badge ok">1 permitido</span></div>
+            <strong>Assistentes de IA (MCP)</strong>
+            <p>Assistentes que consultam fluxos e tarefas, só leitura, com o consentimento de cada pessoa.</p>
+            <span class="muted small">Claude permitido</span>
+          </article>
+          <article class="connector">
+            <div class="spread"><span class="icon-tile tile-warning"><svg class="i"><use href="#i-message"/></svg></span><span class="badge muted">Usa o Workspace</span></div>
+            <strong>Alertas no Google Chat</strong>
+            <p>Avisa a equipe de prazos no limite e casos parados, com e-mail como reserva.</p>
+            <span class="muted small">Espaço: #controladoria</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="page-header" style="padding-bottom:8px">
+          <span class="icon-tile tile-blue"><svg class="i"><use href="#i-building"/></svg></span>
+          <div><div class="kicker">Conector</div><h1 style="font-size:17px">Google Workspace · projeto Ofícios</h1></div>
+          <div class="actions">
+            <button class="btn"><svg class="i"><use href="#i-refresh"/></svg>Testar agora</button>
+            <button class="btn primary"><svg class="i"><use href="#i-pause"/></svg>Retomar</button>
+          </div>
+        </div>
+        <div class="path-guidance" style="background:var(--warning-soft)">
+          <svg class="i i-lg" style="color:var(--warning)"><use href="#i-pause"/></svg>
+          <div style="flex:1"><strong>Conexão pausada pelo administrador em 21/12, 14:31.</strong><div class="muted">Nada é lido nem escrito no Google. 1 caso está parado esperando por ela no Arquivo.</div></div>
+        </div>
+        <div class="tabs" role="tablist"><a class="tab" href="#">Visão geral</a><a class="tab is-current" href="#">Configuração</a><a class="tab" href="#">Verificações</a><a class="tab" href="#">Atividade</a></div>
+
+        <div class="card-body stack">
+          <div class="two-col">
+            <div>
+              <h3 class="section-title">Credencial</h3>
+              <div class="key-row"><svg class="i i-lg" style="color:var(--accent)"><use href="#i-key"/></svg><div style="flex:1"><strong>Chave da conta de serviço</strong><div class="muted small">Configurada · andar42@escritorio-demo.iam · guardada no cofre do escritório</div></div><button class="btn">Substituir</button></div>
+              <div class="form-row" style="margin-top:12px"><label>Conta operadora (delegação)</label><input class="input" value="andar42@demo2.andar42.local"><small>A conta em nome da qual o Andar 42 lê e escreve no Drive e nas planilhas.</small></div>
+            </div>
+            <div>
+              <h3 class="section-title">Caixas monitoradas</h3>
+              <div class="form-row"><label>Caixas de e-mail</label><input class="input" value="controladoria@demo2.andar42.local"><small>Até 20. Novas mensagens chegam por notificação do Gmail.</small></div>
+              <button class="btn"><svg class="i"><use href="#i-plus"/></svg>Adicionar caixa</button>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="section-title">Uso no projeto Ofícios</h3>
+            <div class="mapping"><span class="muted">Planilha de entrada</span><span><svg class="i i-sm"><use href="#i-sheet"/></svg> Liberações · coluna "Situação" = Liberado</span><a href="#" class="small">Alterar</a></div>
+            <div class="mapping"><span class="muted">Planilha de registro</span><span><svg class="i i-sm"><use href="#i-sheet"/></svg> Ofícios · chave "Código"</span><a href="#" class="small">Alterar</a></div>
+            <div class="mapping"><span class="muted">Pasta raiz no Drive</span><span><svg class="i i-sm"><use href="#i-folder"/></svg> Casos / Ofícios</span><a href="#" class="small">Alterar</a></div>
+            <div class="mapping"><span class="muted">Modelo da resposta</span><span><svg class="i i-sm"><use href="#i-file"/></svg> Modelo de resposta a ofício (Docs)</span><a href="#" class="small">Alterar</a></div>
+          </div>
+
+          <div>
+            <h3 class="section-title">Última verificação · 21/12, 14:30</h3>
+            <table class="table checks">
+              <thead><tr><th>Conta</th><th>Gmail leitura</th><th>Gmail envio</th><th>Drive</th><th>Planilhas</th><th>Docs</th><th>Chat</th></tr></thead>
+              <tbody>
+                <tr><td>andar42@demo2…</td><td><span class="badge ok">ok</span></td><td class="muted">—</td><td><span class="badge ok">ok</span></td><td><span class="badge ok">ok</span></td><td><span class="badge ok">ok</span></td><td><span class="badge ok">ok</span></td></tr>
+                <tr><td>controladoria@demo2…</td><td><span class="badge ok">ok</span></td><td><span class="badge ok">ok</span></td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

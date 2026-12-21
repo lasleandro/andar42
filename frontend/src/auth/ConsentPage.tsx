@@ -1,0 +1,55 @@
+import { Button } from '../components/ui/button'
+import { useEffect, useState } from 'react'
+import { ShieldCheck } from 'lucide-react'
+import { useLocale } from '../localeContext'
+import { message } from '../messages'
+import { readData, writeJson } from '../services/api'
+import { getSession, SIGN_IN_URL } from '../services/session'
+
+type ConsentRequest = { client_name: string; scopes: string[]; tenant: string; allowed: boolean }
+
+/** Where a person allows the office's AI assistant to read their work (MCP), in the tenant they are signed in to. */
+export default function ConsentPage() {
+  const { locale } = useLocale()
+  const requestId = new URLSearchParams(window.location.search).get('request_id') ?? ''
+  const [request, setRequest] = useState<ConsentRequest | 'signedOut' | 'missing' | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    void getSession().then(session => {
+      if (!session) return setRequest('signedOut')
+      readData<ConsentRequest>(`/api/v1/oauth/requests/${encodeURIComponent(requestId)}`).then(setRequest, () => setRequest('missing'))
+    })
+  }, [requestId])
+
+  async function decide(approve: boolean) {
+    const result = await writeJson<{ redirect_to: string }>(`/api/v1/oauth/requests/${encodeURIComponent(requestId)}/decision`, 'POST', { approve })
+    if (result.ok) window.location.assign(result.data.redirect_to)
+    else setFailed(true)
+  }
+
+  if (request === null) return null
+  if (request === 'signedOut') return <section className="flex max-w-xl flex-col gap-4">
+    <p className="text-ink">{message(locale, 'auth.consent.signIn')}</p>
+    <a className="session-button is-primary self-start" href={SIGN_IN_URL}>{message(locale, 'auth.signIn')}</a>
+  </section>
+  if (request === 'missing') return <p role="alert" className="text-ink-muted">{message(locale, 'auth.consent.missing')}</p>
+  return <section className="flex max-w-xl flex-col gap-5 rounded-panel border border-line bg-surface p-6 shadow-sm">
+    <h1 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight text-ink">
+      <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-control bg-accent text-on-accent"><ShieldCheck size={20} /></span>
+      {message(locale, 'auth.consent.title', { client: request.client_name })}
+    </h1>
+    <p className="text-ink">{message(locale, 'auth.consent.tenant', { tenant: request.tenant })}</p>
+    <ul className="flex list-disc flex-col gap-1 pl-5 text-ink">
+      <li>{message(locale, 'auth.consent.reads')}</li>
+      <li>{message(locale, 'auth.consent.noDecisions')}</li>
+      <li>{message(locale, 'auth.consent.revoke')}</li>
+    </ul>
+    {!request.allowed && <p role="alert" className="text-danger">{message(locale, 'auth.consent.notAllowed')}</p>}
+    {failed && <p role="alert" className="text-danger">{message(locale, 'auth.consent.failed')}</p>}
+    <div className="flex flex-wrap gap-3">
+      {request.allowed && <Button type="button" onClick={() => void decide(true)}>{message(locale, 'auth.consent.approve')}</Button>}
+      <Button type="button" variant="outline" onClick={() => void decide(false)}>{message(locale, 'auth.consent.deny')}</Button>
+    </div>
+  </section>
+}

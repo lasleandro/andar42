@@ -1,0 +1,244 @@
+# What happens to each new entry (a message in a watched mailbox, a row released in the intake spreadsheet):
+# it is linked to its case, or checked for conflict and opened as a new case, or set aside. Nothing is written
+# outside before the conflict check clears a new case (H03).
+id: oficio_intake
+version: 1
+title: Entrada de ofício
+inputs:
+  entry: reference
+start: propose
+nodes:
+  propose:
+    type: connector.call
+    title: Propor vínculo
+    capability: entry.propose_link
+    inputs: {entry: inputs.entry}
+    routes: {ok: by_link, unknown: triage, denied: triage}
+  by_link:
+    type: decision
+    title: Vínculo encontrado
+    when:
+      - {ref: propose.link, equals: confirmed, then: attach}
+      - {ref: propose.link, equals: new, then: conflict}
+    otherwise: triage
+  triage:
+    type: human.task
+    title: Triagem da entrada
+    role: controladoria
+    decisions: [existing, new, discard]
+    routes: {existing: attach, new: conflict, discard: discard}
+    due: PT8H
+    max_visits: 3
+    on_limit: discard
+  conflict:
+    type: human.task
+    title: Verificação de conflito
+    role: conflitos
+    decisions: [cleared, blocked]
+    routes: {cleared: reserve, blocked: block}
+    due: P1D
+  reserve:
+    type: connector.call
+    title: Reservar o código do caso
+    capability: case.reserve
+    inputs: {entry: inputs.entry}
+    routes: {ok: file, unknown: triage, denied: triage}
+  attach:
+    type: connector.call
+    title: Vincular ao caso
+    capability: entry.attach
+    inputs: {entry: inputs.entry}
+    routes: {ok: file, unknown: triage, denied: triage}
+  file:
+    type: connector.call
+    title: Arquivar no Drive
+    capability: drive.file_case
+    inputs: {entry: inputs.entry}
+    routes: {ok: register, unknown: review, denied: review}
+  register:
+    type: connector.call
+    title: Registrar na planilha
+    capability: sheet.register_case
+    inputs: {entry: inputs.entry}
+    routes: {ok: open, unknown: review, denied: review}
+  review:
+    type: human.task
+    title: Conferir pasta e planilha
+    role: controladoria
+    decisions: [retry, done]
+    routes: {retry: file, done: open}
+    due: P1D
+    max_visits: 3
+    on_limit: open
+  open:
+    type: connector.call
+    title: Abrir o caso
+    capability: case.open
+    inputs: {entry: inputs.entry}
+    routes: {ok: extract, unknown: review, denied: review}
+  # FC5: read the ofício, suggest the three deadlines, and have the controladoria confirm them. Without the model
+  # (no key, key refused) or with an unreadable document, the suggestion is empty and the person sets the dates.
+  extract:
+    type: connector.call
+    title: Ler o ofício
+    capability: case.extract
+    inputs: {entry: inputs.entry}
+    routes: {ok: suggest, unknown: suggest, denied: suggest}
+  suggest:
+    type: connector.call
+    title: Sugerir prazos
+    capability: deadline.suggest
+    inputs: {entry: inputs.entry}
+    routes: {ok: by_suggestion, unknown: confirm_deadlines, denied: confirm_deadlines}
+  by_suggestion:
+    type: decision
+    title: Prazos sugeridos
+    when:
+      - {ref: suggest.status, equals: unchanged, then: prepare_draft}
+      - {ref: suggest.status, equals: at_limit, then: urgent}
+    otherwise: confirm_deadlines
+  urgent:
+    type: connector.call
+    title: Avisar a urgência
+    capability: alert.urgent
+    inputs: {entry: inputs.entry}
+    routes: {ok: confirm_deadlines, unknown: confirm_deadlines, denied: confirm_deadlines}
+  confirm_deadlines:
+    type: human.task
+    title: Confirmar prazos
+    role: controladoria
+    decisions: [confirmed]
+    routes: {confirmed: activate}
+    due: PT4H
+    max_visits: 5
+    on_limit: deadlines_unconfirmed
+  activate:
+    type: connector.call
+    title: Ativar prazos
+    capability: deadline.activate
+    inputs: {entry: inputs.entry}
+    routes: {ok: by_activation, unknown: confirm_deadlines, denied: confirm_deadlines}
+  by_activation:
+    type: decision
+    title: Prazos ativos
+    when:
+      - {ref: activate.status, equals: active, then: prepare_draft}
+    otherwise: confirm_deadlines
+  # FC5: the answer. The draft is copied from the office's template and filled; the lawyer completes it (or, without
+  # the model or Google, writes it and links it); an approver who did not write it approves one exact version; only
+  # that version is sent. A send without an answer is looked up in the mailbox, never sent again.
+  prepare_draft:
+    type: connector.call
+    title: Preparar a minuta
+    capability: draft.prepare
+    inputs: {entry: inputs.entry}
+    routes: {ok: by_preparation, unknown: opened, denied: opened}
+  by_preparation:
+    type: decision
+    title: Há o que responder
+    when:
+      - {ref: prepare_draft.status, equals: skipped, then: opened}
+    otherwise: write_document
+  write_document:
+    type: connector.call
+    title: Escrever a minuta no Docs
+    capability: draft.write
+    inputs: {draft: prepare_draft.draft}
+    routes: {ok: write_draft, unknown: write_draft, denied: write_draft}
+  write_draft:
+    type: human.task
+    title: Redigir a minuta
+    role: redacao
+    decisions: [ready]
+    routes: {ready: check_draft}
+    due: PT8H
+    max_visits: 6
+    on_limit: draft_unfinished
+  check_draft:
+    type: connector.call
+    title: Conferir a minuta
+    capability: draft.check
+    inputs: {draft: prepare_draft.draft}
+    routes: {ok: by_check, unknown: write_draft, denied: write_draft}
+  by_check:
+    type: decision
+    title: Minuta pronta
+    when:
+      - {ref: check_draft.status, equals: ready, then: review_send}
+    otherwise: write_draft
+  review_send:
+    type: human.task
+    title: Revisar e aprovar o envio
+    role: external_approver
+    decisions: [approved, changes, denied]
+    routes: {approved: send, changes: write_draft, denied: not_sent}
+    bind: [prepare_draft.draft]
+    separate_from: [write_draft]
+    due: PT8H
+    max_visits: 5
+    on_limit: not_sent
+  send:
+    type: connector.call
+    title: Enviar a resposta aprovada
+    capability: mail.send_approved
+    approval: review_send
+    inputs: {draft: prepare_draft.draft}
+    routes: {ok: follow_up, unknown: wait_confirmation, denied: review_send}
+  wait_confirmation:
+    type: wait.timer
+    title: Aguardar a confirmação do envio
+    duration: PT15M
+    owner: controladoria
+    next: confirm_send
+  confirm_send:
+    type: connector.call
+    title: Procurar o envio na caixa
+    capability: mail.confirm_sent
+    inputs: {draft: prepare_draft.draft}
+    routes: {ok: by_confirmation, unknown: reconcile, denied: reconcile}
+  by_confirmation:
+    type: decision
+    title: Envio confirmado
+    when:
+      - {ref: confirm_send.status, equals: sent, then: follow_up}
+    otherwise: reconcile
+  reconcile:
+    type: human.task
+    title: Conciliar o envio
+    role: controladoria
+    decisions: [sent_by_hand, not_sent]
+    routes: {sent_by_hand: record_manual, not_sent: review_send}
+    due: PT2H
+    max_visits: 3
+    on_limit: not_sent
+  record_manual:
+    type: connector.call
+    title: Registrar o envio manual
+    capability: mail.record_manual
+    inputs: {draft: prepare_draft.draft}
+    routes: {ok: follow_up, unknown: follow_up, denied: follow_up}
+  follow_up:
+    type: connector.call
+    title: Criar a providência
+    capability: followup.create
+    inputs: {draft: prepare_draft.draft}
+    routes: {ok: answered, unknown: reconcile, denied: reconcile}
+  block:
+    type: connector.call
+    title: Bloquear por conflito
+    capability: entry.block
+    inputs: {entry: inputs.entry}
+    routes: {ok: blocked, unknown: blocked, denied: blocked}
+  discard:
+    type: connector.call
+    title: Descartar a entrada
+    capability: entry.discard
+    inputs: {entry: inputs.entry}
+    routes: {ok: discarded, unknown: discarded, denied: discarded}
+  opened: {type: conclusion, outcome: opened}
+  answered: {type: conclusion, outcome: answered}
+  draft_unfinished: {type: conclusion, outcome: draft_unfinished}
+  not_sent: {type: conclusion, outcome: not_sent}
+  deadlines_unconfirmed: {type: conclusion, outcome: deadlines_unconfirmed}
+  blocked: {type: conclusion, outcome: blocked}
+  discarded: {type: conclusion, outcome: discarded}

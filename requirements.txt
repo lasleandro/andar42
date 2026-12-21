@@ -26,10 +26,14 @@ bcrypt==5.0.0
 # Flow layer
 langgraph==1.3.5
 langgraph-checkpoint-postgres==3.3.0
+# Flow definitions are YAML files (safe_load only).
+PyYAML==6.0.5
 
 # Model provider and AI assistant access
 pydantic-ai-slim==2.53.0
 mcp==2.2.0
+# Text of each PDF page, to find the excerpt the model cites in the original (FC5). Pure Python, no dependencies.
+pypdf==7.4.2
 
 # Google Workspace
 google-api-python-client==2.198.0

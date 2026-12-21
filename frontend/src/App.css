@@ -1,52 +1,41 @@
 /* Shell and shared controls. Colours and radii come from the tokens in index.css. */
-.app-shell { min-height: 100vh; padding-top: 16px; background: radial-gradient(circle at 85% 0%, var(--color-peach) 0, transparent 34rem), radial-gradient(circle at 0% 30%, color-mix(in srgb, var(--color-mint) 45%, transparent) 0, transparent 30rem), var(--color-canvas); }
-
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; margin: 0 5vw; padding: 0 20px; border: 1px solid var(--color-line); border-radius: var(--radius-panel); background: color-mix(in srgb, var(--color-surface) 88%, transparent); }
-
-.brand-lockup { display: flex; align-items: center; gap: 12px; }
-.brand-lockup strong { font-size: 1rem; white-space: nowrap; }
-.brand-mark { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: var(--radius-control); color: var(--color-on-accent); background: var(--color-accent); }
-.topbar-context, .topbar-context-primary, .topbar-actions { display: flex; align-items: center; }
-.topbar-context { flex: 1; min-width: 0; gap: 22px; }
-.topbar-context-primary { min-width: 0; gap: 14px; }
-.topbar-actions { gap: 12px; margin-left: auto; }
-.topbar-context-divider { width: 2px; height: 18px; border-radius: 2px; background: var(--color-line); transform: rotate(18deg); }
-.topbar-title { overflow: hidden; color: var(--color-ink-muted); font-size: .9rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.language-switcher { flex: none; max-width: 180px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; font-size: .82rem; cursor: pointer; }
-.language-switcher:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.app-shell { min-height: 100vh; background: radial-gradient(circle at 85% 0%, var(--color-peach) 0, transparent 34rem), radial-gradient(circle at 0% 30%, color-mix(in srgb, var(--color-mint) 45%, transparent) 0, transparent 30rem), var(--color-canvas); }
 
 .shell-main { width: 100%; min-width: 0; padding: 28px 5vw 64px; }
 .shell-main > * { max-width: 1320px; margin-inline: auto; }
 
-.tenant-toggle { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 112px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink-muted); background: transparent; cursor: pointer; font-size: .75rem; font-weight: 700; }
-.tenant-toggle.is-on { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 45%, transparent); }
-.tenant-toggle-track { display: flex; width: 30px; padding: 2px; border-radius: 20px; background: var(--color-surface-raised); }
-.tenant-toggle-track span { width: 12px; height: 12px; border-radius: 50%; background: var(--color-ink-muted); }
-.tenant-toggle.is-on .tenant-toggle-track { justify-content: flex-end; background: color-mix(in srgb, var(--color-accent) 35%, transparent); }
-.tenant-toggle.is-on .tenant-toggle-track span { background: var(--color-accent); }
-
-.tenant-field { display: flex; flex-direction: column; gap: 6px; color: var(--color-ink-muted); font-size: .78rem; }
-.tenant-input { min-width: 0; padding: 9px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; }
-.tenant-input:focus { border-color: var(--color-focus); outline: 2px solid color-mix(in srgb, var(--color-focus) 25%, transparent); }
-
-.session-menu { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.session-identity { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; text-align: right; }
-.session-identity strong { overflow: hidden; color: var(--color-ink); font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
-.session-identity span { overflow: hidden; color: var(--color-ink-muted); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
 .session-button { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; font-size: .82rem; font-weight: 700; text-decoration: none; }
 .session-button.is-primary { border-color: var(--color-accent); color: var(--color-on-accent); background: var(--color-accent); }
 .session-button:hover { filter: brightness(.97); }
 .session-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.tenant-switcher { max-width: 220px; padding: 2px 4px; border: 1px solid transparent; border-radius: 8px; color: var(--color-ink); background: transparent; font: inherit; font-size: .82rem; font-weight: 700; text-align: right; cursor: pointer; }
-.tenant-switcher:hover { border-color: var(--color-line); }
-.tenant-switcher:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; font-size: .85rem; font-weight: 700; }
-.btn.is-primary { border-color: var(--color-accent); color: var(--color-on-accent); background: var(--color-accent); }
-.btn:hover:not(:disabled) { filter: brightness(.97); }
-.btn:disabled { opacity: .55; cursor: not-allowed; }
-.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.grant-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; color: var(--color-accent); background: color-mix(in srgb, var(--color-mint) 55%, transparent); font-size: .8rem; font-weight: 600; }
-.grant-chip button { display: flex; padding: 3px; border: 0; border-radius: 999px; color: inherit; background: transparent; }
-.grant-chip button:hover { background: color-mix(in srgb, var(--color-accent) 15%, transparent); }
-.grant-chip button:focus-visible { outline: 2px solid var(--color-focus); }
+/* Panel: alerts and the draft diff. */
+.alert-strip { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent); border-radius: var(--radius-panel); background: var(--color-peach); }
+.alert-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-surface); }
+.diff { max-height: 24rem; overflow: auto; padding: 8px 0; border: 1px solid var(--color-line); border-radius: var(--radius-control); font-size: .875rem; white-space: pre-wrap; }
+.diff li { padding: 1px 12px; }
+.diff-added { background: color-mix(in srgb, var(--color-mint) 55%, transparent); }
+.diff-added::before { content: "+ "; }
+.diff-removed { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 10%, transparent); text-decoration: line-through; }
+.diff-removed::before { content: "- "; }
+.view-toggle { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); }
+.view-toggle a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; color: var(--color-ink-muted); font-weight: 600; text-decoration: none; }
+.view-toggle a[aria-current="page"] { color: var(--color-on-accent); background: var(--color-accent); }
+.view-toggle a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* A desk of the office that just received a case from another desk. */
+.desk-card:has(.is-receiving) { animation: desk-handoff .9s ease-out; }
+@keyframes desk-handoff { 0% { transform: translateY(-10px) scale(.97); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent); } 60% { transform: translateY(0) scale(1.02); } 100% { transform: none; box-shadow: 0 0 0 14px transparent; } }
+/* The pixel room (FC6b step 8): sprites keep their hard pixels; a plate that just received a case pulses. */
+.pixelated { image-rendering: pixelated; }
+.room-plate.is-receiving { animation: plate-pulse .9s ease-out; }
+@keyframes plate-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+/* The flow view: the run's path in the accent colour, everything else quiet. */
+.flow-canvas { height: 32rem; border: 1px solid var(--color-line); border-radius: var(--radius-panel); background: var(--color-surface); overflow: hidden; }
+.flow-canvas .react-flow__node.flow-node { width: 180px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink-muted); background: var(--color-surface-raised); font: inherit; font-size: .8rem; }
+.flow-canvas .react-flow__node.flow-node.is-path { border-color: var(--color-accent); color: var(--color-ink); background: color-mix(in srgb, var(--color-mint) 45%, var(--color-surface)); font-weight: 700; }
+.flow-canvas .react-flow__node.flow-node.is-current { box-shadow: 0 0 0 3px var(--color-focus); }
+.flow-canvas .react-flow__edge.is-path .react-flow__edge-path { stroke: var(--color-accent); stroke-width: 2.5; }
+@media (prefers-reduced-motion: reduce) {
+  .desk-card:has(.is-receiving), .room-plate.is-receiving { animation: none; outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  .flow-canvas .react-flow__edge.is-path .react-flow__edge-path { animation: none; }
+}

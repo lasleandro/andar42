@@ -13,6 +13,36 @@ const MEMBERS = [
 ]
 const PROJECTS = [{ id: 5, project_key: 'oficios', name: 'Ofícios', template_key: 'oficios', carteiras: [{ id: 7, project_id: 5, name: 'Trabalhista' }] }]
 
+const AVATAR = { body: 'female', skin: 'bronze', hair: 'bob', hair_color: 'black', shirt: 'teal', pants: 'navy', shoes: 'brown' }
+const MARINA = { user_id: 3, name: 'Marina Costa', avatar: AVATAR, project: 'Ofícios', function: null }
+const ROLES = {
+  access_roles: [
+    { key: 'tenant_admin', areas: [{ key: 'people', actions: [{ key: 'members.manage', kind: 'change' }] }], people: [] },
+    { key: 'settings_admin', areas: [
+      { key: 'people', actions: [{ key: 'members.view', kind: 'view' }, { key: 'invitations.manage', kind: 'change' }] },
+      { key: 'connections', actions: [{ key: 'model.manage', kind: 'change' }] }], people: [] },
+    { key: 'external_approver', areas: [{ key: 'work', actions: [{ key: 'tasks.decide', kind: 'decide' }] }], people: [MARINA] },
+  ],
+  projects: [{ id: 5, name: 'Ofícios', functions: [{ key: 'external_approver', access_role: true, people: [MARINA], tasks: [{
+    node: 'review_send', title: 'Revisar e aprovar o envio',
+    desk: { key: 'secretaria', title: 'Secretaria', agent: { name: 'Mensageiro', kind: 'rules', does: 'Envia.' } },
+    decisions: [
+      { key: 'approved', effects: [{ node: 'send', title: 'Enviar a resposta aprovada', capability: 'mail.send_approved', tool: 'gmail', protected: true }] },
+      { key: 'changes', effects: [] }] }] }] }],
+}
+const TRAIL = [
+  { id: 42, action: 'project.desk_renamed', resource_type: 'project', resource_id: '5', actor_user_id: 1, actor_email: 'socia@escritorio.test',
+    actor_avatar: AVATAR, details: {}, case_id: null, client_address: '10.0.0.1', created_at: '2026-12-21T12:00:00+00:00' },
+  { id: 41, action: 'flow.effect_executed', resource_type: 'flow_run', resource_id: '9', actor_user_id: null, actor_email: null,
+    actor_avatar: null, details: {}, case_id: 7, client_address: null, created_at: '2026-12-21T11:00:00+00:00' },
+]
+
+const CONNECTION = { id: 9, project_id: 5, kind: 'google_workspace', operator_subject: 'andar42@escritorio.test',
+  mailboxes: ['controladoria@escritorio.test'], state: 'read_only', paused: false, checked_at: '2026-12-21T12:00:00+00:00',
+  last_success_at: null, checks: { 'controladoria@escritorio.test': { 'https://www.googleapis.com/auth/gmail.send': 'denied' } } }
+const CONNECTIONS: unknown[] = [CONNECTION]
+const MAPPINGS = { drive_root_folder_id: 'root-1', answer_template_id: null, intake_sheet: null, register_sheet: null }
+
 type Call = { method: string; path: string; body: unknown; headers: Headers }
 
 /** A server for the administration page. `writes` answers writes by "METHOD path" (default 201 with an empty body). */
@@ -27,16 +57,27 @@ function stubServer(session: unknown = ADMIN, writes: Record<string, () => Respo
     if (path === '/api/v1/auth/tenants') return json(200, { data: [] })
     if (path === '/api/v1/members') return json(200, { data: MEMBERS })
     if (path === '/api/v1/projects') return json(200, { data: PROJECTS })
+    if (path === '/api/v1/projects/5/desks') return json(200, { data: [
+      { key: 'recepcao', title: 'Recepção', template_title: 'Recepção' },
+      { key: 'controladoria', title: 'Prazos', template_title: 'Controladoria' }] })
     if (path === '/api/v1/projects/templates') return json(200, { data: [{ key: 'oficios', version: '1', name: 'Ofícios e controladoria' }] })
     if (path === '/api/v1/invitations') return json(200, { data: [{ id: 20, email: 'caio@escritorio.test', status: 'pending',
       expires_at: '2027-01-04T12:00:00+00:00', grants: [{ role: 'operator', project_id: 5, carteira_id: 7, function_key: 'controladoria' }] }] })
+    if (path === '/api/v1/model-credential') return json(200, { data: { configured: true, provider: 'gemini', model: 'gemini-2.5-flash',
+      state: 'failing', last_error: 'authentication_failed', checked_at: null, last_success_at: null } })
+    if (path === '/api/v1/projects/5/connections') return json(200, { data: CONNECTIONS })
+    if (path === '/api/v1/projects/5/mappings') return json(200, { data: MAPPINGS })
+    if (path === '/api/v1/roles') return json(200, { data: ROLES })
+    if (path === '/api/v1/ai-clients') return json(200, { data: [{ client_id: 'c1', client_name: 'Claude', allowed: true }] })
+    if (path.startsWith('/api/v1/audit/events')) return json(200, path.includes('before=')
+      ? { data: [TRAIL[1]], next_cursor: null } : { data: [TRAIL[0]], next_cursor: '41' })
     return json(200, { status: 'ready' })
   }))
   return calls
 }
 
-function renderAdmin() {
-  window.history.replaceState(null, '', '/admin')
+function renderAdmin(path = '/settings/members') {
+  window.history.replaceState(null, '', path)
   return render(<LocaleProvider><ToastProvider><App /></ToastProvider></LocaleProvider>)
 }
 
@@ -49,14 +90,14 @@ describe('administration access', () => {
   it('tells a member who is not an administrator that the page is not for them', async () => {
     stubServer({ ...ADMIN, roles: [] })
     renderAdmin()
-    expect((await screen.findByRole('alert')).textContent).toBe('Esta página é só para administradores do escritório.')
-    expect(screen.queryByRole('link', { name: 'Administração' })).toBeNull()
+    expect((await screen.findByRole('alert')).textContent).toBe('Esta página é só para o administrador e o gestor de configuração do escritório.')
+    expect(screen.queryByRole('link', { name: 'Configuração' })).toBeNull()
   })
 
   it('links administrators to the page from the header', async () => {
     stubServer()
     renderAdmin()
-    expect((await screen.findByRole('link', { name: 'Administração' })).getAttribute('href')).toBe('/admin')
+    expect((await screen.findByRole('link', { name: 'Configuração' })).getAttribute('href')).toBe('/settings')
   })
 })
 
@@ -66,8 +107,8 @@ describe('members', () => {
     renderAdmin()
     expect(await screen.findByText('Administrador do escritório')).toBeTruthy()
     expect(screen.getByText('Sem papéis')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Acesso de socia@escritorio.test' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Acesso de bia@escritorio.test' }))
+    expect((screen.getByRole('switch', { name: 'Acesso de socia@escritorio.test' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('switch', { name: 'Acesso de bia@escritorio.test' }))
     await waitFor(() => expect(writes(calls)).toEqual([expect.objectContaining({ method: 'PATCH', path: '/api/v1/members/11', body: { status: 'inactive' } })]))
     expect(writes(calls)[0].headers.get('X-CSRF-Token')).toBe('abc123')
   })
@@ -140,5 +181,197 @@ describe('projects', () => {
       ['/api/v1/projects', { template_key: 'oficios', project_key: 'oficios-2027', name: 'Ofícios 2027' }],
       ['/api/v1/projects/5/carteiras', { name: 'Cível' }],
     ]))
+  })
+})
+
+describe('AI model', () => {
+  it('shows why the key fails and saves a new one without showing it back', async () => {
+    const calls = stubServer(ADMIN, { 'POST /api/v1/model-credential/checks': () => new Response(JSON.stringify({
+      data: { outcome: 'quota_exhausted', configured: true, provider: 'gemini', model: 'gemini-2.5-flash' } }), { status: 200 }) })
+    renderAdmin()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Modelo de IA' }))
+    expect((await screen.findByRole('status')).textContent).toContain('A chave foi recusada')
+
+    const key = screen.getByLabelText('Chave de API do Gemini') as HTMLInputElement
+    expect(key.type).toBe('password')
+    fireEvent.change(key, { target: { value: 'A'.repeat(39) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar chave' }))
+    await waitFor(() => expect(writes(calls)).toHaveLength(1))
+    expect([writes(calls)[0].method, writes(calls)[0].body]).toEqual(['PUT', { api_key: 'A'.repeat(39), model: 'gemini-2.5-flash' }])
+    await waitFor(() => expect(key.value).toBe(''))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Testar a chave' }))
+    expect((await screen.findByText('A cota da chave acabou ou o limite de uso foi atingido.'))).toBeTruthy()
+  })
+})
+
+describe('settings home (FC6b step 5)', () => {
+  it('groups the sections as cards and opens one in place', async () => {
+    stubServer({ ...ADMIN, roles: ['settings_admin'] })
+    renderAdmin('/settings')
+    expect(await screen.findByRole('heading', { name: 'Pessoas' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Saúde O que impede/ }).getAttribute('href')).toBe('/project-health')
+    fireEvent.click(screen.getByRole('link', { name: /Mesas O nome/ }))
+    expect(await screen.findByRole('tab', { name: 'Mesas', selected: true })).toBeTruthy()
+    expect(window.location.pathname).toBe('/settings/desks')
+  })
+})
+
+describe('desks', () => {
+  it('renames a desk, showing the template name beside a renamed one', async () => {
+    const calls = stubServer()
+    renderAdmin('/settings/desks')
+    expect(await screen.findByText('No modelo: Controladoria')).toBeTruthy()
+    const save = screen.getByRole('button', { name: 'Salvar o nome de Recepção' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Nome da mesa Recepção'), { target: { value: '  Entrada  ' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(writes(calls)).toEqual([expect.objectContaining({ method: 'PUT', path: '/api/v1/projects/5/desks/recepcao', body: { name: 'Entrada' } })]))
+  })
+})
+
+describe('the gestor de configuração role', () => {
+  it('is given over the whole office, without a project', async () => {
+    const calls = stubServer()
+    renderAdmin()
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar papel a bia@escritorio.test' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Papel' }), { target: { value: 'settings_admin' } })
+    expect(within(dialog).queryByRole('combobox', { name: 'Projeto' })).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(writes(calls)).toHaveLength(1))
+    expect(writes(calls)[0].body).toEqual({ role: 'settings_admin', project_id: null, carteira_id: null, function_key: null })
+  })
+
+  it('explains that only an administrator can make a change', async () => {
+    stubServer(ADMIN, { 'DELETE /api/v1/access-grants/100': () => new Response(JSON.stringify({ detail: { code: 'ACCESS_DENIED' } }), { status: 403 }) })
+    renderAdmin()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remover o papel Administrador do escritório' }))
+    expect(await screen.findByText('Só o administrador do escritório pode fazer essa mudança.')).toBeTruthy()
+  })
+})
+
+describe('audit trail (FC6b step 5)', () => {
+  it('shows who did what and from where, filters by kind and loads the next page', async () => {
+    const calls = stubServer()
+    renderAdmin('/settings/trail')
+    const table = await screen.findByRole('table', { name: 'Trilha de auditoria' })
+    expect(await within(table).findByText('Mesa renomeada')).toBeTruthy()
+    expect(within(table).getByText('socia@escritorio.test')).toBeTruthy()
+    expect(within(table).getByText('Projeto #5')).toBeTruthy()
+    expect(within(table).getByText('10.0.0.1')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }))
+    expect(await within(table).findByText('Ação executada')).toBeTruthy()
+    expect(within(table).getByText('Andar 42')).toBeTruthy()
+    expect(within(table).getByRole('link', { name: 'Caso #7' }).getAttribute('href')).toBe('/cases/7')
+    expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Tipo de evento'), { target: { value: 'project' } })
+    await waitFor(() => expect(calls.some(call => call.path.includes('action=project'))).toBe(true))
+  })
+
+  it('offers the gestor de configuração only the kinds of setting the office up', async () => {
+    stubServer({ ...ADMIN, roles: ['settings_admin'] })
+    renderAdmin('/settings/trail')
+    const kinds = await screen.findByLabelText('Tipo de evento')
+    const values = [...kinds.querySelectorAll('option')].map(option => option.getAttribute('value'))
+    expect(values).toContain('project')
+    expect(values).not.toContain('case')
+  })
+})
+
+describe('connectors (FC6b step 6)', () => {
+  it('shows each connector with its state on the settings home', async () => {
+    stubServer()
+    renderAdmin('/settings')
+    const workspace = await screen.findByRole('link', { name: /Google Workspace/ })
+    await waitFor(() => expect(workspace.textContent).toContain('Só leitura'))
+    expect(screen.getByRole('link', { name: /Avisos pelo Chat/ }).textContent).toContain('Dependem do Workspace')
+    expect(screen.getByRole('link', { name: /Assistentes de IA/ }).textContent).toContain('1 permitido(s)')
+    await waitFor(() => expect(screen.getByRole('link', { name: /Modelo de IA/ }).textContent).toContain('Com problema'))
+  })
+
+  it('tests, pauses and replaces the key of the connection, sending the key once and never showing it', async () => {
+    const calls = stubServer()
+    renderAdmin('/settings/workspace')
+    expect(await screen.findByText('gmail.send: negada')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Testar agora' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+    const key = '{"type": "service_account", "private_key": "secret"}'
+    fireEvent.change(screen.getByLabelText('Arquivo da chave da conta de serviço (.json)'), { target: { files: [new File([key], 'k.json')] } })
+    const replace = screen.getAllByRole('button', { name: 'Trocar a chave' }).at(-1)!
+    await waitFor(() => expect((replace as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(replace)
+    await waitFor(() => expect(writes(calls).map(call => `${call.method} ${call.path}`)).toEqual([
+      'POST /api/v1/connections/9/checks', 'PUT /api/v1/connections/9/paused', 'PUT /api/v1/connections/9/key']))
+    expect(writes(calls)[2].body).toEqual({ service_account_key: key })
+    expect(writes(calls)[2].headers.get('Idempotency-Key')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('secret')
+  })
+
+  it('saves where the flow reads and writes, with the columns as field=Header lines', async () => {
+    const calls = stubServer()
+    renderAdmin('/settings/workspace')
+    const form = await screen.findByRole('form', { name: 'Onde o fluxo lê e grava' })
+    const intake = within(form).getByRole('group', { name: 'Planilha de entrada' })
+    fireEvent.change(within(intake).getByLabelText('Identificador da planilha'), { target: { value: 'sheet-1' } })
+    fireEvent.change(within(intake).getByLabelText('Aba'), { target: { value: 'Entrada' } })
+    fireEvent.change(within(intake).getByLabelText('Coluna de identificação'), { target: { value: 'Linha' } })
+    fireEvent.change(within(intake).getByLabelText('Colunas'), { target: { value: 'reference=Processo\nparty_name = Parte' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(writes(calls)).toHaveLength(1))
+    expect(writes(calls)[0]).toEqual(expect.objectContaining({ method: 'PUT', path: '/api/v1/projects/5/mappings', body: {
+      drive_root_folder_id: 'root-1', answer_template_id: null, intake_sheet: { spreadsheet_id: 'sheet-1', tab: 'Entrada',
+        key_column: 'Linha', columns: { reference: 'Processo', party_name: 'Parte' }, release_column: null, release_value: null } } }))
+  })
+
+  it('connects a project that has no connection yet', async () => {
+    const calls = stubServer()
+    CONNECTIONS.pop()
+    renderAdmin('/settings/workspace')
+    fireEvent.change(await screen.findByLabelText('Conta operadora (Drive, planilhas e Docs)'), { target: { value: 'andar42@escritorio.test' } })
+    fireEvent.change(screen.getByLabelText('Caixas de entrada lidas (separadas por vírgula)'), { target: { value: 'a@escritorio.test, b@escritorio.test' } })
+    fireEvent.change(screen.getByLabelText('Arquivo da chave da conta de serviço (.json)'), { target: { files: [new File(['{}'], 'k.json')] } })
+    const connect = screen.getByRole('button', { name: 'Conectar' }) as HTMLButtonElement
+    await waitFor(() => expect(connect.disabled).toBe(false))
+    fireEvent.click(connect)
+    await waitFor(() => expect(writes(calls)).toHaveLength(1))
+    expect(writes(calls)[0].body).toEqual({ operator_subject: 'andar42@escritorio.test', service_account_key: '{}',
+      mailboxes: ['a@escritorio.test', 'b@escritorio.test'] })
+    CONNECTIONS.push(CONNECTION)
+  })
+})
+
+describe('roles page (FC6b step 9)', () => {
+  beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) })
+
+  it('lists the roles and opens one with its diagram and what it does by area', async () => {
+    stubServer()
+    renderAdmin('/settings/roles')
+    fireEvent.click(await screen.findByRole('link', { name: /Gestor de configuração/ }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Gestor de configuração' })).toBeTruthy()
+    expect(window.location.search).toBe('?role=settings_admin')
+    expect(screen.getByRole('img', { name: 'Diagrama: Gestor de configuração' })).toBeTruthy()
+    const does = within(screen.getByRole('region', { name: 'O que vê e faz' }))
+    expect(does.getByRole('heading', { name: 'Conexões' })).toBeTruthy()
+    expect(does.getByText('Convidar pessoas e cancelar convites')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Todos os papéis' }))
+    expect(await screen.findByRole('heading', { name: 'Funções no projeto Ofícios' })).toBeTruthy()
+  })
+
+  it('shows the tasks of a function, the tools after each decision and who holds it', async () => {
+    stubServer()
+    renderAdmin('/settings/roles?project=5&function=external_approver')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Aprovador externo · Ofícios' })).toBeTruthy()
+    const tasks = within(screen.getByRole('region', { name: 'Tarefas e o que vem depois' }))
+    expect(tasks.getByText('Depois de “Aprovar e enviar”')).toBeTruthy()
+    expect(tasks.getByText(/Enviar a resposta aprovada · só com aprovação/)).toBeTruthy()
+    expect(tasks.getByText('nada em ferramentas: o caso volta a uma pessoa ou termina.')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Quem tem (1)' })).getByText('Marina Costa')).toBeTruthy()
+  })
+
+  it('links each role on the members page to its page', async () => {
+    stubServer()
+    renderAdmin('/settings/members')
+    expect((await screen.findByRole('link', { name: 'Administrador do escritório' })).getAttribute('href')).toBe('/settings/roles?role=tenant_admin')
   })
 })

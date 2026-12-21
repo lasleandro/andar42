@@ -37,6 +37,9 @@ locals {
     GOOGLE_CLIENT_ID     = var.google_client_id
     GOOGLE_CLIENT_SECRET = "@Microsoft.KeyVault(VaultName=${module.keyvault.name};SecretName=${local.google_secret})"
     GOOGLE_REDIRECT_URL  = "${var.public_origin}/api/v1/auth/google/callback"
+    # The MCP server for the customer's AI assistant: off until the assistant is chosen at installation (FC7).
+    MCP_ENABLED     = "false"
+    PUBLIC_BASE_URL = var.public_origin
     # Tenant secrets (backend/app/services/connector_secrets.py), through the app's managed identity.
     SECRET_STORE_PROVIDER                      = "azure_key_vault"
     AZURE_KEY_VAULT_URI                        = module.tenant_keyvault.uri
@@ -159,8 +162,8 @@ module "web" {
   depends_on = [azurerm_role_assignment.app_pulls_images]
 }
 
-# Background workers (D-22): Always On, no public route, health check on liveness. Until FC3 it runs the same API process;
-# deploy/startup.sh will dispatch on APP_ROLE=worker then.
+# Background workers (D-22): Always On, no public route, health check on liveness. deploy/startup.sh starts the flow
+# worker (backend/app/worker_app.py) on APP_ROLE=worker.
 module "worker" {
   count                 = var.worker_enabled ? 1 : 0
   source                = "./modules/web_app"
@@ -178,6 +181,107 @@ module "worker" {
   tags                  = local.tags
 
   depends_on = [azurerm_role_assignment.app_pulls_images]
+}
+
+# -- Worker alerts (roadmap §4.5) --------------------------------------------------------------------------
+# A timer that does not fire raises no error: the deadline just passes. The worker logs a heartbeat line once a minute
+# with the queue's lag (backend/app/flow_worker.py); its console logs go to Log Analytics, where two rules read them.
+locals {
+  worker_alerts = var.worker_enabled && var.alert_email != ""
+}
+
+resource "azurerm_log_analytics_workspace" "this" {
+  count               = local.worker_alerts ? 1 : 0
+  name                = "${var.name_prefix}-logs"
+  resource_group_name = azurerm_resource_group.this.name
+  location            = var.location
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  tags                = local.tags
+}
+
+resource "azurerm_monitor_diagnostic_setting" "worker_logs" {
+  count                      = local.worker_alerts ? 1 : 0
+  name                       = "worker-console-logs"
+  target_resource_id         = module.worker[0].id
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.this[0].id
+
+  enabled_log {
+    category = "AppServiceConsoleLogs"
+  }
+}
+
+resource "azurerm_monitor_action_group" "kognita" {
+  count               = local.worker_alerts ? 1 : 0
+  name                = "${var.name_prefix}-kognita"
+  resource_group_name = azurerm_resource_group.this.name
+  short_name          = "kognita"
+  tags                = local.tags
+
+  email_receiver {
+    name          = "kognita"
+    email_address = var.alert_email
+  }
+}
+
+# No heartbeat line in five minutes: the worker is stopped or cannot reach the database. Checked every five minutes, so
+# the alert reaches Kognita within about ten minutes of the stop.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "worker_heartbeat_stopped" {
+  count                = local.worker_alerts ? 1 : 0
+  name                 = "${var.name_prefix}-worker-heartbeat-stopped"
+  resource_group_name  = azurerm_resource_group.this.name
+  location             = var.location
+  scopes               = [azurerm_log_analytics_workspace.this[0].id]
+  description          = "The flow worker logged no heartbeat in five minutes: timers and decisions are not being processed."
+  severity             = 1
+  evaluation_frequency = "PT5M"
+  window_duration      = "PT5M"
+  tags                 = local.tags
+
+  criteria {
+    query                   = "AppServiceConsoleLogs | where ResultDescription has 'flow_worker.heartbeat'"
+    time_aggregation_method = "Count"
+    operator                = "LessThan"
+    threshold               = 1
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.kognita[0].id]
+  }
+
+  depends_on = [azurerm_monitor_diagnostic_setting.worker_logs]
+}
+
+# A due timer not fired for five minutes: the worker runs but falls behind (or fails on one run in a loop).
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "timer_overdue" {
+  count                = local.worker_alerts ? 1 : 0
+  name                 = "${var.name_prefix}-timer-overdue"
+  resource_group_name  = azurerm_resource_group.this.name
+  location             = var.location
+  scopes               = [azurerm_log_analytics_workspace.this[0].id]
+  description          = "A flow timer is more than five minutes overdue."
+  severity             = 2
+  evaluation_frequency = "PT5M"
+  window_duration      = "PT5M"
+  tags                 = local.tags
+
+  criteria {
+    query                   = <<-KQL
+      AppServiceConsoleLogs
+      | where ResultDescription has 'flow_worker.heartbeat'
+      | extend timer_lag_seconds = toreal(extract(@"timer_lag_seconds=(\d+)", 1, ResultDescription))
+      | where timer_lag_seconds > 300
+    KQL
+    time_aggregation_method = "Count"
+    operator                = "GreaterThan"
+    threshold               = 0
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.kognita[0].id]
+  }
+
+  depends_on = [azurerm_monitor_diagnostic_setting.worker_logs]
 }
 
 # -- Role assignments outside the vault -------------------------------------------------------------------

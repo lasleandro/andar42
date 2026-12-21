@@ -1,0 +1,31 @@
+# The virtual office of the ofícios template (roadmap FC6): a fixed scene of six desks, three by two. A desk holds the
+# flow's nodes listed here: their open tasks are its work, and a run stopped on one of them is its failure. The office
+# has no state of its own: everything it shows comes from the same projection as the panel.
+# Each desk has its agent (FC6b step 8): `ai` when it uses the office's model, `rules` when it follows rules. Only the
+# Leitor reads with the model; it suggests, and a person decides.
+columns: 3
+desks:
+  - key: recepcao
+    title: Recepção
+    nodes: [propose, by_link, triage, discard]
+    agent: {name: Triador, kind: rules, does: "Cruza a entrada com os casos e a planilha de conflitos e propõe o vínculo."}
+  - key: cadastro
+    title: Cadastro
+    nodes: [conflict, reserve, attach, open, block]
+    agent: {name: Cadastrador, kind: rules, does: "Reserva o código, abre o caso e atualiza a planilha depois da liberação."}
+  - key: arquivo
+    title: Arquivo
+    nodes: [file, register, review]
+    agent: {name: Arquivista, kind: rules, does: "Guarda o original na pasta do caso e registra a planilha."}
+  - key: controladoria
+    title: Controladoria
+    nodes: [extract, suggest, by_suggestion, urgent, confirm_deadlines, activate, by_activation]
+    agent: {name: Leitor, kind: ai, does: "Lê o ofício com o modelo do escritório e sugere prazos, com o trecho de cada um."}
+  - key: assistencia
+    title: Assistência
+    nodes: [prepare_draft, by_preparation, write_document, write_draft, check_draft, by_check]
+    agent: {name: Redator, kind: rules, does: "Preenche o modelo de resposta do escritório e guarda cada versão."}
+  - key: secretaria
+    title: Secretaria
+    nodes: [review_send, send, wait_confirmation, confirm_send, by_confirmation, reconcile, record_manual, follow_up]
+    agent: {name: Mensageiro, kind: rules, does: "Confere a aprovação, envia a versão aprovada e registra o comprovante."}

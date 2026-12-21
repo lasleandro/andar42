@@ -1,7 +1,13 @@
-import { apiFetch } from './api'
+import { apiFetch, writeJson } from './api'
+import type { Avatar } from '../avatars/sprites'
+import type { Agent } from './panel'
 
-export type Role = 'tenant_admin' | 'project_admin' | 'operator' | 'external_approver' | 'auditor'
-export const ROLES: Role[] = ['tenant_admin', 'project_admin', 'operator', 'external_approver', 'auditor']
+export { newIdempotencyKey, type WriteResult } from './api'
+
+export type Role = 'tenant_admin' | 'settings_admin' | 'project_admin' | 'operator' | 'external_approver' | 'auditor'
+export const ROLES: Role[] = ['tenant_admin', 'settings_admin', 'project_admin', 'operator', 'external_approver', 'auditor']
+/** The roles over the whole office: no project, no carteira. */
+export const TENANT_WIDE_ROLES: Role[] = ['tenant_admin', 'settings_admin']
 
 export type GrantInput = { role: Role; project_id: number | null; carteira_id: number | null; function_key: string | null }
 export type Grant = GrantInput & { id: number }
@@ -11,33 +17,11 @@ export type Carteira = { id: number; project_id: number; name: string }
 export type Project = { id: number; project_key: string; name: string; template_key: string; carteiras: Carteira[] }
 export type Template = { key: string; version: string; name: string }
 
-/** The outcome of a write: ok, or the API's error code (`NETWORK` when there was no answer). */
-export type WriteResult<T = null> = { ok: true; data: T } | { ok: false; code: string }
-
-/** A new idempotency key. A form keeps one until its creation succeeds, so a retry cannot create twice. */
-export function newIdempotencyKey(): string {
-  return crypto.randomUUID()
-}
-
 async function readList<T>(path: string): Promise<T[]> {
   const response = await apiFetch(path)
   if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`)
   const body = await response.json() as { data?: unknown }
   return Array.isArray(body.data) ? body.data as T[] : []
-}
-
-async function write<T>(path: string, method: string, body?: unknown, idempotencyKey?: string): Promise<WriteResult<T>> {
-  const headers: Record<string, string> = body === undefined ? {} : { 'Content-Type': 'application/json' }
-  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
-  try {
-    const response = await apiFetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-    if (response.status === 204) return { ok: true, data: null as T }
-    const payload = await response.json().catch(() => null) as { data?: T; detail?: { code?: string } } | null
-    if (response.ok) return { ok: true, data: payload?.data as T }
-    return { ok: false, code: payload?.detail?.code ?? 'INTERNAL_ERROR' }
-  } catch {
-    return { ok: false, code: 'NETWORK' }
-  }
 }
 
 export const listMembers = () => readList<Member>('/api/v1/members')
@@ -46,16 +30,115 @@ export const listProjects = () => readList<Project>('/api/v1/projects')
 export const listTemplates = () => readList<Template>('/api/v1/projects/templates')
 
 export const setMemberStatus = (membershipId: number, status: Member['status']) =>
-  write(`/api/v1/members/${membershipId}`, 'PATCH', { status })
+  writeJson(`/api/v1/members/${membershipId}`, 'PATCH', { status })
 export const addGrant = (membershipId: number, grant: GrantInput, key: string) =>
-  write<Grant>(`/api/v1/members/${membershipId}/grants`, 'POST', grant, key)
-export const removeGrant = (grantId: number) => write(`/api/v1/access-grants/${grantId}`, 'DELETE')
+  writeJson<Grant>(`/api/v1/members/${membershipId}/grants`, 'POST', grant, key)
+export const removeGrant = (grantId: number) => writeJson(`/api/v1/access-grants/${grantId}`, 'DELETE')
 
 export const createInvitation = (email: string, grants: GrantInput[], key: string) =>
-  write<Invitation>('/api/v1/invitations', 'POST', { email, grants }, key)
-export const revokeInvitation = (invitationId: number) => write(`/api/v1/invitations/${invitationId}`, 'DELETE')
+  writeJson<Invitation>('/api/v1/invitations', 'POST', { email, grants }, key)
+export const revokeInvitation = (invitationId: number) => writeJson(`/api/v1/invitations/${invitationId}`, 'DELETE')
 
 export const createProject = (templateKey: string, projectKey: string, name: string, key: string) =>
-  write<Project>('/api/v1/projects', 'POST', { template_key: templateKey, project_key: projectKey, name }, key)
+  writeJson<Project>('/api/v1/projects', 'POST', { template_key: templateKey, project_key: projectKey, name }, key)
 export const createCarteira = (projectId: number, name: string, key: string) =>
-  write<Carteira>(`/api/v1/projects/${projectId}/carteiras`, 'POST', { name }, key)
+  writeJson<Carteira>(`/api/v1/projects/${projectId}/carteiras`, 'POST', { name }, key)
+
+export type ModelCredential = {
+  configured: boolean; provider: string; model: string; state?: 'unchecked' | 'ok' | 'failing'
+  last_error?: string | null; checked_at?: string | null; last_success_at?: string | null
+}
+
+export async function getModelCredential(): Promise<ModelCredential> {
+  const response = await apiFetch('/api/v1/model-credential')
+  if (!response.ok) throw new Error(`GET model credential answered ${response.status}`)
+  return (await response.json() as { data: ModelCredential }).data
+}
+export const setModelKey = (apiKey: string, model: string) =>
+  writeJson<ModelCredential>('/api/v1/model-credential', 'PUT', { api_key: apiKey, model })
+export const checkModelKey = () => writeJson<ModelCredential & { outcome: string }>('/api/v1/model-credential/checks', 'POST')
+export const removeModelKey = () => writeJson('/api/v1/model-credential', 'DELETE')
+
+/** An AI assistant the platform knows, and whether this tenant allows it (MCP, roadmap FC6 step 4). */
+export type AiClient = { client_id: string; client_name: string; allowed: boolean }
+export const listAiClients = () => readList<AiClient>('/api/v1/ai-clients')
+export const setAiClientAllowed = (clientId: string, allowed: boolean) =>
+  writeJson<AiClient[]>(`/api/v1/ai-clients/${encodeURIComponent(clientId)}`, 'PUT', { allowed })
+
+/** A desk of a project: its key (fixed), the name the office gave it, and the template's. */
+export type Desk = { key: string; title: string; template_title: string }
+
+export const listDesks = (projectId: number) => readList<Desk>(`/api/v1/projects/${projectId}/desks`)
+export const renameDesk = (projectId: number, deskKey: string, name: string) =>
+  writeJson<Desk>(`/api/v1/projects/${projectId}/desks/${encodeURIComponent(deskKey)}`, 'PUT', { name })
+
+/** One event of the office's trail, as `GET /api/v1/audit/events` gives it (FC6b step 5). */
+export type TrailEvent = {
+  id: number; action: string; resource_type: string | null; resource_id: string | null; actor_user_id: number | null
+  actor_email: string | null; actor_avatar: Avatar | null; details: Record<string, unknown> | null; case_id: number | null
+  client_address: string | null; created_at: string
+}
+export type TrailFilter = { action?: string; since?: string }
+
+/** A page of the trail, newest first; `next` is the cursor of the following page. */
+export async function listTrail(filter: TrailFilter, before?: string): Promise<{ events: TrailEvent[]; next: string | null }> {
+  const query = new URLSearchParams({ limit: '50' })
+  if (filter.action) query.set('action', filter.action)
+  if (filter.since) query.set('since', filter.since)
+  if (before) query.set('before', before)
+  const response = await apiFetch(`/api/v1/audit/events?${query}`)
+  if (!response.ok) throw new Error(`GET trail answered ${response.status}`)
+  const body = await response.json() as { data: TrailEvent[]; next_cursor: string | null }
+  return { events: body.data, next: body.next_cursor }
+}
+
+/** A project's Workspace connection (FC4), as its settings page shows it; the key never comes back. */
+export type WorkspaceConnection = {
+  id: number; project_id: number; kind: string; operator_subject: string; mailboxes: string[]
+  state: 'unchecked' | 'ok' | 'read_only' | 'failing'; paused: boolean; checks: Record<string, Record<string, string>>
+  checked_at: string | null; last_success_at: string | null
+}
+export type ConnectionInput = { operator_subject: string; mailboxes: string[]; service_account_key: string }
+export const listConnections = (projectId: number) => readList<WorkspaceConnection>(`/api/v1/projects/${projectId}/connections`)
+export const createConnection = (projectId: number, body: ConnectionInput, key: string) =>
+  writeJson<WorkspaceConnection>(`/api/v1/projects/${projectId}/connections`, 'POST', body, key)
+export const checkConnection = (connectionId: number, key: string) =>
+  writeJson<WorkspaceConnection>(`/api/v1/connections/${connectionId}/checks`, 'POST', undefined, key)
+export const replaceConnectionKey = (connectionId: number, serviceAccountKey: string, key: string) =>
+  writeJson<WorkspaceConnection>(`/api/v1/connections/${connectionId}/key`, 'PUT', { service_account_key: serviceAccountKey }, key)
+
+/** Where a project reads and writes in the Workspace (FC6b step 6). */
+export type SheetMapping = {
+  spreadsheet_id: string; tab: string; key_column: string; columns: Record<string, string>
+  release_column: string | null; release_value: string | null
+}
+export type Mappings = {
+  drive_root_folder_id: string | null; answer_template_id: string | null
+  intake_sheet: SheetMapping | null; register_sheet: SheetMapping | null
+}
+export async function getMappings(projectId: number): Promise<Mappings> {
+  const response = await apiFetch(`/api/v1/projects/${projectId}/mappings`)
+  if (!response.ok) throw new Error(`GET mappings answered ${response.status}`)
+  return (await response.json() as { data: Mappings }).data
+}
+export const setMappings = (projectId: number, mappings: Partial<Mappings>) =>
+  writeJson<Mappings>(`/api/v1/projects/${projectId}/mappings`, 'PUT', mappings)
+
+/** The roles page (FC6b step 9): what each access role does, and each project's functions read from its flow. */
+export type RoleHolder = { user_id: number; name: string; avatar: Avatar; email?: string; project?: string | null; function?: string | null; you?: boolean }
+export type ActionKind = 'view' | 'change' | 'decide'
+export type AccessRole = { key: Role; areas: { key: string; actions: { key: string; kind: ActionKind }[] }[]; people: RoleHolder[] }
+export type Tool = 'drive' | 'sheets' | 'docs' | 'gmail' | 'model' | 'andar42'
+export type RoleEffect = { node: string; title: string; capability: string; tool: Tool; protected: boolean }
+export type RoleTask = {
+  node: string; title: string; desk: { key: string; title: string; agent: Agent | null } | null
+  decisions: { key: string; effects: RoleEffect[] }[]
+}
+export type ProjectFunction = { key: string; access_role: boolean; tasks: RoleTask[]; people: RoleHolder[] }
+export type RoleCatalogue = { access_roles: AccessRole[]; projects: { id: number; name: string; functions: ProjectFunction[] }[] }
+
+export async function getRoles(): Promise<RoleCatalogue> {
+  const response = await apiFetch('/api/v1/roles')
+  if (!response.ok) throw new Error(`GET roles answered ${response.status}`)
+  return (await response.json() as { data: RoleCatalogue }).data
+}

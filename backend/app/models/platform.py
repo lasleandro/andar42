@@ -43,9 +43,31 @@ class User(Base):
     session_version = Column(Integer, nullable=False, default=0, server_default="0")
     # Why the account is in its state: 'active', 'pending_invitation', ...; `is_active` stays the sign-in gate.
     status = Column(String(20), nullable=False, default="active", server_default="active")
+    # The pixel avatar: seven choices from `services.avatars.OPTIONS`, valid in every tenant. Null until the person
+    # chooses; a character derived from the id stands in meanwhile. No photo is ever stored.
+    avatar = Column(JSON, nullable=True)
+    # A Kognita platform operator (FC7 step 0): reaches the platform console. Held by the person, never through a
+    # tenant membership, and granted only by `scripts/platform_operator.py`.
+    platform_operator = Column(Boolean, nullable=False, default=False, server_default="false")
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
 
     memberships = relationship("TenantMembership", back_populates="user")
+
+
+class PlatformEvent(Base):
+    """The platform console's own trail (FC7 step 0): who did what to which tenant, when and from where. It belongs
+    to no tenant, so no tenant's trail shows it, and only the console reads it."""
+
+    __tablename__ = "platform_events"
+
+    id = Column(Integer, primary_key=True)
+    action = Column(String(64), nullable=False, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    details = Column(JSON, nullable=False, default=dict)
+    client_address = Column(String(64), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_now, index=True)
 
 
 class Tenant(Base):

@@ -21,7 +21,7 @@ from ..core.access import Principal, get_principal, load_principal, public
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Tenant, TenantMembership, User
-from ..services import google_signin, platform_admin, sessions
+from ..services import avatars, google_signin, platform_admin, sessions
 from ..services.audit import record_event
 from ..services.csrf import require_csrf_header
 from ..services.identity import SignInRefused, record_refusal, sign_in_with_google
@@ -157,7 +157,8 @@ def logout(request: Request, response: Response, principal: Principal = Depends(
 def _session_body(db: Session, principal: Principal) -> dict:
     user = db.get(User, principal.user_id)
     tenant = db.get(Tenant, principal.tenant_id)
-    return {"user": {"id": user.id, "email": user.email},
+    return {"user": {"id": user.id, "email": user.email, "avatar": avatars.avatar_of(user),
+                     "platform_operator": bool(user.platform_operator)},
             "tenant": {"id": tenant.id, "display_name": tenant.display_name},
             "roles": sorted(principal.roles)}
 

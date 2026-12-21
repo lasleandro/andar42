@@ -1,7 +1,8 @@
+import type { Avatar } from '../avatars/sprites'
 import { apiFetch } from './api'
 
 export type Session = {
-  user: { id: number; email: string }
+  user: { id: number; email: string; avatar?: Avatar; platform_operator?: boolean }
   tenant: { id: number; display_name: string }
   roles: string[]
 }

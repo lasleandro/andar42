@@ -4,3 +4,5 @@
 pytest==9.0.3
 pytest-xdist==3.8.0
 pip-audit==2.10.1
+# Checks that the published flow definition schema accepts the example flows.
+jsonschema==4.26.0

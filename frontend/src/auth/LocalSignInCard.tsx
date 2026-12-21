@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/button'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { KeyRound, LogIn } from 'lucide-react'
 import { useLocale } from '../localeContext'
@@ -5,6 +6,7 @@ import { message } from '../messages'
 import { reloadPage } from '../services/navigation'
 import { getSession, localSignIn, localSignInAvailable } from '../services/session'
 import { Field } from '../ui/controls'
+import { Input } from '../components/ui/input'
 
 /** Sign-in of the development administrator. Shown only where the server enables it, and only to no one signed in. */
 export default function LocalSignInCard() {
@@ -37,15 +39,15 @@ export default function LocalSignInCard() {
     <p className="mt-2 text-sm text-ink-muted">{message(locale, 'auth.local.description')}</p>
     <form className="mt-4 flex flex-col gap-3 sm:max-w-sm" onSubmit={event => void submit(event)}>
       <Field label={message(locale, 'auth.local.email')}>
-        <input className="tenant-input" type="email" autoComplete="username" required value={email}
+        <Input type="email" autoComplete="username" required value={email}
           onChange={event => { setEmail(event.target.value); setFailed(false) }} />
       </Field>
       <Field label={message(locale, 'auth.local.password')}>
-        <input className="tenant-input" type="password" autoComplete="current-password" required value={password}
+        <Input type="password" autoComplete="current-password" required value={password}
           onChange={event => { setPassword(event.target.value); setFailed(false) }} />
       </Field>
       {failed && <p role="alert" className="text-sm text-danger">{message(locale, 'auth.local.failed')}</p>}
-      <button type="submit" className="btn is-primary self-start"><LogIn size={16} aria-hidden="true" />{message(locale, 'auth.local.submit')}</button>
+      <Button type="submit" className="self-start"><LogIn size={16} aria-hidden="true" />{message(locale, 'auth.local.submit')}</Button>
     </form>
   </section>
 }

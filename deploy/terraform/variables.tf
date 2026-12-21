@@ -84,9 +84,15 @@ variable "app_service_plan_sku" {
 }
 
 variable "worker_enabled" {
-  description = "Create the worker Web App (same plan, same image, APP_ROLE=worker, no public route). Its workers arrive in FC3."
+  description = "Create the worker Web App (same plan, same image, APP_ROLE=worker, no public route): the flow worker."
   type        = bool
   default     = false
+}
+
+variable "alert_email" {
+  description = "Kognita's address for the worker alerts (heartbeat stopped, timer overdue). Empty: no alerts."
+  type        = string
+  default     = ""
 }
 
 # -- Key Vault --------------------------------------------------------------------------------------------

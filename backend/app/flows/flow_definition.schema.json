@@ -1,0 +1,717 @@
+{
+  "$defs": {
+    "Conclusion": {
+      "additionalProperties": false,
+      "description": "The end of a run, with its outcome.",
+      "properties": {
+        "type": {
+          "const": "conclusion",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "outcome": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "outcome"
+      ],
+      "title": "Conclusion",
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "description": "`when` the referenced value `equals` the given one, go to `then`.",
+      "properties": {
+        "ref": {
+          "maxLength": 127,
+          "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "equals": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Equals"
+        },
+        "then": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Then",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "equals",
+        "then"
+      ],
+      "title": "Condition",
+      "type": "object"
+    },
+    "ConnectorCall": {
+      "additionalProperties": false,
+      "description": "An operation on a connected system. A protected capability needs `approval`: the human task whose\n`approved` decision authorizes it.",
+      "properties": {
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "max_visits": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Visits"
+        },
+        "on_limit": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Limit"
+        },
+        "type": {
+          "const": "connector.call",
+          "title": "Type",
+          "type": "string"
+        },
+        "capability": {
+          "maxLength": 127,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+          "title": "Capability",
+          "type": "string"
+        },
+        "inputs": {
+          "patternProperties": {
+            "^[a-z](?:_?[a-z0-9])*$": {
+              "maxLength": 127,
+              "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Inputs",
+          "type": "object"
+        },
+        "approval": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval"
+        },
+        "routes": {
+          "$ref": "#/$defs/ConnectorRoutes"
+        }
+      },
+      "required": [
+        "type",
+        "capability",
+        "routes"
+      ],
+      "title": "ConnectorCall",
+      "type": "object"
+    },
+    "ConnectorRoutes": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Ok",
+          "type": "string"
+        },
+        "unknown": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Unknown",
+          "type": "string"
+        },
+        "denied": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Denied",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "unknown",
+        "denied"
+      ],
+      "title": "ConnectorRoutes",
+      "type": "object"
+    },
+    "Decision": {
+      "additionalProperties": false,
+      "description": "A rule: the first condition that holds names the next node; otherwise `otherwise`.",
+      "properties": {
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "max_visits": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Visits"
+        },
+        "on_limit": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Limit"
+        },
+        "type": {
+          "const": "decision",
+          "title": "Type",
+          "type": "string"
+        },
+        "when": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "minItems": 1,
+          "title": "When",
+          "type": "array"
+        },
+        "otherwise": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Otherwise"
+        }
+      },
+      "required": [
+        "type",
+        "when"
+      ],
+      "title": "Decision",
+      "type": "object"
+    },
+    "HumanTask": {
+      "additionalProperties": false,
+      "description": "A task for a person holding `role`, answered with one of `decisions`. `bind` lists the values the decision\napproves: changing any of them after the decision invalidates it. Whoever decided a task named in\n`separate_from` may not decide this one (separation between who requests and who approves).",
+      "properties": {
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "max_visits": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Visits"
+        },
+        "on_limit": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Limit"
+        },
+        "type": {
+          "const": "human.task",
+          "title": "Type",
+          "type": "string"
+        },
+        "role": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Role",
+          "type": "string"
+        },
+        "decisions": {
+          "items": {
+            "maxLength": 63,
+            "pattern": "^[a-z](?:_?[a-z0-9])*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Decisions",
+          "type": "array"
+        },
+        "routes": {
+          "patternProperties": {
+            "^[a-z](?:_?[a-z0-9])*$": {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Routes",
+          "type": "object"
+        },
+        "due": {
+          "format": "duration",
+          "title": "Due",
+          "type": "string"
+        },
+        "bind": {
+          "items": {
+            "maxLength": 127,
+            "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+            "type": "string"
+          },
+          "title": "Bind",
+          "type": "array"
+        },
+        "separate_from": {
+          "items": {
+            "maxLength": 63,
+            "pattern": "^[a-z](?:_?[a-z0-9])*$",
+            "type": "string"
+          },
+          "title": "Separate From",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "role",
+        "decisions",
+        "routes",
+        "due"
+      ],
+      "title": "HumanTask",
+      "type": "object"
+    },
+    "NativeStep": {
+      "additionalProperties": false,
+      "description": "A registered and tested Python function, with typed inputs and outputs (project document, \"Saída para o que\no catálogo não expressa\").",
+      "properties": {
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "max_visits": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Visits"
+        },
+        "on_limit": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Limit"
+        },
+        "type": {
+          "const": "native.step",
+          "title": "Type",
+          "type": "string"
+        },
+        "function": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Function",
+          "type": "string"
+        },
+        "inputs": {
+          "patternProperties": {
+            "^[a-z](?:_?[a-z0-9])*$": {
+              "maxLength": 127,
+              "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Inputs",
+          "type": "object"
+        },
+        "next": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Next",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "function",
+        "next"
+      ],
+      "title": "NativeStep",
+      "type": "object"
+    },
+    "Subflow": {
+      "additionalProperties": false,
+      "description": "Another published flow, run in place. `inputs` maps the subflow's inputs to values of this flow; `routes`\nmaps each of its conclusions' outcomes to the next node here.",
+      "properties": {
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "max_visits": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Visits"
+        },
+        "on_limit": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Limit"
+        },
+        "type": {
+          "const": "subflow",
+          "title": "Type",
+          "type": "string"
+        },
+        "flow": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Flow",
+          "type": "string"
+        },
+        "version": {
+          "exclusiveMinimum": 0,
+          "title": "Version",
+          "type": "integer"
+        },
+        "inputs": {
+          "patternProperties": {
+            "^[a-z](?:_?[a-z0-9])*$": {
+              "maxLength": 127,
+              "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Inputs",
+          "type": "object"
+        },
+        "routes": {
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z](?:_?[a-z0-9])*$": {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Routes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "flow",
+        "version",
+        "routes"
+      ],
+      "title": "Subflow",
+      "type": "object"
+    },
+    "WaitTimer": {
+      "additionalProperties": false,
+      "description": "Wait for `duration`. `owner` is the role that answers for the wait when it runs late.",
+      "properties": {
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        },
+        "max_visits": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Visits"
+        },
+        "on_limit": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On Limit"
+        },
+        "type": {
+          "const": "wait.timer",
+          "title": "Type",
+          "type": "string"
+        },
+        "duration": {
+          "format": "duration",
+          "title": "Duration",
+          "type": "string"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner"
+        },
+        "next": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Next",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "duration",
+        "next"
+      ],
+      "title": "WaitTimer",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One version of a flow.",
+  "properties": {
+    "id": {
+      "maxLength": 63,
+      "pattern": "^[a-z](?:_?[a-z0-9])*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "exclusiveMinimum": 0,
+      "title": "Version",
+      "type": "integer"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "inputs": {
+      "patternProperties": {
+        "^[a-z](?:_?[a-z0-9])*$": {
+          "enum": [
+            "text",
+            "number",
+            "date",
+            "flag",
+            "reference",
+            "choice"
+          ],
+          "type": "string"
+        }
+      },
+      "propertyNames": {
+        "maxLength": 63
+      },
+      "title": "Inputs",
+      "type": "object"
+    },
+    "start": {
+      "maxLength": 63,
+      "pattern": "^[a-z](?:_?[a-z0-9])*$",
+      "title": "Start",
+      "type": "string"
+    },
+    "nodes": {
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z](?:_?[a-z0-9])*$": {
+          "discriminator": {
+            "mapping": {
+              "conclusion": "#/$defs/Conclusion",
+              "connector.call": "#/$defs/ConnectorCall",
+              "decision": "#/$defs/Decision",
+              "human.task": "#/$defs/HumanTask",
+              "native.step": "#/$defs/NativeStep",
+              "subflow": "#/$defs/Subflow",
+              "wait.timer": "#/$defs/WaitTimer"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/HumanTask"
+            },
+            {
+              "$ref": "#/$defs/Decision"
+            },
+            {
+              "$ref": "#/$defs/WaitTimer"
+            },
+            {
+              "$ref": "#/$defs/ConnectorCall"
+            },
+            {
+              "$ref": "#/$defs/Subflow"
+            },
+            {
+              "$ref": "#/$defs/NativeStep"
+            },
+            {
+              "$ref": "#/$defs/Conclusion"
+            }
+          ]
+        }
+      },
+      "propertyNames": {
+        "maxLength": 63
+      },
+      "title": "Nodes",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "title",
+    "start",
+    "nodes"
+  ],
+  "title": "FlowDefinition",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

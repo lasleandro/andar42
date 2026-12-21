@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from .. import error_codes
 from ..error_responses import api_error
-from ..models import AccessGrant, TenantMembership, User
+from ..models import AccessGrant, Tenant, TenantMembership, User
 from ..services import sessions
 from .database import get_db, set_tenant_context, set_user_context
 
@@ -64,6 +64,9 @@ def load_principal(db: Session, user_id: int, tenant_id: int, session_version: i
         TenantMembership.tenant_id == tenant_id, TenantMembership.user_id == user_id,
         TenantMembership.status == "active").one_or_none()
     if membership is None:
+        return None
+    tenant = db.get(Tenant, tenant_id)
+    if tenant is None or tenant.status != "active":  # a suspended tenant (FC7 step 0): no one of it gets in
         return None
     roles = {role for (role,) in db.query(AccessGrant.role).filter(AccessGrant.membership_id == membership.id)}
     return Principal(user_id, tenant_id, membership.id, session_version, frozenset(roles))

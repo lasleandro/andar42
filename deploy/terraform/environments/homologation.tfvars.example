@@ -17,7 +17,9 @@ container_registry = {
 }
 
 app_service_plan_sku = "P0v3"
-worker_enabled       = false # D-22: true from FC3, when the workers exist
+worker_enabled       = true
+# Kognita's address for the worker alerts (heartbeat stopped, timer overdue). Empty: no alerts.
+alert_email          = ""
 
 postgres = {
   sku_name   = "B_Standard_B1ms"

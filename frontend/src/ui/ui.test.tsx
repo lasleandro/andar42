@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { LocaleProvider } from '../locale'
 import LanguageSwitcher from '../LanguageSwitcher'
+import { Input } from '../components/ui/input'
 import { Field, Toggle } from './controls'
 import PlatformDialog from './PlatformDialog'
 import { ToastProvider, useToast } from './ToastContext'
@@ -15,7 +16,7 @@ function Controls({ onConfirm }: { onConfirm: () => void }) {
   const toast = useToast()
   return <>
     <LanguageSwitcher />
-    <Field label="Case name"><input className="tenant-input" value={name} onChange={event => setName(event.target.value)} /></Field>
+    <Field label="Case name"><Input value={name} onChange={event => setName(event.target.value)} /></Field>
     <Toggle checked={checked} label="permission" onChange={() => setChecked(!checked)} />
     <button onClick={() => toast.error({ key: 'home.status.reason.noResponse' })}>show notice</button>
     <button onClick={() => toast.info('Free server-provided notice')}>show free notice</button>
@@ -41,13 +42,14 @@ describe('shared controls', () => {
     renderControls()
     const field = screen.getByRole('textbox', { name: 'Case name' })
     fireEvent.change(field, { target: { value: 'customer-owned-value' } })
-    fireEvent.click(screen.getByRole('button', { name: 'permission' }))
-    expect(screen.getByRole('button', { name: 'permission' }).textContent).toBe('Ativo')
+    fireEvent.click(screen.getByRole('switch', { name: 'permission' }))
+    expect(screen.getByRole('switch', { name: 'permission' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText('Ativo')).toBeTruthy()
     switchLanguage('Idioma da interface', 'en-US')
     expect(screen.getByRole('textbox', { name: 'Case name' })).toBe(field)
     expect((field as HTMLInputElement).value).toBe('customer-owned-value')
-    expect(screen.getByRole('button', { name: 'permission' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'permission' }).textContent).toBe('Active')
+    expect(screen.getByRole('switch', { name: 'permission' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText('Active')).toBeTruthy()
   })
 
   it('show a toast in the current language, keep free text as given, and dismiss it', () => {

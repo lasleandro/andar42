@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Caso</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  .doc { padding: 20px 24px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf8; font-family: Georgia, "Times New Roman", serif; font-size: 14px; line-height: 1.7; }
+  .doc p { margin: 0 0 10px; }
+  ins { padding: 0 3px; border-radius: 3px; background: var(--success-soft); color: var(--success); text-decoration: none; font-weight: 700; }
+  .cite { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: var(--blue-soft); color: var(--blue); font-family: Inter, sans-serif; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+  .approval-box { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--violet); border-radius: 8px; background: var(--violet-soft); }
+  .related li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .related li:last-child { border-bottom: 0; }
+  .related { list-style: none; margin: 0; padding: 0; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<header class="global-header">
+  <div class="brand"><button class="app-launcher" aria-label="Aplicativos"><svg class="i"><use href="#i-grid"/></svg></button><span class="brand-mark"><svg class="i"><use href="#i-building"/></svg></span>Andar 42</div>
+  <div class="global-search"><svg class="i"><use href="#i-search"/></svg><span>Buscar casos, processos, partes, tarefas…</span><span class="kbd">/</span></div>
+  <div class="header-tools">
+    <span class="office-pill"><svg class="i i-sm"><use href="#i-building"/></svg>Escritório de demonstração<svg class="i i-sm"><use href="#i-chevron"/></svg></span>
+    <button class="tool-button" aria-label="Ajuda"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="tool-button" aria-label="Alertas"><svg class="i"><use href="#i-bell"/></svg><span class="tool-badge">2</span></button>
+    <a class="tool-button" href="connectors.html" aria-label="Configurações"><svg class="i"><use href="#i-settings"/></svg></a>
+    <span class="avatar">AD</span>
+  </div>
+</header>
+<nav class="app-nav" aria-label="Áreas">
+  <span class="app-name">Ofícios</span>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-home"/></svg>Início</a>
+  <a class="app-tab" href="office.html"><svg class="i"><use href="#i-building"/></svg>Escritório</a>
+  <a class="app-tab" href="tasks.html"><svg class="i"><use href="#i-inbox"/></svg>Tarefas<span class="count">5</span></a>
+  <a class="app-tab is-current" href="case.html"><svg class="i"><use href="#i-briefcase"/></svg>Casos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-calendar"/></svg>Prazos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-heart"/></svg>Saúde</a>
+</nav>
+
+<main class="page">
+  <div class="card">
+    <div class="page-header">
+      <span class="icon-tile lg tile-violet"><svg class="i i-lg"><use href="#i-briefcase"/></svg></span>
+      <div><div class="kicker">Caso · OF-2026-0001</div><h1>0004321-10.2026.8.26.0100</h1></div>
+      <div class="actions">
+        <button class="btn primary"><svg class="i"><use href="#i-check"/></svg>Aprovar envio</button>
+        <button class="btn"><svg class="i"><use href="#i-pen"/></svg>Pedir alterações</button>
+        <button class="btn danger">Recusar</button>
+        <button class="btn" aria-label="Abrir no Drive"><svg class="i"><use href="#i-external"/></svg>Drive</button>
+      </div>
+    </div>
+    <div class="highlights">
+      <div><label>Órgão</label><strong>1ª Vara Cível de São Paulo</strong></div>
+      <div><label>Parte</label><strong>Maria Silva</strong></div>
+      <div><label>Prazo de resposta</label><strong>10 dias úteis</strong></div>
+      <div><label>Protocolo até</label><strong>06/01/2027 <span class="badge ok">em dia</span></strong></div>
+      <div><label>Carteira</label><strong>Cível</strong></div>
+      <div><label>Responsável agora</label><strong>Aprovação externa</strong></div>
+    </div>
+    <div class="path" aria-label="Etapas do caso">
+      <div class="path-step done"><svg class="i i-sm"><use href="#i-check"/></svg>Recepção</div>
+      <div class="path-step done"><svg class="i i-sm"><use href="#i-check"/></svg>Cadastro</div>
+      <div class="path-step done"><svg class="i i-sm"><use href="#i-check"/></svg>Arquivo</div>
+      <div class="path-step done"><svg class="i i-sm"><use href="#i-check"/></svg>Controladoria</div>
+      <div class="path-step done"><svg class="i i-sm"><use href="#i-check"/></svg>Assistência</div>
+      <div class="path-step current">Secretaria</div>
+    </div>
+    <div class="path-guidance">
+      <span class="icon-tile tile-violet"><svg class="i"><use href="#i-send"/></svg></span>
+      <div style="flex:1"><strong>Próximo passo: revisar a minuta e aprovar o envio.</strong><div class="muted">Beatriz Torres escreveu a versão 2. Você não redigiu esta minuta, então pode aprová-la. A aprovação vale só para esta versão.</div></div>
+      <span class="badge warn"><svg class="i i-sm"><use href="#i-clock"/></svg>vence em 8 h</span>
+    </div>
+  </div>
+
+  <div class="page-grid" style="margin-top:16px">
+    <section class="card">
+      <div class="tabs" role="tablist">
+        <a class="tab is-current" href="#">Minuta</a><a class="tab" href="#">Detalhes</a><a class="tab" href="#">Prazos (3)</a><a class="tab" href="#">Documentos (2)</a><a class="tab" href="#">Trilha</a>
+      </div>
+      <div class="card-body stack">
+        <div class="spread"><div class="row"><strong>Resposta ao ofício · versão 2</strong><span class="badge muted">Google Docs</span></div><span class="muted small">Alterada por Beatriz Torres há 2 h · <ins>+1 trecho</ins></span></div>
+        <div class="doc">
+          <p>Ao <strong>1ª Vara Cível de São Paulo</strong><span class="cite"><svg class="i i-sm"><use href="#i-file"/></svg>ofício, p. 1</span></p>
+          <p>Ofício <ins>45/2026</ins> - Processo 0004321-10.2026.8.26.0100<span class="cite">p. 1</span></p>
+          <p>Em resposta ao pedido: Informe os dados<span class="cite">p. 1</span></p>
+          <p>Protocolo até 06/01/2027. Caso OF-2026-0001.</p>
+        </div>
+        <div class="approval-box">
+          <svg class="i i-lg" style="color:var(--violet)"><use href="#i-shield"/></svg>
+          <div style="flex:1"><strong>Aprovação ligada ao conteúdo</strong><div class="muted small">Se a minuta mudar depois da aprovação, o envio volta para revisão. Destinatário: vara@tribunal.test</div></div>
+          <button class="btn primary"><svg class="i"><use href="#i-check"/></svg>Aprovar esta versão</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="stack">
+      <section class="card">
+        <div class="card-header"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-clock"/></svg></span><h3>Atividade</h3></div>
+        <div class="card-body">
+          <ul class="timeline">
+            <li><span class="icon-tile tile-violet"><svg class="i i-sm"><use href="#i-pen"/></svg></span><div><strong>Minuta pronta para revisão</strong><p>Beatriz Torres · há 2 h</p></div></li>
+            <li><span class="icon-tile"><svg class="i i-sm"><use href="#i-calendar"/></svg></span><div><strong>Prazos confirmados</strong><p>Administrador · ontem, 16:40</p></div></li>
+            <li><span class="icon-tile tile-blue"><svg class="i i-sm"><use href="#i-sparkles"/></svg></span><div><strong>Ofício lido pelo modelo</strong><p>3 campos com fonte, 1 sem fonte · ontem, 16:31</p></div></li>
+            <li><span class="icon-tile tile-success"><svg class="i i-sm"><use href="#i-folder"/></svg></span><div><strong>Arquivado no Drive e registrado na planilha</strong><p>Automático · ontem, 16:30</p></div></li>
+            <li><span class="icon-tile tile-success"><svg class="i i-sm"><use href="#i-shield"/></svg></span><div><strong>Conflito verificado: liberado</strong><p>Administrador · ontem, 16:29</p></div></li>
+            <li><span class="icon-tile tile-blue"><svg class="i i-sm"><use href="#i-mail"/></svg></span><div><strong>Ofício recebido por e-mail</strong><p>controladoria@… · ontem, 10:12</p></div></li>
+          </ul>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-header"><span class="icon-tile tile-warning"><svg class="i"><use href="#i-calendar"/></svg></span><h3>Prazos (3)</h3></div>
+        <div class="card-body"><ul class="related">
+          <li><span style="flex:1">Protocolo da resposta</span><strong>06/01/2027</strong></li>
+          <li><span style="flex:1">Revisão interna</span><strong>04/01/2027</strong></li>
+          <li><span style="flex:1">Ciência do cliente</span><strong>23/12/2026</strong></li>
+        </ul></div>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,326 @@
+"""Publication rules of a flow definition (project document, "Validações de publicação").
+
+A definition that parses can still be wrong as a process. `validate` lists every problem; a definition with one is
+not published. Server authorization still applies at run time: these rules make a wrong flow unpublishable, they
+do not replace the checks of each action.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+from .catalog import Catalog
+from .definition import (
+    Conclusion,
+    ConnectorCall,
+    Decision,
+    FlowDefinition,
+    HumanTask,
+    NativeStep,
+    Subflow,
+    ValueType,
+    WaitTimer,
+)
+
+MISSING_REFERENCE = "missing_reference"
+INCOMPATIBLE_TYPES = "incompatible_types"
+UNREACHABLE_NODE = "unreachable_node"
+CONDITION_WITHOUT_ALTERNATIVE = "condition_without_alternative"
+LOOP_WITHOUT_LIMIT = "loop_without_limit"
+WAIT_WITHOUT_OWNER = "wait_without_owner"
+EFFECT_WITHOUT_APPROVAL = "effect_without_approval"
+MISSING_CONNECTION = "missing_connection"
+
+#: The decision of an approval task that authorizes a protected effect.
+APPROVED = "approved"
+
+
+@dataclass(frozen=True)
+class Problem:
+    rule: str
+    node: str | None
+    detail: str
+
+
+@dataclass(frozen=True)
+class Value:
+    """The type of a value a node can read. A `choice` lists its possible values."""
+
+    type: ValueType
+    choices: frozenset = field(default_factory=frozenset)
+
+
+def edges(node) -> list[tuple[str, str]]:
+    """`(label, target)` for every way out of a node; the label is the decision, outcome or condition taken."""
+    match node:
+        case HumanTask() | Subflow():
+            out = list(node.routes.items())
+        case Decision():
+            out = [(f"when[{index}]", condition.then) for index, condition in enumerate(node.when)]
+            out += [("otherwise", node.otherwise)] if node.otherwise else []
+        case ConnectorCall():
+            out = [("ok", node.routes.ok), ("unknown", node.routes.unknown), ("denied", node.routes.denied)]
+        case WaitTimer() | NativeStep():
+            out = [("next", node.next)]
+        case _:
+            out = []
+    on_limit = getattr(node, "on_limit", None)
+    return out + ([("on_limit", on_limit)] if on_limit else [])
+
+
+def reads(node) -> list[str]:
+    """The references a node reads."""
+    match node:
+        case HumanTask():
+            return list(node.bind)
+        case Decision():
+            return [condition.ref for condition in node.when]
+        case ConnectorCall() | Subflow() | NativeStep():
+            return list(node.inputs.values())
+    return []
+
+
+def validate(definition: FlowDefinition, catalog: Catalog, connections: Iterable[str]) -> list[Problem]:
+    """Every problem that blocks publication; empty when the definition can be published.
+
+    `connections` are the kinds of connection the tenant has (H17: a missing one blocks publication)."""
+    return _Check(definition, catalog, frozenset(connections)).run()
+
+
+class _Check:
+    def __init__(self, definition: FlowDefinition, catalog: Catalog, connections: frozenset[str]):
+        self.definition = definition
+        self.nodes = definition.nodes
+        self.catalog = catalog
+        self.connections = connections
+        self.problems: list[Problem] = []
+
+    def run(self) -> list[Problem]:
+        self._targets()
+        self._catalog_entries()
+        reachable = self._reachable(self.definition.start, skip=None)
+        for name in self.nodes:
+            if name not in reachable:
+                self._problem(UNREACHABLE_NODE, name, "no path from the start reaches it")
+        self._values(self._available())
+        self._alternatives()
+        self._loops()
+        self._owners()
+        self._effects()
+        return self.problems
+
+    def _problem(self, rule: str, node: str | None, detail: str) -> None:
+        self.problems.append(Problem(rule, node, detail))
+
+    # ── References to nodes and to the catalog ──────────────────────────────
+
+    def _targets(self) -> None:
+        for name, node in self.nodes.items():
+            for label, target in edges(node):
+                if target not in self.nodes:
+                    self._problem(MISSING_REFERENCE, name, f"{label} goes to {target}, which is not a node")
+            approval = getattr(node, "approval", None)
+            if approval and approval not in self.nodes:
+                self._problem(MISSING_REFERENCE, name, f"approval {approval} is not a node")
+            for other in getattr(node, "separate_from", []):
+                if not isinstance(self.nodes.get(other), HumanTask):
+                    self._problem(MISSING_REFERENCE, name, f"separate_from names {other}, which is not a human task")
+
+    def _catalog_entries(self) -> None:
+        for name, node in self.nodes.items():
+            match node:
+                case ConnectorCall() if node.capability not in self.catalog.capabilities:
+                    self._problem(MISSING_REFERENCE, name, f"capability {node.capability} does not exist")
+                case ConnectorCall() if self.catalog.capabilities[node.capability].connection not in self.connections:
+                    connection = self.catalog.capabilities[node.capability].connection
+                    self._problem(MISSING_CONNECTION, name, f"the tenant has no {connection} connection")
+                case NativeStep() if node.function not in self.catalog.functions:
+                    self._problem(MISSING_REFERENCE, name, f"function {node.function} does not exist")
+                case Subflow():
+                    self._subflow(name, node)
+
+    def _subflow(self, name: str, node: Subflow) -> None:
+        child = self.catalog.flow(node.flow, node.version)
+        if child is None:
+            self._problem(MISSING_REFERENCE, name, f"flow {node.flow} version {node.version} is not published")
+            return
+        outcomes = {step.outcome for step in child.nodes.values() if isinstance(step, Conclusion)}
+        for outcome in sorted(outcomes - set(node.routes)):
+            self._problem(MISSING_REFERENCE, name, f"no route for the subflow outcome {outcome}")
+        for outcome in sorted(set(node.routes) - outcomes):
+            self._problem(MISSING_REFERENCE, name, f"the subflow has no outcome {outcome}")
+
+    # ── Values: set on every path before they are read, of the right type ───
+
+    def _produced(self, name: str, node, label: str) -> dict[str, Value]:
+        """What a node sets when it leaves by the edge `label`. Leaving by its limit, it ran nothing."""
+        if label == "on_limit":
+            return {}
+        match node:
+            case HumanTask():
+                return {f"{name}.decision": Value("choice", frozenset(node.decisions))}
+            case Subflow():
+                return {f"{name}.outcome": Value("choice", frozenset(node.routes))}
+            case ConnectorCall() if label == "ok" and node.capability in self.catalog.capabilities:
+                outputs = self.catalog.capabilities[node.capability].outputs
+                return {f"{name}.{key}": Value(kind) for key, kind in outputs.items()}
+            case NativeStep() if node.function in self.catalog.functions:
+                outputs = self.catalog.functions[node.function].outputs
+                return {f"{name}.{key}": Value(kind) for key, kind in outputs.items()}
+        return {}
+
+    def _available(self) -> dict[str, dict[str, Value]]:
+        """For each reachable node, the values set on every path from the start to it."""
+        start = self.definition.start
+        available = {start: {f"inputs.{key}": Value(kind) for key, kind in self.definition.inputs.items()}}
+        pending = [start]
+        while pending:
+            name = pending.pop()
+            node = self.nodes[name]
+            for label, target in edges(node):
+                if target not in self.nodes:
+                    continue
+                out = available[name] | self._produced(name, node, label)
+                merged = out if target not in available else {k: v for k, v in available[target].items() if k in out}
+                if target not in available or merged.keys() != available[target].keys():
+                    available[target] = merged
+                    pending.append(target)
+        return available
+
+    def _known(self) -> set[str]:
+        known = {f"inputs.{key}" for key in self.definition.inputs}
+        for name, node in self.nodes.items():
+            for label, _ in edges(node):
+                known |= set(self._produced(name, node, label))
+        return known
+
+    def _values(self, available: dict[str, dict[str, Value]]) -> None:
+        known = self._known()
+        for name, node in self.nodes.items():
+            if name not in available:
+                continue
+            for ref in reads(node):
+                if ref not in known:
+                    self._problem(MISSING_REFERENCE, name, f"{ref} names no input or node output")
+                elif ref not in available[name]:
+                    self._problem(MISSING_REFERENCE, name, f"{ref} is not set on every path to here")
+            self._types(name, node, available[name])
+
+    def _expected_inputs(self, node) -> dict[str, ValueType] | None:
+        match node:
+            case ConnectorCall() if node.capability in self.catalog.capabilities:
+                return dict(self.catalog.capabilities[node.capability].inputs)
+            case NativeStep() if node.function in self.catalog.functions:
+                return dict(self.catalog.functions[node.function].inputs)
+            case Subflow() if self.catalog.flow(node.flow, node.version) is not None:
+                return dict(self.catalog.flow(node.flow, node.version).inputs)
+        return None
+
+    def _types(self, name: str, node, available: dict[str, Value]) -> None:
+        if isinstance(node, Decision):
+            for condition in node.when:
+                value = available.get(condition.ref)
+                if value is not None and not _comparable(value, condition.equals):
+                    self._problem(INCOMPATIBLE_TYPES, name, f"{condition.ref} is never {condition.equals!r}")
+            return
+        expected = self._expected_inputs(node)
+        if expected is None:
+            return
+        for key in sorted(set(expected) - set(node.inputs)):
+            self._problem(MISSING_REFERENCE, name, f"input {key} is not given")
+        for key, ref in node.inputs.items():
+            if key not in expected:
+                self._problem(MISSING_REFERENCE, name, f"there is no input {key}")
+            elif ref in available and available[ref].type != expected[key]:
+                self._problem(INCOMPATIBLE_TYPES, name, f"input {key} takes {expected[key]}, {ref} is {available[ref].type}")
+
+    # ── Paths ───────────────────────────────────────────────────────────────
+
+    def _reachable(self, start: str, skip: tuple[str, str] | None) -> set[str]:
+        """Nodes reachable from `start`, leaving out the edge `skip` (node, label)."""
+        seen, pending = {start}, [start]
+        while pending:
+            name = pending.pop()
+            for label, target in edges(self.nodes[name]):
+                if (name, label) != skip and target in self.nodes and target not in seen:
+                    seen.add(target)
+                    pending.append(target)
+        return seen
+
+    def _alternatives(self) -> None:
+        for name, node in self.nodes.items():
+            if isinstance(node, Decision) and node.otherwise is None and not self._exhaustive(node):
+                self._problem(CONDITION_WITHOUT_ALTERNATIVE, name, "a value no condition matches has nowhere to go")
+
+    def _exhaustive(self, node: Decision) -> bool:
+        """True when the conditions name every possible value of one choice or flag."""
+        refs = {condition.ref for condition in node.when}
+        if len(refs) != 1:
+            return False
+        possible = self._possible_values(refs.pop())
+        return possible is not None and possible <= {condition.equals for condition in node.when}
+
+    def _possible_values(self, ref: str) -> set | None:
+        for name, node in self.nodes.items():
+            for label, _ in edges(node):
+                value = self._produced(name, node, label).get(ref)
+                if value is not None and value.type == "choice":
+                    return set(value.choices)
+                if value is not None and value.type == "flag":
+                    return {True, False}
+        if self.definition.inputs.get(ref.removeprefix("inputs.")) == "flag" and ref.startswith("inputs."):
+            return {True, False}
+        return None
+
+    def _loops(self) -> None:
+        """Every cycle passes through a node with `max_visits`: without those nodes the graph has no cycle."""
+        unlimited = {name for name, node in self.nodes.items() if getattr(node, "max_visits", None) is None}
+        state: dict[str, str] = {}
+
+        def visit(name: str) -> None:
+            state[name] = "open"
+            for _, target in edges(self.nodes[name]):
+                if target not in unlimited:
+                    continue
+                if state.get(target) == "open":
+                    self._problem(LOOP_WITHOUT_LIMIT, target, "a loop through this node has no max_visits")
+                elif target not in state:
+                    visit(target)
+            state[name] = "closed"
+
+        for name in self.nodes:
+            if name in unlimited and name not in state:
+                visit(name)
+
+    def _owners(self) -> None:
+        for name, node in self.nodes.items():
+            if isinstance(node, WaitTimer) and node.owner is None:
+                self._problem(WAIT_WITHOUT_OWNER, name, "no role answers for this wait when it runs late")
+
+    def _effects(self) -> None:
+        for name, node in self.nodes.items():
+            capability = self.catalog.capabilities.get(node.capability) if isinstance(node, ConnectorCall) else None
+            if capability is not None and capability.protected:
+                self._approval(name, node)
+
+    def _approval(self, name: str, node: ConnectorCall) -> None:
+        approval = self.nodes.get(node.approval) if node.approval else None
+        if not isinstance(approval, HumanTask) or APPROVED not in approval.decisions:
+            self._problem(EFFECT_WITHOUT_APPROVAL, name, f"{node.capability} needs an approval task with the decision {APPROVED}")
+            return
+        if name in self._reachable(self.definition.start, skip=(node.approval, APPROVED)):
+            self._problem(EFFECT_WITHOUT_APPROVAL, name, f"a path reaches it without {node.approval} being {APPROVED}")
+        for ref in sorted(set(node.inputs.values()) - set(approval.bind)):
+            self._problem(EFFECT_WITHOUT_APPROVAL, name, f"{ref} is sent but not bound by {node.approval}")
+
+
+def _comparable(value: Value, literal) -> bool:
+    match value.type:
+        case "choice":
+            return literal in value.choices
+        case "flag":
+            return isinstance(literal, bool)
+        case "number":
+            return isinstance(literal, int) and not isinstance(literal, bool)
+    return isinstance(literal, str)

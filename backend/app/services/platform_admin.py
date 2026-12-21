@@ -49,6 +49,7 @@ def sign_in(db: Session) -> SignedIn:
     """The session of the development administrator, creating what is missing. The caller commits."""
     email = get_settings().platform_admin_email.strip().lower()
     user = _get_or_add(db, User, [func.lower(User.email) == email], username=email, email=email)
+    user.platform_operator = True  # development only (`enabled()`): the console is there to try locally
     set_user_context(db, user.id)
     tenant = _get_or_add(db, Tenant, [Tenant.tenant_key == DEV_TENANT_KEY], tenant_key=DEV_TENANT_KEY,
                          display_name=DEV_TENANT_NAME, status="active", configuration={})

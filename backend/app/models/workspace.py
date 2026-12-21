@@ -12,7 +12,10 @@ from sqlalchemy import JSON, CheckConstraint, Column, DateTime, ForeignKey, Fore
 from .base import Base
 
 #: Roles a membership can be granted (project document, "Papéis"). Scope: the tenant, a project or a carteira.
-ACCESS_ROLES = ("tenant_admin", "project_admin", "operator", "external_approver", "auditor")
+ACCESS_ROLES = ("tenant_admin", "settings_admin", "project_admin", "operator", "external_approver", "auditor")
+#: The roles over the whole tenant. `settings_admin` (the gestor de configuração) sets the office up without seeing
+#: its work: no grant of it names a project, so no visibility filter admits it (roadmap FC6b step 0).
+TENANT_WIDE_ROLES = ("tenant_admin", "settings_admin")
 
 
 def _now() -> datetime:
@@ -52,6 +55,8 @@ class Project(Base):
     name = Column(String(255), nullable=False)
     template_key = Column(String(64), nullable=False)
     template_version = Column(String(32), nullable=False)
+    #: What the installation points at in the tenant's Workspace (for example `drive_root_folder_id`).
+    settings = Column(JSON, nullable=False, default=dict)
     status = Column(String(20), nullable=False, default="active")
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
 
@@ -79,14 +84,15 @@ class Carteira(Base):
 class AccessGrant(Base):
     """A role given to a membership, over the whole tenant, one project or one carteira.
 
-    `tenant_admin` is tenant-wide (no project, no carteira). Every other role names a project; a carteira narrows it.
+    `tenant_admin` and `settings_admin` are tenant-wide (no project, no carteira). Every other role names a project; a
+    carteira narrows it.
     `operator` names the function it operates (for example `controladoria`).
     """
 
     __tablename__ = "access_grants"
     __table_args__ = (
         CheckConstraint(_in("role", ACCESS_ROLES), name="ck_access_grants_role"),
-        CheckConstraint("(role = 'tenant_admin') = (project_id IS NULL)", name="ck_access_grants_scope"),
+        CheckConstraint(f"({_in('role', TENANT_WIDE_ROLES)}) = (project_id IS NULL)", name="ck_access_grants_scope"),
         CheckConstraint("carteira_id IS NULL OR project_id IS NOT NULL", name="ck_access_grants_carteira_in_project"),
         CheckConstraint("(role = 'operator') = (function_key IS NOT NULL)", name="ck_access_grants_function"),
         ForeignKeyConstraint(["tenant_id", "membership_id"], ["tenant_memberships.tenant_id", "tenant_memberships.id"],

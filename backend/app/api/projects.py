@@ -1,7 +1,8 @@
 """Projects of the session's tenant and their carteiras, for its administrators (`/api/v1/projects`).
 
 A project is created from a template (`services/templates.py`); a carteira narrows access within a project.
-Both creations need an `Idempotency-Key`.
+Both creations need an `Idempotency-Key`. `/{id}/desks` lists the project's desks and renames one (`services/desks.py`).
+The administrator and the gestor de configuração use all of it.
 """
 
 from __future__ import annotations
@@ -16,10 +17,11 @@ from ..core.access import Principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Carteira, Project
+from ..services import desks
 from ..services.audit import record_event
 from ..services.idempotency import run_once
 from ..services.templates import TEMPLATES
-from .guards import tenant_admin, tenant_admin_write
+from .guards import settings_admin, settings_write
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
 
@@ -31,6 +33,11 @@ class ProjectIn(BaseModel):
     template_key: str = Field(max_length=64)
     project_key: str = Field(pattern=r"^[a-z][a-z0-9-]{1,62}$")
     name: str = Field(min_length=1, max_length=255)
+
+
+class DeskNameIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=desks.MAX_NAME)
 
 
 class CarteiraIn(BaseModel):
@@ -48,13 +55,13 @@ def _carteira_body(carteira: Carteira) -> dict:
 
 
 @router.get("/templates")
-def list_templates(principal: Principal = Depends(tenant_admin)) -> dict:
+def list_templates(principal: Principal = Depends(settings_admin)) -> dict:
     """The templates a project can be created from."""
     return {"data": [{"key": t.key, "version": t.version, "name": t.name} for t in TEMPLATES.values()]}
 
 
 @router.get("")
-def list_projects(principal: Principal = Depends(tenant_admin), db: Session = Depends(get_db)) -> dict:
+def list_projects(principal: Principal = Depends(settings_admin), db: Session = Depends(get_db)) -> dict:
     """The tenant's projects with their carteiras. A tenant has few; the list is capped all the same."""
     projects = (db.query(Project).filter(Project.tenant_id == principal.tenant_id).order_by(Project.name, Project.id)
                 .limit(MAX_LISTED).all())
@@ -67,7 +74,7 @@ def list_projects(principal: Principal = Depends(tenant_admin), db: Session = De
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_project(body: ProjectIn, request: Request, principal: Principal = Depends(tenant_admin_write),
+def create_project(body: ProjectIn, request: Request, principal: Principal = Depends(settings_write),
                    db: Session = Depends(get_db)) -> JSONResponse:
     """Install a template as a new project of the tenant."""
 
@@ -92,7 +99,7 @@ def create_project(body: ProjectIn, request: Request, principal: Principal = Dep
 
 
 @router.post("/{project_id}/carteiras", status_code=status.HTTP_201_CREATED)
-def create_carteira(project_id: int, body: CarteiraIn, request: Request, principal: Principal = Depends(tenant_admin_write),
+def create_carteira(project_id: int, body: CarteiraIn, request: Request, principal: Principal = Depends(settings_write),
                     db: Session = Depends(get_db)) -> JSONResponse:
     """Add a carteira to a project of the tenant."""
 
@@ -113,3 +120,36 @@ def create_carteira(project_id: int, body: CarteiraIn, request: Request, princip
         return status.HTTP_201_CREATED, {"data": _carteira_body(carteira)}
 
     return run_once(db, principal, request, {"project_id": project_id, **body.model_dump()}, create)
+
+
+def _project(db: Session, principal: Principal, project_id: int) -> Project:
+    project = db.query(Project).filter(Project.tenant_id == principal.tenant_id, Project.id == project_id).one_or_none()
+    if project is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Project not found.")
+    return project
+
+
+def _desk_body(desk: dict) -> dict:
+    return {"key": desk["key"], "title": desk["title"], "template_title": desk["template_title"]}
+
+
+@router.get("/{project_id}/desks")
+def list_desks(project_id: int, principal: Principal = Depends(settings_admin), db: Session = Depends(get_db)) -> dict:
+    """The project's desks with their current and template names. No counts: those are the office's."""
+    return {"data": [_desk_body(desk) for desk in desks.layout(_project(db, principal, project_id))["desks"]]}
+
+
+@router.put("/{project_id}/desks/{desk_key}")
+def rename_desk(project_id: int, desk_key: str, body: DeskNameIn, principal: Principal = Depends(settings_write),
+                db: Session = Depends(get_db)) -> dict:
+    """Rename a desk. Sending the template's name restores it."""
+    project = _project(db, principal, project_id)
+    name = body.name.strip()
+    if not name:
+        raise api_error(status.HTTP_400_BAD_REQUEST, error_codes.VALIDATION_FAILED, "A desk needs a name.")
+    try:
+        desk = desks.rename(db, project, desk_key, name, principal.user_id)
+    except desks.UnknownDesk:
+        raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Desk not found.") from None
+    db.commit()
+    return {"data": _desk_body(desk)}

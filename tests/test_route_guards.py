@@ -32,4 +32,37 @@ def test_route_guards_every_api_route_declares_a_guard():
 def test_route_guards_public_routes_are_the_known_few():
     public_paths = {route.path for route in _routes() if public in _calls(route.dependant)}
     assert public_paths == {"/health/live", "/health/ready", "/api/v1/auth/google/start", "/api/v1/auth/google/callback",
-                            "/api/v1/auth/refresh", "/api/v1/auth/local"}
+                            "/api/v1/auth/refresh", "/api/v1/auth/local",
+                            # Workspace pushes: no session, the origin is checked instead (FC4 step 2)
+                            "/api/v1/hooks/gmail", "/api/v1/hooks/drive"}
+
+
+def _admitted(route: APIRoute) -> frozenset[str]:
+    """The roles the route's `require_access` guards admit (the `wanted` each guard closes over)."""
+    roles: set[str] = set()
+    for call in _calls(route.dependant):
+        roles |= next((cell.cell_contents for cell in getattr(call, "__closure__", None) or ()
+                       if isinstance(cell.cell_contents, frozenset)), frozenset())
+    return frozenset(roles)
+
+
+def test_route_guards_settings_admin_reaches_the_settings_routes_only():
+    """The gestor de configuração sets the office up and sees none of its work (FC6b step 0). A route opened to it is
+    a decision made here, in this list; routes on `get_principal` filter by grants, which it has none of."""
+    opened = {(method, route.path) for route in _routes() if "settings_admin" in _admitted(route) for method in route.methods}
+    assert opened == {
+        ("GET", "/api/v1/audit/events"),  # the setup events only
+        ("POST", "/api/v1/invitations"), ("GET", "/api/v1/invitations"), ("DELETE", "/api/v1/invitations/{invitation_id}"),
+        ("GET", "/api/v1/members"), ("PATCH", "/api/v1/members/{membership_id}"),
+        ("POST", "/api/v1/members/{membership_id}/grants"), ("DELETE", "/api/v1/access-grants/{grant_id}"),
+        ("GET", "/api/v1/projects/templates"), ("GET", "/api/v1/projects"), ("POST", "/api/v1/projects"),
+        ("POST", "/api/v1/projects/{project_id}/carteiras"),
+        ("GET", "/api/v1/projects/{project_id}/desks"), ("PUT", "/api/v1/projects/{project_id}/desks/{desk_key}"),
+        ("GET", "/api/v1/projects/{project_id}/connections"), ("POST", "/api/v1/projects/{project_id}/connections"),
+        ("POST", "/api/v1/connections/{connection_id}/checks"), ("PUT", "/api/v1/connections/{connection_id}/key"),
+        ("GET", "/api/v1/projects/{project_id}/mappings"), ("PUT", "/api/v1/projects/{project_id}/mappings"),
+        ("GET", "/api/v1/model-credential"), ("PUT", "/api/v1/model-credential"), ("DELETE", "/api/v1/model-credential"),
+        ("POST", "/api/v1/model-credential/checks"),
+        ("GET", "/api/v1/ai-clients"), ("PUT", "/api/v1/ai-clients/{client_id}"),
+        ("GET", "/api/v1/roles"),  # what each role does (FC6b step 9)
+    }

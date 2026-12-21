@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Andar 42: mockups de interface (2026-12-21)</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<script src="icons.js"></script>
+<main class="gallery stack">
+  <div class="row"><span class="brand-mark" style="width:40px;height:40px"><svg class="i i-lg"><use href="#i-building"/></svg></span>
+    <div><div class="muted">Andar 42 · 2026-12-21</div><h1 style="margin:0;font-size:22px">Mockups de interface</h1></div></div>
+  <p class="note">Estáticos, fora da aplicação: nada aqui chama a API. Os dados são os do escritório de demonstração
+    (<code>scripts/demo_office.py</code>). Servem para decidir o estilo antes de mudar as telas.</p>
+
+  <div class="gallery-grid">
+    <a class="card card-body" href="office.html"><div class="row"><span class="icon-tile"><svg class="i"><use href="#i-building"/></svg></span><strong>Escritório</strong></div>
+      <p class="muted">As seis mesas como cartões densos: estado, contagens e as próximas tarefas. Minhas tarefas e a saúde do projeto ao lado.</p></a>
+    <a class="card card-body" href="tasks.html"><div class="row"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-inbox"/></svg></span><strong>Tarefas</strong></div>
+      <p class="muted">O painel como lista: visões salvas, filtros rápidos, tabela ordenável e a decisão na mesma tela.</p></a>
+    <a class="card card-body" href="case.html"><div class="row"><span class="icon-tile tile-violet"><svg class="i"><use href="#i-briefcase"/></svg></span><strong>Caso</strong></div>
+      <p class="muted">A página de um caso: destaques, o caminho pelas mesas, o próximo passo, a minuta com fontes e a atividade.</p></a>
+    <a class="card card-body" href="network.html"><div class="row"><span class="icon-tile tile-violet"><svg class="i"><use href="#i-users"/></svg></span><strong>Rede: pessoas e agentes</strong></div>
+      <p class="muted">A equipe como grafo: pessoas e agentes como avatares, quem passa trabalho para quem, casos em trânsito e onde uma pessoa aprova. Clique num avatar.</p></a>
+    <a class="card card-body" href="avatars.html"><div class="row"><span class="icon-tile tile-warning"><svg class="i"><use href="#i-user"/></svg></span><strong>Avatares da equipe</strong></div>
+      <p class="muted">Personagens em pixel art (sprites LPC, com créditos): cada pessoa monta o seu, que senta à sua mesa num escritório em pixel e aparece nas tarefas, na trilha e na rede. Agentes são robôs nas cores do papel.</p></a>
+    <a class="card card-body" href="connectors.html"><div class="row"><span class="icon-tile tile-warning"><svg class="i"><use href="#i-plug"/></svg></span><strong>Configurações · Conectores</strong></div>
+      <p class="muted">Onde o administrador do escritório vê e configura Google Workspace, Gemini, assistentes de IA e alertas.</p></a>
+  </div>
+
+  <section class="card card-body">
+    <h2 style="margin-top:0;font-size:15px">Direção de estilo</h2>
+    <ul style="margin:0;padding-left:18px;line-height:1.8">
+      <li>Estrutura de aplicação corporativa: cabeçalho global com busca, abas por área, listas, páginas de registro com destaques e um caminho de etapas.</li>
+      <li>Identidade própria, clara e alegre: verde do Andar 42, faixas em menta, céu e pêssego. Sem cores, ícones ou marca de terceiros.</li>
+      <li>Densidade de trabalho diário: fonte de 13 px, cartões com cantos de 10 px, tabelas compactas.</li>
+      <li>O fluxo aparece igual em todo lugar: as mesas do escritório são as etapas do caminho do caso.</li>
+      <li>Configurações separadas do trabalho, com menu lateral, como em Kirya.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

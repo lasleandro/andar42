@@ -10,5 +10,6 @@
   "shared.dialog.close": "Close dialog",
   "shared.dialog.cancel": "Cancel",
   "shared.toggle.active": "Active",
-  "shared.toggle.inactive": "Inactive"
+  "shared.toggle.inactive": "Inactive",
+  "shared.nav.areas": "Areas"
 }

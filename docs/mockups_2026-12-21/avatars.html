@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Avatares da equipe</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  /* The look of the commercial proposal (v4): cream page, mint panels, teal headings, three role colours. */
+  :root { --cream: #fffdf8; --mint-panel: #e3f2ed; --mint-line: #cfe3dc; --navy: #1d3a4f; --rules: #2e8b77; --ai: #6b4fbb; --ai-soft: #eee9fa; --team: #9a5a06; --team-soft: #ffedcd; }
+  body { background: var(--cream); }
+  canvas { image-rendering: pixelated; }
+  .shell { max-width: 1180px; margin: 0 auto; padding: 20px 24px 40px; }
+  .bar { display: flex; align-items: center; gap: 18px; padding: 10px 16px; border: 1px solid var(--mint-line); border-radius: 14px; background: #fff; }
+  .logo { display: flex; align-items: center; gap: 8px; color: var(--accent-strong); font-weight: 800; font-size: 16px; }
+  .bar .ctx { color: var(--ink-muted); }
+  .pill-tab { padding: 6px 12px; border-radius: 99px; color: var(--navy); font-weight: 700; }
+  .pill-tab.on { background: var(--mint-panel); color: var(--accent-strong); }
+  .bar .push { margin-left: auto; }
+  h1.display { margin: 28px 0 4px; color: var(--navy); font-size: 30px; letter-spacing: -.02em; }
+  .lead { margin: 0 0 22px; color: var(--ink-muted); font-size: 15px; }
+  .panel { border: 1px solid var(--mint-line); border-radius: 14px; background: #fff; }
+  .panel h2 { margin: 0 0 4px; color: var(--accent-strong); font-size: 16px; }
+  .editor { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; padding: 22px; }
+  .preview { display: grid; align-content: start; justify-items: center; gap: 12px; padding: 18px; border-radius: 12px; background: var(--mint-panel); }
+  #preview { width: 288px; height: 288px; border-radius: 12px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 99px; background: #fff; border: 1px solid var(--mint-line); }
+  .seg button { padding: 5px 12px; border: 0; border-radius: 99px; background: none; font: inherit; font-weight: 700; color: var(--navy); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .turn-left svg { transform: rotate(90deg); } .turn-right svg { transform: rotate(-90deg); }
+  .option-group { margin-bottom: 14px; }
+  .option-group > span { display: block; margin-bottom: 7px; color: var(--navy); font-weight: 700; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+  .swatch { width: 28px; height: 28px; border: 2px solid #fff; border-radius: 99px; box-shadow: 0 0 0 1px var(--mint-line); cursor: pointer; }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); }
+  .choice { display: grid; justify-items: center; gap: 2px; width: 78px; padding: 6px 4px; border: 1px solid var(--mint-line); border-radius: 12px; background: #fff; font: inherit; font-size: 11px; color: var(--ink); cursor: pointer; }
+  .choice canvas { width: 48px; height: 48px; }
+  .choice[aria-pressed="true"] { border: 2px solid var(--accent); padding: 5px 3px; background: var(--mint-panel); }
+  .scene-wrap { padding: 18px; }
+  .stage { position: relative; width: 1088px; max-width: 100%; margin: 0 auto; }
+  .stage canvas { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .plate { position: absolute; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: rgba(255, 255, 255, .94); border: 1px solid var(--mint-line); color: var(--navy); font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: var(--shadow); }
+  .plate b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--team-soft); color: var(--team); }
+  .plate .fail { background: var(--danger-soft); color: var(--danger); }
+  .plate.you { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .plate.sign { background: var(--accent-strong); color: #fff; border: 0; font-size: 12px; letter-spacing: .08em; }
+  .role-key { display: flex; gap: 10px; margin: 12px 0 0; }
+  .role-key div { flex: 1; padding: 10px 14px; border-radius: 12px; }
+  .role-key strong { display: block; } .role-key span { font-size: 12px; }
+  .uses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .use { padding: 18px; }
+  .use h3 { margin: 0 0 12px; color: var(--navy); font-size: 13px; }
+  .head { flex: none; display: block; border-radius: 99px; background: var(--team-soft); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--mint-line); }
+  .bot { flex: none; display: block; padding: 3px 5px; border-radius: 10px; }
+  .bot.rules { background: var(--mint-panel); } .bot.ai { background: var(--ai-soft); }
+  .assignee { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border: 1px solid var(--mint-line); border-radius: 99px; font-weight: 700; }
+  .row-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--mint-line); }
+  .row-item:last-child { border-bottom: 0; }
+  .net { position: relative; height: 150px; }
+  .net svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .net .node { position: absolute; display: grid; justify-items: center; gap: 4px; transform: translate(-50%, -35%); font-size: 11px; font-weight: 700; color: var(--navy); }
+  .privacy { margin-top: 6px; padding: 12px 14px; border-radius: 12px; background: var(--mint-panel); color: var(--accent-strong); font-size: 12px; }
+  .credits { margin-top: 20px; padding: 18px 22px; }
+  .credits p { margin: 6px 0; color: var(--ink-muted); }
+  .credits table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+  .credits th, .credits td { padding: 6px 8px; border-bottom: 1px solid var(--mint-line); text-align: left; vertical-align: top; }
+  .credits th { color: var(--navy); }
+  .credits summary { cursor: pointer; color: var(--accent-strong); font-weight: 700; }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<script src="lpc/lpc-assets.js"></script>
+<div class="shell">
+  <div class="bar">
+    <span class="logo"><svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M3 20V11a10 10 0 0 1 20 0v9" fill="none" stroke="#196758" stroke-width="3"/><path d="M8 20v-8a5 5 0 0 1 10 0v8" fill="none" stroke="#7fc1ad" stroke-width="3"/></svg>Andar 42</span>
+    <span class="ctx">Escritório de demonstração</span><span class="ctx">09h18</span>
+    <span class="push"></span>
+    <a class="pill-tab" href="tasks.html">Painel</a><a class="pill-tab" href="office.html">Escritório</a><a class="pill-tab" href="network.html">Rede</a><span class="pill-tab on">Meu avatar</span>
+    <span id="bar-avatar"></span>
+  </div>
+
+  <h1 class="display">Como você aparece no escritório</h1>
+  <p class="lead">Seu personagem senta à sua mesa, aparece nas suas tarefas, na trilha e na rede da equipe. Os agentes são robôs, na cor do papel de cada um.</p>
+
+  <section class="panel editor" aria-label="Editor de avatar">
+    <div class="preview">
+      <canvas id="preview" width="80" height="80" role="img" aria-label="Prévia do seu personagem"></canvas>
+      <div class="seg" role="group" aria-label="Pose"><button data-pose="walk" aria-pressed="true">Andando</button><button data-pose="sit" aria-pressed="false">Sentado</button></div>
+      <div class="row"><button class="btn turn-left" id="turn-left" aria-label="Girar para a esquerda"><svg class="i"><use href="#i-chevron"/></svg></button><span class="muted">Girar</span><button class="btn turn-right" id="turn-right" aria-label="Girar para a direita"><svg class="i"><use href="#i-chevron"/></svg></button></div>
+      <strong style="color:var(--navy);font-size:15px">Carla Ramos</strong><span class="muted" style="margin-top:-10px">Controladoria</span>
+      <div class="row"><button class="btn" id="randomize"><svg class="i"><use href="#i-refresh"/></svg>Sortear</button><button class="btn primary">Salvar</button></div>
+    </div>
+    <div>
+      <div class="option-group"><span>Silhueta</span><div class="swatches" id="body"></div></div>
+      <div class="option-group"><span>Tom de pele</span><div class="swatches" id="skin"></div></div>
+      <div class="option-group"><span>Cabelo</span><div class="swatches" id="hair"></div></div>
+      <div class="option-group"><span>Cor do cabelo</span><div class="swatches" id="hairColor"></div></div>
+      <div class="option-group"><span>Camisa</span><div class="swatches" id="shirt"></div></div>
+      <div class="option-group"><span>Calça</span><div class="swatches" id="pants"></div></div>
+      <div class="option-group"><span>Sapatos</span><div class="swatches" id="shoes"></div></div>
+      <div class="privacy">Sem foto: o avatar é guardado como sete escolhas (silhueta, pele, cabelo, cores). Ninguém vê seu rosto, e ele vale em todos os escritórios de que você participa.</div>
+    </div>
+  </section>
+
+  <section class="panel scene-wrap" style="margin-top:20px" aria-label="O escritório com a equipe">
+    <h2>O escritório, agora</h2>
+    <p class="muted" style="margin:0 0 12px">Cada pessoa senta à mesa da sua etapa, com o robô que trabalha ali. A pasta que passa de mesa em mesa é um ofício mudando de etapa. A mesa de Carla muda junto com o editor.</p>
+    <div class="stage" id="stage">
+      <canvas id="office" width="544" height="320" role="img" aria-label="Escritório em pixel art: seis mesas da recepção à secretaria, cada uma com uma pessoa sentada e um robô ao lado"></canvas>
+    </div>
+    <div class="role-key">
+      <div style="background:var(--mint-panel);color:var(--accent-strong)"><strong>Agente do Andar 42</strong><span>Executa regras. Robô verde.</span></div>
+      <div style="background:var(--ai-soft);color:var(--ai)"><strong>Agente de IA</strong><span>Faz sugestões. Robô lilás.</span></div>
+      <div style="background:var(--team-soft);color:var(--team)"><strong>Equipe do escritório</strong><span>Confere e decide. O seu personagem.</span></div>
+    </div>
+  </section>
+
+  <div class="uses" style="margin-top:20px">
+    <section class="panel use"><h3>Nas tarefas</h3>
+      <div class="row-item"><span data-head="me" data-size="36"></span><div><strong>Confirmar prazos</strong><div class="muted small">0007777-30.2026 · vence em 4 h</div></div></div>
+      <div class="row-item"><span data-head="beatriz" data-size="36"></span><div><strong>Redigir a resposta</strong><div class="muted small">0004521-11.2026 · vence amanhã</div></div></div>
+      <div style="margin-top:10px"><span class="assignee"><span data-head="me" data-size="26"></span>Carla Ramos</span></div>
+    </section>
+    <section class="panel use"><h3>Na trilha do caso</h3>
+      <div class="row-item"><span data-bot="ai" data-size="36"></span><div><strong>Leitor de ofícios sugeriu 3 datas</strong><div class="muted small">Agente de IA · 16:31</div></div></div>
+      <div class="row-item"><span data-head="me" data-size="36"></span><div><strong>Carla confirmou os prazos</strong><div class="muted small">Equipe · 16:40</div></div></div>
+      <div class="row-item"><span data-bot="rules" data-size="36"></span><div><strong>Redator preparou a minuta</strong><div class="muted small">Agente do Andar 42 · 16:41</div></div></div>
+    </section>
+    <section class="panel use"><h3>Na rede da equipe</h3>
+      <div class="net">
+        <svg viewBox="0 0 300 150" preserveAspectRatio="none" aria-hidden="true"><path d="M50 40 L250 40 M150 40 L150 112" stroke="#7fc1ad" stroke-width="3" fill="none"/><path d="M250 40 L150 112" stroke="#6b4fbb" stroke-width="2" stroke-dasharray="5 4" fill="none"/></svg>
+        <div class="node" style="left:16.7%;top:26%"><span data-bot="ai" data-size="38"></span>Leitor</div>
+        <div class="node" style="left:50%;top:26%"><span data-head="me" data-size="38"></span>Carla</div>
+        <div class="node" style="left:83.3%;top:26%"><span data-bot="rules" data-size="38"></span>Redator</div>
+        <div class="node" style="left:50%;top:75%"><span data-head="beatriz" data-size="38"></span>Beatriz</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel credits" aria-label="Sobre a arte">
+    <h2>Sobre a arte</h2>
+    <p>Os personagens vêm do <strong>Liberated Pixel Cup (LPC)</strong>, pelo Universal LPC Spritesheet Character Generator. O Andar 42 só recolore e empilha as camadas. A arte é licenciada por camada (abaixo); as recolorações são obras derivadas e seguem as mesmas licenças, com crédito aos autores. Os robôs e a sala são desenhados pelo próprio Andar 42.</p>
+    <p id="credit-summary"></p>
+    <details><summary>Créditos por arquivo</summary><table><thead><tr><th>Arquivo</th><th>Autores</th><th>Licenças</th></tr></thead><tbody id="credit-rows"></tbody></table></details>
+  </section>
+</div>
+
+<script>
+// Mockup only. A person's avatar is seven choices; the LPC layers are recoloured from their base ramps and stacked.
+const P = LPC.palettes
+const BASE = { body: P.body.light, hair: P.hair.orange, cloth: P.cloth.white }
+const EYES = [['#57cee4', '#6b4a3a'], ['#5686ae', '#4a3226'], ['#2a3c49', '#2a1d18']]
+const OPTIONS = {
+  body: ['female', 'male'],
+  skin: ['light', 'amber', 'olive', 'taupe', 'bronze', 'brown', 'black'],
+  hair: ['bob', 'long_straight', 'bangs_bun', 'pixie', 'curly_short', 'afro', 'dreadlocks_short', 'parted', 'buzzcut'],
+  hairColor: ['black', 'raven', 'dark_brown', 'chestnut', 'light_brown', 'blonde', 'platinum', 'gray', 'white', 'ginger', 'redhead', 'rose', 'violet', 'navy'],
+  shirt: ['teal', 'green', 'forest', 'sky', 'blue', 'navy', 'lavender', 'purple', 'rose', 'red', 'maroon', 'orange', 'yellow', 'tan', 'white', 'gray', 'charcoal'],
+  pants: ['navy', 'charcoal', 'black', 'slate', 'bluegray', 'brown', 'walnut', 'tan', 'gray'],
+  shoes: ['brown', 'leather', 'black', 'charcoal', 'white', 'tan'],
+}
+const LABELS = { female: 'Silhueta A', male: 'Silhueta B', bob: 'Chanel', long_straight: 'Longo liso', bangs_bun: 'Coque', pixie: 'Pixie', curly_short: 'Cacheado', afro: 'Black power', dreadlocks_short: 'Dreads', parted: 'Repartido', buzzcut: 'Raspado' }
+const SWATCH = { skin: id => P.body[id][4], hairColor: id => P.hair[id][3], shirt: id => P.cloth[id][3], pants: id => P.cloth[id][3], shoes: id => P.cloth[id][3] }
+const ROW = { up: 0, left: 1, down: 2, right: 3 }
+const TURN = ['down', 'left', 'up', 'right']
+const SIT_COL = 2
+const TEAM = {
+  julia: { body: 'female', skin: 'olive', hair: 'long_straight', hairColor: 'dark_brown', shirt: 'rose', pants: 'navy', shoes: 'black' },
+  rafael: { body: 'male', skin: 'brown', hair: 'buzzcut', hairColor: 'black', shirt: 'sky', pants: 'charcoal', shoes: 'brown' },
+  otavio: { body: 'male', skin: 'light', hair: 'parted', hairColor: 'light_brown', shirt: 'forest', pants: 'tan', shoes: 'leather' },
+  beatriz: { body: 'female', skin: 'black', hair: 'afro', hairColor: 'black', shirt: 'yellow', pants: 'slate', shoes: 'white' },
+  marina: { body: 'female', skin: 'amber', hair: 'bangs_bun', hairColor: 'ginger', shirt: 'lavender', pants: 'charcoal', shoes: 'black' },
+  lucas: { body: 'male', skin: 'taupe', hair: 'curly_short', hairColor: 'chestnut', shirt: 'orange', pants: 'navy', shoes: 'charcoal' },
+}
+let me = { body: 'female', skin: 'bronze', hair: 'bob', hairColor: 'black', shirt: 'teal', pants: 'navy', shoes: 'brown' }
+const people = () => ({ ...TEAM, me })
+
+// ---- sprites -------------------------------------------------------------------------------------------------
+const images = {}
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+function loadImages() {
+  return Promise.all(Object.entries(LPC.sheets).map(([path, src]) => new Promise((done, fail) => {
+    const im = new Image(); im.onload = () => { images[path] = im; done() }; im.onerror = fail; im.src = src
+  })))
+}
+
+const recoloured = new Map()
+function recolour(path, from, to, extra = []) {
+  const key = path + '|' + to.join()
+  if (recoloured.has(key)) return recoloured.get(key)
+  const im = images[path], c = document.createElement('canvas')
+  c.width = im.width; c.height = im.height
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0)
+  const data = g.getImageData(0, 0, c.width, c.height), px = data.data
+  const pairs = from.map((f, i) => [hexRgb(f), hexRgb(to[i])]).concat(extra.map(([f, t]) => [hexRgb(f), hexRgb(t)]))
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue
+    const hit = pairs.find(([f]) => Math.abs(px[i] - f[0]) <= 2 && Math.abs(px[i + 1] - f[1]) <= 2 && Math.abs(px[i + 2] - f[2]) <= 2)
+    if (hit) { px[i] = hit[1][0]; px[i + 1] = hit[1][1]; px[i + 2] = hit[1][2] }
+  }
+  g.putImageData(data, 0, 0); recoloured.set(key, c); return c
+}
+
+function layers(s, anim) {
+  const legs = s.body === 'female' ? 'thin' : 'male'
+  return [
+    [`body/bodies/${s.body}/${anim}.png`, BASE.body, P.body[s.skin]],
+    [`feet/shoes/basic/${legs}/${anim}.png`, BASE.cloth, P.cloth[s.shoes]],
+    [`legs/pants/${legs}/${anim}.png`, BASE.cloth, P.cloth[s.pants]],
+    [`torso/clothes/longsleeve/longsleeve/${s.body}/${anim}.png`, BASE.cloth, P.cloth[s.shirt]],
+    [`head/heads/human/${s.body}/${anim}.png`, BASE.body, P.body[s.skin], EYES],
+    [`hair/${s.hair}/adult/${anim}.png`, BASE.hair, P.hair[s.hairColor]],
+  ]
+}
+
+const sheets = new Map()
+function sheet(s, anim) {
+  const key = JSON.stringify(s) + anim
+  if (sheets.has(key)) return sheets.get(key)
+  const parts = layers(s, anim).map(([path, from, to, extra]) => recolour(path, from, to, extra))
+  const c = document.createElement('canvas'); c.width = parts[0].width; c.height = parts[0].height
+  const g = c.getContext('2d'); parts.forEach(p => g.drawImage(p, 0, 0))
+  sheets.set(key, c); return c
+}
+function drawSprite(g, s, anim, dir, col, x, y) {
+  g.drawImage(sheet(s, anim), col * 64, ROW[dir] * 64, 64, 64, Math.round(x), Math.round(y), 64, 64)
+}
+
+// The face, cropped from the standing frame that looks at the viewer.
+const HEAD = { x: 16, y: 6, size: 32 }
+function headCanvas(s, size) {
+  const c = document.createElement('canvas'); c.width = HEAD.size; c.height = HEAD.size
+  c.getContext('2d').drawImage(sheet(s, 'walk'), HEAD.x, ROW.down * 64 + HEAD.y, HEAD.size, HEAD.size, 0, 0, HEAD.size, HEAD.size)
+  c.className = 'head'; c.style.width = c.style.height = size + 'px'; return c
+}
+
+// ---- robots, drawn for the Andar 42 (not LPC art) ------------------------------------------------------------
+const ROBOT = [
+  '.....a......',
+  '.....o......',
+  '..oooooooo..',
+  '.obbbbbbbbo.',
+  '.bssssssssb.',
+  '.bsesssesb..',
+  '.bssssssssb.',
+  '.bssmmmmssb.',
+  '.obbbbbbbbo.',
+  '..oooooooo..',
+  '....obbo....',
+  '.oobllllboo.',
+  'obbbllllbbbo',
+  '.obbbbbbbbo.',
+  '..obbbbbbo..',
+  '...oo..oo...',
+]
+const BOT_COLOURS = {
+  rules: { o: '#1d3a4f', b: '#2e8b77', l: '#7fc1ad', s: '#16303f', e: '#bff5e4', m: '#bff5e4', a: '#ffd36b' },
+  ai: { o: '#1d3a4f', b: '#6b4fbb', l: '#b9a8ea', s: '#1f1838', e: '#efe8ff', m: '#efe8ff', a: '#ffd36b' },
+  off: { o: '#1d3a4f', b: '#8d9aa3', l: '#c5ced4', s: '#30393f', e: '#5d6870', m: '#5d6870', a: '#c0392b' },
+}
+function drawRobot(g, kind, x, y, scale = 2) {
+  const col = BOT_COLOURS[kind]
+  ROBOT.forEach((line, r) => [...line].forEach((ch, c) => {
+    if (ch === '.') return
+    g.fillStyle = col[ch]; g.fillRect(x + c * scale, y + r * scale, scale, scale)
+  }))
+}
+function botCanvas(kind, size) {
+  const c = document.createElement('canvas'); c.width = 12; c.height = 16
+  drawRobot(c.getContext('2d'), kind, 0, 0, 1)
+  c.className = 'bot ' + kind; c.style.width = Math.round(size * .75) + 'px'; c.style.height = size + 'px'; return c
+}
+
+// ---- the office room -----------------------------------------------------------------------------------------
+const W = 544, H = 320
+const STATIONS = [
+  { label: 'Recepção', who: 'julia', bot: 'rules', name: 'Triador', x: 96, y: 128, tasks: 1 },
+  { label: 'Cadastro', who: 'rafael', bot: 'ai', name: 'Leitor', x: 272, y: 128, tasks: 1 },
+  { label: 'Arquivo', who: 'otavio', bot: 'off', name: 'Arquivista', x: 448, y: 128, tasks: 0, fail: 'Conexão pausada' },
+  { label: 'Controladoria', who: 'me', bot: 'rules', name: 'Prazos', x: 448, y: 266, tasks: 1 },
+  { label: 'Assistência', who: 'beatriz', bot: 'rules', name: 'Redator', x: 272, y: 266, tasks: 1 },
+  { label: 'Secretaria', who: 'marina', bot: 'rules', name: 'Mensageiro', x: 96, y: 266, tasks: 1 },
+]
+const rect = (g, colour, x, y, w, h) => { g.fillStyle = colour; g.fillRect(x, y, w, h) }
+
+function drawRoom(g) {
+  for (let y = 56; y < H; y += 8) {
+    rect(g, (y / 8) % 2 ? '#f6ead2' : '#f2e3c6', 0, y, W, 8)
+    for (let x = ((y / 8) % 3) * 22; x < W; x += 66) rect(g, '#e3cfa8', x, y, 1, 8)
+  }
+  rect(g, '#cfe3dc', 0, 0, W, 48); rect(g, '#b6d8cc', 0, 40, W, 8); rect(g, '#196758', 0, 48, W, 6); rect(g, '#124f43', 0, 54, W, 2)
+  ;[40, 150, 344, 400].forEach(x => {
+    rect(g, '#1d3a4f', x, 8, 44, 28); rect(g, '#dbe9fc', x + 2, 10, 40, 24); rect(g, '#f4f9ff', x + 4, 12, 12, 8); rect(g, '#1d3a4f', x + 21, 10, 2, 24)
+  })
+  rect(g, '#7a5236', 486, 4, 46, 50); [10, 26, 42].forEach(y => rect(g, '#5a3b26', 488, y, 42, 2))
+  ;['#2e8b77', '#6b4fbb', '#d98c2b', '#2c6aa8', '#c0566b', '#ffd36b'].forEach((c, i) => {
+    rect(g, c, 490 + i * 6, 12, 5, 13); rect(g, c, 492 + ((i + 3) % 6) * 6, 28, 5, 13)
+  })
+  rect(g, '#1d3a4f', 114, 10, 18, 18); rect(g, '#fff', 116, 12, 14, 14); rect(g, '#1d3a4f', 122, 14, 2, 6); rect(g, '#1d3a4f', 122, 19, 5, 2)
+  rect(g, '#cfe7f3', 10, 26, 16, 18); rect(g, '#9bc6dc', 10, 44, 16, 4); rect(g, '#dbe5e2', 12, 48, 12, 22)
+  rect(g, '#b6d8cc', 30, 190, 484, 24); rect(g, '#9ccbbb', 30, 190, 484, 2); rect(g, '#9ccbbb', 30, 212, 484, 2)
+  ;[[8, 306], [524, 306], [524, 170]].forEach(([x, y]) => drawPlant(g, x, y))
+}
+function drawPlant(g, x, y) {
+  rect(g, '#2e8b77', x + 2, y - 14, 6, 8); rect(g, '#3fa38a', x - 2, y - 10, 6, 6); rect(g, '#3fa38a', x + 8, y - 12, 6, 6); rect(g, '#7fc1ad', x + 4, y - 18, 4, 6)
+  rect(g, '#c2703d', x, y - 6, 12, 10); rect(g, '#9a5a06', x, y - 6, 12, 2)
+}
+
+function drawStation(g, st, t) {
+  const { x, y } = st
+  rect(g, '#2e8b77', x - 13, y - 38, 26, 30); rect(g, '#246f5f', x - 13, y - 38, 26, 3)
+  drawSprite(g, people()[st.who], 'sit', 'down', SIT_COL, x - 32, y - 52)
+  rect(g, '#d7b07c', x - 40, y - 6, 80, 8); rect(g, '#ecc996', x - 40, y - 6, 80, 2)
+  rect(g, '#fffdf8', x - 40, y + 2, 80, 20); rect(g, '#cfe3dc', x - 40, y + 2, 80, 3); rect(g, '#b6d8cc', x - 40, y + 20, 80, 2)
+  rect(g, '#1d3a4f', x - 36, y - 22, 20, 15); rect(g, st.bot === 'off' ? '#5d6870' : '#9fe3cf', x - 34, y - 20, 16, 10); rect(g, '#8d9aa3', x - 28, y - 7, 4, 2)
+  rect(g, '#fff', x + 18, y - 10, 14, 4); rect(g, '#f2e3c6', x + 19, y - 13, 12, 3); rect(g, '#ffd36b', x + 20, y - 16, 10, 3)
+  const bob = st.bot === 'off' ? 0 : Math.round(Math.sin(t / 300 + x) * 1.5)
+  rect(g, 'rgba(29,58,79,.18)', x + 47, y + 16, 18, 3)
+  drawRobot(g, st.bot, x + 44, y - 16 + bob)
+  if (st.fail) { rect(g, '#c0392b', x + 62, y - 30, 8, 10); rect(g, '#fff', x + 65, y - 28, 2, 4); rect(g, '#fff', x + 65, y - 23, 2, 2) }
+}
+
+// The visitor walks the aisle; the folder is an ofício moving from one stage's desk to the next.
+function drawWalker(g, t) {
+  const span = 440, d = (t * .045) % (2 * span), right = d < span
+  const x = 30 + (right ? d : 2 * span - d)
+  drawSprite(g, TEAM.lucas, 'walk', right ? 'right' : 'left', 1 + Math.floor(t / 100) % 8, x - 32, 150)
+}
+function drawFolder(g, t) {
+  const leg = 1800, i = Math.floor(t / leg) % (STATIONS.length - 1), k = (t % leg) / leg
+  const a = STATIONS[i], b = STATIONS[i + 1], e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
+  const x = a.x + (b.x - a.x) * e + 24, y = a.y + (b.y - a.y) * e - 14 - Math.sin(Math.PI * k) * 26
+  rect(g, '#1d3a4f', x - 1, y - 1, 14, 11); rect(g, '#f2b25c', x, y, 12, 9); rect(g, '#ffd36b', x, y, 5, 2); rect(g, '#fff', x + 3, y + 3, 7, 1)
+}
+
+function drawOffice(t) {
+  const g = document.getElementById('office').getContext('2d')
+  g.clearRect(0, 0, W, H); drawRoom(g)
+  STATIONS.slice(0, 3).forEach(st => drawStation(g, st, t))
+  drawWalker(g, t)
+  STATIONS.slice(3).forEach(st => drawStation(g, st, t))
+  drawFolder(g, t)
+}
+function placePlates() {
+  const stage = document.getElementById('stage'), at = (x, y) => `left:${x / W * 100}%;top:${y / H * 100}%`
+  const plates = STATIONS.map(st => {
+    const count = st.fail ? `<b class="fail">${st.fail}</b>` : `<b>${st.tasks}</b>`
+    const you = st.who === 'me' ? ' you' : ''
+    return `<span class="plate${you}" style="${at(st.x, st.y + 26)}">${st.label} · ${st.name}${you ? ' · Você' : ''} ${count}</span>`
+  })
+  stage.insertAdjacentHTML('beforeend', plates.join('') + `<span class="plate sign" style="${at(272, 14)}">ANDAR 42</span>`)
+}
+
+// ---- the editor ----------------------------------------------------------------------------------------------
+let pose = 'walk', facing = 0
+function drawPreview(t) {
+  const g = document.getElementById('preview').getContext('2d')
+  for (let y = 0; y < 80; y += 8) for (let x = 0; x < 80; x += 8) rect(g, (x + y) % 16 ? '#e3f2ed' : '#d6ebe3', x, y, 8, 8)
+  rect(g, 'rgba(29,58,79,.15)', 28, 68, 24, 4)
+  const dir = TURN[facing]
+  if (pose === 'sit') { rect(g, '#2e8b77', 27, 30, 26, 30); drawSprite(g, me, 'sit', dir, SIT_COL, 8, 10) }
+  else drawSprite(g, me, 'walk', dir, 1 + Math.floor(t / 100) % 8, 8, 10)
+}
+
+function choiceButton(group, id) {
+  const b = document.createElement('button')
+  b.setAttribute('aria-pressed', String(me[group] === id))
+  b.addEventListener('click', () => { me = { ...me, [group]: id }; refresh() })
+  if (SWATCH[group]) {
+    b.className = 'swatch'; b.style.background = SWATCH[group](id); b.title = id; b.setAttribute('aria-label', id); return b
+  }
+  const sample = { ...me, [group]: id }
+  b.className = 'choice'
+  const c = document.createElement('canvas'); c.width = 32; c.height = 32
+  if (group === 'hair') c.getContext('2d').drawImage(sheet(sample, 'walk'), HEAD.x, ROW.down * 64 + HEAD.y, 32, 32, 0, 0, 32, 32)
+  else c.getContext('2d').drawImage(sheet(sample, 'walk'), 16, ROW.down * 64 + 4, 32, 60, 8, 0, 18, 32)
+  b.append(c, LABELS[id]); return b
+}
+function renderOptions() {
+  Object.keys(OPTIONS).forEach(group => document.getElementById(group).replaceChildren(...OPTIONS[group].map(id => choiceButton(group, id))))
+}
+function renderHeads() {
+  document.querySelectorAll('[data-head]').forEach(el => el.replaceChildren(headCanvas(people()[el.dataset.head], +el.dataset.size)))
+  document.querySelectorAll('[data-bot]').forEach(el => el.replaceChildren(botCanvas(el.dataset.bot, +el.dataset.size)))
+  document.getElementById('bar-avatar').replaceChildren(headCanvas(me, 30))
+}
+function refresh() { renderOptions(); renderHeads() }
+
+function renderCredits() {
+  const split = s => s.split(',').map(x => x.trim()).filter(Boolean)
+  const authors = [...new Set(LPC.credits.flatMap(c => split(c.authors)))].sort((a, b) => a.localeCompare(b))
+  const licences = [...new Set(LPC.credits.flatMap(c => split(c.licenses)))]
+  document.getElementById('credit-summary').textContent = `Autores: ${authors.join(', ')}. Licenças: ${licences.join(', ')}.`
+  document.getElementById('credit-rows').replaceChildren(...LPC.credits.map(c => {
+    const tr = document.createElement('tr')
+    ;[c.file, split(c.authors).join(', '), split(c.licenses).join(', ')].forEach(text => { const td = document.createElement('td'); td.textContent = text; tr.append(td) })
+    return tr
+  }))
+}
+
+document.querySelectorAll('[data-pose]').forEach(b => b.addEventListener('click', () => {
+  pose = b.dataset.pose; document.querySelectorAll('[data-pose]').forEach(o => o.setAttribute('aria-pressed', String(o === b)))
+}))
+document.getElementById('turn-left').addEventListener('click', () => { facing = (facing + 1) % 4 })
+document.getElementById('turn-right').addEventListener('click', () => { facing = (facing + 3) % 4 })
+document.getElementById('randomize').addEventListener('click', () => {
+  const pick = list => list[Math.floor(Math.random() * list.length)]
+  me = Object.fromEntries(Object.entries(OPTIONS).map(([k, list]) => [k, pick(list)])); refresh()
+})
+
+loadImages().then(() => {
+  refresh(); renderCredits(); placePlates()
+  const frame = t => { drawPreview(t); drawOffice(t); requestAnimationFrame(frame) }
+  requestAnimationFrame(frame)
+})
+</script>
+</body>
+</html>

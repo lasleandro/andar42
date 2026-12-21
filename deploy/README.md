@@ -10,7 +10,8 @@ One environment per state: `dev`, `homologation`, `production`. Only homologatio
 | --- | --- |
 | App Service plan (Linux) | Shared by the web app and the worker app. |
 | Web app `<prefix>-web` | API plus the built SPA. `APP_ROLE=web`. Health check `/health/ready`. Inbound TLS 1.3 minimum. |
-| Worker app `<prefix>-worker` | Only with `worker_enabled = true` (FC3). Same image, `APP_ROLE=worker`, Always On, every inbound request denied, health check `/health/live`. |
+| Worker app `<prefix>-worker` | Only with `worker_enabled = true`. Runs the flow worker (`backend/app/worker_app.py`): timers, decisions and effects. Same image, `APP_ROLE=worker`, Always On, every inbound request denied, health check `/health/live`. |
+| Worker alerts | Only with `worker_enabled = true` and a non-empty `alert_email`. Log Analytics workspace (30 days) fed by the worker's console logs, an action group that mails `alert_email`, and two rules on the worker's heartbeat line: no heartbeat in five minutes (severity 1), a due timer more than five minutes late (severity 2). |
 | PostgreSQL Flexible Server 16 | Private access (delegated subnet), database `andar42db`, `require_secure_transport=on`, `ssl_min_protocol_version=TLSv1.3`. |
 | Key Vault | RBAC, soft delete 90 days, purge protection, private endpoint. Holds `pg-app-password` and `pg-owner-password`. |
 | Identities | `<prefix>-app` (image pull, Key Vault references) and `<prefix>-deploy` (GitHub OIDC, one environment). |
@@ -92,3 +93,31 @@ The apps read the variables of `.env.example` from their App Service settings, w
 `staging` outside production, so `/docs` is off and an `sslmode` below `verify-full` is refused. The image sets
 `PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt`: psycopg-binary bundles its own OpenSSL, whose default trust paths
 do not exist in the image, and without it `sslmode=verify-full` cannot verify the server.
+
+The worker reads four more: `WORKER_PORT`, `FLOW_WORKER_POLL_SECONDS`, `FLOW_WAKEUP_LEASE_SECONDS` and
+`FLOW_MAX_ATTEMPTS` (defaults in `backend/app/config.py`). `/health/live` answers 503 when the worker loop has not
+completed a pass in three poll intervals, so App Service restarts it. The heartbeat line the alerts read is logged
+once a minute with the queue's lag; [the flow layer reference](../docs/FLOW_LAYER_2026-12-21.md) explains the queue.
+
+The worker also runs intake: it reads the projects' Google Workspace mailboxes and spreadsheets and keeps their push
+channels. Google calls two public routes of the web app, `/api/v1/hooks/gmail` (Pub/Sub push) and
+`/api/v1/hooks/drive` (Drive channels). Their settings (`PUBSUB_TOPIC`, `PUBSUB_PUSH_AUDIENCE`,
+`PUBSUB_PUSH_SERVICE_ACCOUNT`, `HOOKS_BASE_URL` and the intervals) are explained in
+[the intake reference](../docs/INTAKE_AND_CASES_2026-12-21.md#settings). They are not in the stack yet: they wait for
+the Pub/Sub topic in the customer's Google project (proofs PR2 and PR3). Without them, intake still works by reading
+on the interval.
+
+The worker also sends the case alerts to people, by Google Chat or by e-mail from the project mailbox
+([the deadlines, answers and alerts reference](../docs/DEADLINES_ANSWERS_AND_ALERTS_2026-12-21.md#alerts)). These
+are not the operations alerts of this stack. Chat needs the Chat API enabled and the Andar 42 Chat app configured in
+the Google Cloud project of the customer's service account; without it, alerts go by e-mail. The model settings
+(`GEMINI_BASE_URL`, `GEMINI_DEFAULT_MODEL`, `AI_TIMEOUT_SECONDS`) have defaults and need not be in the stack. Each
+tenant's Gemini key is a tenant secret, set from the administration screen.
+
+The web app can also serve the customer's AI assistant through MCP (`/mcp/`, with its OAuth routes `/authorize`,
+`/token` and `/.well-known/...` at the root). The stack sets `PUBLIC_BASE_URL` to the public origin and leaves
+`MCP_ENABLED` off; turn it on once the office's assistant is chosen and registered with
+`scripts/register_ai_client.py` ([the office, flow view, health and MCP reference](../docs/OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md#the-ai-assistant-through-mcp)).
+
+To see the alerts work in homologation: stop the worker app, wait about ten minutes, and check that the heartbeat
+alert mail arrives; start it again and check that the alert resolves.

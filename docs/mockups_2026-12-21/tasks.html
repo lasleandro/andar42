@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Tarefas</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+  .view-select { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; margin-top: 16px; }
+  .candidate { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .candidate.is-chosen { border-color: var(--accent); background: var(--accent-soft); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 99px; background: var(--surface); font-weight: 600; }
+  .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+</style>
+</head>
+<body>
+<script src="icons.js"></script>
+<header class="global-header">
+  <div class="brand"><button class="app-launcher" aria-label="Aplicativos"><svg class="i"><use href="#i-grid"/></svg></button><span class="brand-mark"><svg class="i"><use href="#i-building"/></svg></span>Andar 42</div>
+  <div class="global-search"><svg class="i"><use href="#i-search"/></svg><span>Buscar casos, processos, partes, tarefas…</span><span class="kbd">/</span></div>
+  <div class="header-tools">
+    <span class="office-pill"><svg class="i i-sm"><use href="#i-building"/></svg>Escritório de demonstração<svg class="i i-sm"><use href="#i-chevron"/></svg></span>
+    <button class="tool-button" aria-label="Ajuda"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="tool-button" aria-label="Alertas"><svg class="i"><use href="#i-bell"/></svg><span class="tool-badge">2</span></button>
+    <a class="tool-button" href="connectors.html" aria-label="Configurações"><svg class="i"><use href="#i-settings"/></svg></a>
+    <span class="avatar">AD</span>
+  </div>
+</header>
+<nav class="app-nav" aria-label="Áreas">
+  <span class="app-name">Ofícios</span>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-home"/></svg>Início</a>
+  <a class="app-tab" href="office.html"><svg class="i"><use href="#i-building"/></svg>Escritório</a>
+  <a class="app-tab is-current" href="tasks.html"><svg class="i"><use href="#i-inbox"/></svg>Tarefas<span class="count">5</span></a>
+  <a class="app-tab" href="case.html"><svg class="i"><use href="#i-briefcase"/></svg>Casos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-calendar"/></svg>Prazos</a>
+  <a class="app-tab" href="#"><svg class="i"><use href="#i-heart"/></svg>Saúde</a>
+</nav>
+
+<main class="page">
+  <div class="card">
+    <div class="page-header">
+      <span class="icon-tile lg tile-blue"><svg class="i i-lg"><use href="#i-inbox"/></svg></span>
+      <div><div class="kicker">Tarefas</div><div class="view-select">Minhas tarefas abertas<svg class="i"><use href="#i-chevron"/></svg></div></div>
+      <div class="actions">
+        <div class="btn-group"><a class="btn primary" href="tasks.html"><svg class="i"><use href="#i-list"/></svg>Lista</a><a class="btn" href="office.html"><svg class="i"><use href="#i-kanban"/></svg>Escritório</a><a class="btn" href="network.html"><svg class="i"><use href="#i-users"/></svg>Rede</a></div>
+      </div>
+    </div>
+    <div class="meta-row"><span>5 itens · ordenados por vencimento</span><span>Atualizado há 12 s</span></div>
+  </div>
+
+  <div class="split">
+    <section class="card">
+      <div class="list-toolbar">
+        <div class="chips"><span class="chip on">Todas as mesas</span><span class="chip">Atrasadas</span><span class="chip">Vencem hoje</span><span class="chip">Aguardando aprovação</span></div>
+        <span class="grow"></span>
+        <input class="input" style="width:220px" placeholder="Buscar nesta lista">
+        <button class="btn" aria-label="Filtros"><svg class="i"><use href="#i-filter"/></svg></button>
+      </div>
+      <table class="table">
+        <thead><tr><th>Tarefa</th><th>Processo</th><th>Mesa</th><th>Função</th><th>Vence</th><th>Situação</th></tr></thead>
+        <tbody>
+          <tr><td><a href="#"><strong>Confirmar prazos</strong></a></td><td>0007777-30.2026.5.02.0011</td><td>Controladoria</td><td>Controladoria</td><td>hoje, 18:00</td><td><span class="badge warn">vence hoje</span></td></tr>
+          <tr class="is-selected"><td><a href="#"><strong>Triagem da entrada</strong></a></td><td class="muted">sem processo</td><td>Recepção</td><td>Controladoria</td><td>amanhã, 02:00</td><td><span class="badge ok">em dia</span></td></tr>
+          <tr><td><a href="case.html"><strong>Revisar e aprovar o envio</strong></a></td><td>0004321-10.2026.8.26.0100</td><td>Secretaria</td><td>Aprovação externa</td><td>amanhã, 02:10</td><td><span class="badge violet">aprovação</span></td></tr>
+          <tr><td><a href="#"><strong>Redigir a minuta</strong></a></td><td>0005555-20.2026.8.26.0224</td><td>Assistência</td><td>Redação</td><td>amanhã, 02:20</td><td><span class="badge ok">em dia</span></td></tr>
+          <tr><td><a href="#"><strong>Verificação de conflito</strong></a></td><td>0009999-11.2026.8.26.0100</td><td>Cadastro</td><td>Conflitos</td><td>22/12, 18:00</td><td><span class="badge ok">em dia</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <aside class="card">
+      <div class="card-header"><span class="icon-tile tile-blue"><svg class="i"><use href="#i-user"/></svg></span><h3>Triagem da entrada</h3><span class="badge ok">em dia</span></div>
+      <div class="card-body stack" style="gap:12px">
+        <div class="field-grid">
+          <div class="field"><label>Origem</label><strong>Planilha de liberações, linha 2</strong></div>
+          <div class="field"><label>Parte</label><strong>Maria Silva</strong></div>
+          <div class="field"><label>Documento</label><strong class="muted">não informado</strong></div>
+          <div class="field"><label>Assunto</label><strong>Ofício sem número de processo</strong></div>
+        </div>
+        <strong>A qual caso esta entrada pertence?</strong>
+        <div class="candidate is-chosen"><input type="radio" checked aria-label="Escolher"><div style="flex:1"><strong>OF-2025-maria_civel</strong><div class="muted small">0000001-01.2025.8.26.0100 · Maria Silva · 111.111.111-11</div></div><span class="badge info">mesmo nome</span></div>
+        <div class="candidate"><input type="radio" aria-label="Escolher"><div style="flex:1"><strong>OF-2025-maria_trabal</strong><div class="muted small">0000002-02.2025.5.02.0001 · Maria Silva · 222.222.222-22</div></div><span class="badge info">mesmo nome</span></div>
+        <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn danger">Descartar</button><button class="btn">É um caso novo</button><button class="btn primary"><svg class="i"><use href="#i-check"/></svg>Vincular ao caso</button></div>
+      </div>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

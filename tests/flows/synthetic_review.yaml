@@ -1,0 +1,24 @@
+# The three-node synthetic flow of FC3: a person reviews, the run waits, the run ends.
+id: synthetic_review
+version: 1
+title: Synthetic review
+inputs:
+  case_ref: reference
+start: review
+nodes:
+  review:
+    type: human.task
+    title: Review the case
+    role: operator
+    decisions: [approved, rejected]
+    routes: {approved: cool_off, rejected: done}
+    due: P2D
+    bind: [inputs.case_ref]
+  cool_off:
+    type: wait.timer
+    duration: PT1H
+    owner: operator
+    next: done
+  done:
+    type: conclusion
+    outcome: finished

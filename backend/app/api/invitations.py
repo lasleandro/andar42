@@ -1,4 +1,4 @@
-"""Invitations of the session's tenant, for its administrators (`/api/v1/invitations`).
+"""Invitations of the session's tenant, for its administrator and its gestor de configuração (`/api/v1/invitations`).
 
 An invitation names an e-mail address and the grants the person receives. It is redeemed when that address signs in
 with Google (`services/identity.py`); it can be revoked while pending.
@@ -23,7 +23,7 @@ from ..models import ACCESS_ROLES, TenantMembership, User, UserInvitation
 from ..services.access_grants import GrantRefused, checked_grants
 from ..services.audit import record_event
 from ..services.idempotency import run_once
-from .guards import tenant_admin, tenant_admin_write
+from .guards import no_escalation, settings_admin, settings_write
 
 router = APIRouter(prefix="/api/v1/invitations", tags=["invitations"])
 
@@ -67,13 +67,14 @@ def _pending(db: Session, tenant_id: int, now: datetime):
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_invitation(body: InvitationIn, request: Request, principal: Principal = Depends(tenant_admin_write),
+def create_invitation(body: InvitationIn, request: Request, principal: Principal = Depends(settings_write),
                       db: Session = Depends(get_db)) -> JSONResponse:
     """Invite an address with its grants. Needs an `Idempotency-Key`."""
     email = body.email.strip().lower()
 
     def create() -> tuple[int, dict]:
         now = datetime.now(timezone.utc)
+        no_escalation(db, principal, granted_roles=tuple(grant.role for grant in body.grants))
         try:
             grants = checked_grants(db, principal.tenant_id, [grant.model_dump() for grant in body.grants])
         except GrantRefused as refusal:
@@ -96,7 +97,7 @@ def create_invitation(body: InvitationIn, request: Request, principal: Principal
 
 @router.get("")
 def list_invitations(state: Literal["pending", "all"] = "pending", before: int | None = Query(None, gt=0),
-                     limit: int = Query(DEFAULT_PAGE, ge=1, le=MAX_PAGE), principal: Principal = Depends(tenant_admin),
+                     limit: int = Query(DEFAULT_PAGE, ge=1, le=MAX_PAGE), principal: Principal = Depends(settings_admin),
                      db: Session = Depends(get_db)) -> dict:
     """Newest first; `next_cursor` is the `before` of the next page."""
     now = datetime.now(timezone.utc)
@@ -111,7 +112,7 @@ def list_invitations(state: Literal["pending", "all"] = "pending", before: int |
 
 
 @router.delete("/{invitation_id}", status_code=status.HTTP_204_NO_CONTENT)
-def revoke_invitation(invitation_id: int, principal: Principal = Depends(tenant_admin_write),
+def revoke_invitation(invitation_id: int, principal: Principal = Depends(settings_write),
                       db: Session = Depends(get_db)) -> Response:
     """Revoke a pending invitation; it can no longer be redeemed."""
     now = datetime.now(timezone.utc)

@@ -1,9 +1,12 @@
-"""Keyed digests and constant-time comparison for internal integrity checks (HMAC-SHA-256)."""
+"""Keyed digests and constant-time comparison for internal integrity checks (HMAC-SHA-256), and the unkeyed digest
+that binds a decision to the content it was about."""
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import json
+from typing import Any
 
 
 def hmac_sha256(key: bytes, message: bytes) -> bytes:
@@ -29,3 +32,12 @@ def derive_key(label: str, secret: str) -> bytes:
     The shape the internal HMAC users have always had; changing it would invalidate what they signed.
     """
     return hashlib.sha256(f"{label}:{secret}".encode()).digest()
+
+
+def content_digest(value: Any) -> str:
+    """SHA-256 (hex) of the canonical JSON of `value`: equal for equal content, whatever the key order.
+
+    Not a secret and not an authenticator: it tells whether content changed (an approval and what is sent, a task
+    and what the person saw, two publications of a flow)."""
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(canonical.encode()).hexdigest()

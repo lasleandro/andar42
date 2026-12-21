@@ -2,7 +2,8 @@
 
 `/api/v1/members` lists members with their grants, changes a member's status and adds grants;
 `/api/v1/access-grants/{id}` removes one. An administrator cannot deactivate themselves, and the tenant's last
-administrator grant cannot be removed, so a tenant never locks itself out.
+administrator grant cannot be removed, so a tenant never locks itself out. The gestor de configuração manages members
+too, short of an administrator's power (`services/access_grants.refuse_escalation`).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from ..models import AccessGrant, TenantMembership, User
 from ..services.access_grants import GrantRefused, checked_grants
 from ..services.audit import record_event
 from ..services.idempotency import run_once
-from .guards import tenant_admin, tenant_admin_write
+from .guards import no_escalation, settings_admin, settings_write
 from .invitations import GrantIn
 
 router = APIRouter(prefix="/api/v1", tags=["members"])
@@ -52,7 +53,7 @@ def _membership(db: Session, principal: Principal, membership_id: int) -> Tenant
 
 @router.get("/members")
 def list_members(before: int | None = Query(None, gt=0), limit: int = Query(DEFAULT_PAGE, ge=1, le=MAX_PAGE),
-                 principal: Principal = Depends(tenant_admin), db: Session = Depends(get_db)) -> dict:
+                 principal: Principal = Depends(settings_admin), db: Session = Depends(get_db)) -> dict:
     """Newest first, each with their grants; `next_cursor` is the `before` of the next page."""
     query = (db.query(TenantMembership, User.email).join(User, User.id == TenantMembership.user_id)
              .filter(TenantMembership.tenant_id == principal.tenant_id))
@@ -70,12 +71,13 @@ def list_members(before: int | None = Query(None, gt=0), limit: int = Query(DEFA
 
 
 @router.patch("/members/{membership_id}")
-def update_member(membership_id: int, body: MemberUpdate, principal: Principal = Depends(tenant_admin_write),
+def update_member(membership_id: int, body: MemberUpdate, principal: Principal = Depends(settings_write),
                   db: Session = Depends(get_db)) -> dict:
     """Deactivate or reactivate a member. A deactivated member's sessions stop working at their next request."""
     membership = _membership(db, principal, membership_id)
     if membership.user_id == principal.user_id:
         raise api_error(status.HTTP_409_CONFLICT, error_codes.CONFLICT, "You cannot change your own membership.")
+    no_escalation(db, principal, target_membership_id=membership.id)
     if membership.status != body.status:
         membership.status = body.status
         record_event(db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id, action="membership.updated",
@@ -85,12 +87,13 @@ def update_member(membership_id: int, body: MemberUpdate, principal: Principal =
 
 
 @router.post("/members/{membership_id}/grants", status_code=status.HTTP_201_CREATED)
-def add_grant(membership_id: int, body: GrantIn, request: Request, principal: Principal = Depends(tenant_admin_write),
+def add_grant(membership_id: int, body: GrantIn, request: Request, principal: Principal = Depends(settings_write),
               db: Session = Depends(get_db)) -> JSONResponse:
     """Give a member one more role. Needs an `Idempotency-Key`."""
 
     def create() -> tuple[int, dict]:
         membership = _membership(db, principal, membership_id)
+        no_escalation(db, principal, target_membership_id=membership.id, granted_roles=(body.role,))
         try:
             (grant,) = checked_grants(db, principal.tenant_id, [body.model_dump()])
         except GrantRefused as refusal:
@@ -110,11 +113,12 @@ def add_grant(membership_id: int, body: GrantIn, request: Request, principal: Pr
 
 
 @router.delete("/access-grants/{grant_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_grant(grant_id: int, principal: Principal = Depends(tenant_admin_write), db: Session = Depends(get_db)) -> Response:
+def remove_grant(grant_id: int, principal: Principal = Depends(settings_write), db: Session = Depends(get_db)) -> Response:
     """Take a role away. The tenant's last administrator grant stays."""
     grant = db.query(AccessGrant).filter(AccessGrant.tenant_id == principal.tenant_id, AccessGrant.id == grant_id).one_or_none()
     if grant is None:
         raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Grant not found.")
+    no_escalation(db, principal, target_membership_id=grant.membership_id)
     if grant.role == "tenant_admin":
         admins = (db.query(AccessGrant.id).join(TenantMembership, TenantMembership.id == AccessGrant.membership_id)
                   .filter(AccessGrant.tenant_id == principal.tenant_id, AccessGrant.role == "tenant_admin",

@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from . import error_codes
-from .api import audit, auth, invitations, members, projects
+from .api import alerts, audit, auth, cases, connections, flows, health, hooks, invitations, me, members, model_credential, oauth, office, platform, projects, roles, tasks
 from .config import Settings, get_settings
 from .core.access import public
 from .error_responses import error_body
@@ -54,13 +57,41 @@ logging.getLogger("uvicorn.access").addFilter(HealthCheckAccessFilter())
 logging.getLogger("uvicorn.access").addFilter(CredentialRedactionFilter())
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the API. Tests pass their own settings; the server uses the ones of the environment."""
+def create_app(settings: Settings | None = None, sessions: Callable[[], Session] | None = None) -> FastAPI:
+    """Build the API. Tests pass their own settings (and the sessions the MCP server opens); the server uses the ones
+    of the environment."""
     settings = settings or get_settings()
     development = settings.environment.strip().lower() == "development"
+    mcp_app = None
+    if settings.mcp_enabled:
+        from urllib.parse import urlsplit
+
+        from mcp.server.transport_security import TransportSecuritySettings
+
+        from .core.database import get_session_factory
+        from .mcp_adapter.server import build_server
+
+        sessions = sessions or get_session_factory()
+        mcp_server = build_server(settings, sessions)
+        # DNS-rebinding protection: only the API's public host may be named in the Host header.
+        public_url = urlsplit(settings.public_base_url)
+        security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=[public_url.netloc],
+                                             allowed_origins=[f"{public_url.scheme}://{public_url.netloc}"])
+        mcp_app = mcp_server.streamable_http_app(stateless_http=True, json_response=True, streamable_http_path="/",
+                                                 transport_security=security)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if mcp_app is None:
+            yield
+            return
+        async with mcp_server.session_manager.run():
+            yield
+
     # The interactive documentation lists every route; it is served in development only.
     app = FastAPI(title="Andar 42", docs_url="/docs" if development else None, redoc_url=None,
-                  openapi_url="/openapi.json" if development else None)
+                  openapi_url="/openapi.json" if development else None, lifespan=lifespan)
+    app.state.settings = settings
 
     app.add_middleware(
         CORSMiddleware,
@@ -115,6 +146,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(invitations.router)
     app.include_router(members.router)
     app.include_router(projects.router)
+    app.include_router(tasks.router)
+    app.include_router(cases.router)
+    app.include_router(flows.router)
+    app.include_router(connections.router)
+    app.include_router(model_credential.router)
+    app.include_router(hooks.router)
+    app.include_router(alerts.router)
+    app.include_router(office.router)
+    app.include_router(me.router)
+    app.include_router(platform.router)
+    app.include_router(health.router)
+    app.include_router(oauth.router)
+    app.include_router(roles.router)
+    if mcp_app is not None:
+        from .mcp_adapter.oauth_routes import build_oauth_routes
+
+        app.router.routes.extend(build_oauth_routes(settings, sessions))
+        app.mount("/mcp", mcp_app)
 
     bundle = settings.frontend_bundle
     if bundle is not None:

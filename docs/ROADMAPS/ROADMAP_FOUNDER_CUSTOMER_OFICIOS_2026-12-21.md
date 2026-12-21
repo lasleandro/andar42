@@ -36,6 +36,8 @@ This roadmap:
 - **FC4:** intake and case opening, first panel (2 to 3 weeks, overlapping FC3).
 - **FC5:** deadlines, drafting, review, approved send, providência, alerts (about 3 weeks).
 - **FC6:** virtual office, flow view, MCP, health panel (about 3 weeks, overlapping FC5).
+- **FC6b:** gestor de configuração role, interface on shadcn/ui, settings and connectors, network view, pixel
+  avatars (4 to 5 weeks).
 - **FC7:** homologation and parallel pilot at the office (2 to 4 weeks).
 - **FC8:** staged activation, after acceptance.
 
@@ -481,6 +483,32 @@ Exit: H12 passes at the API level.
 Turns the result of PR1 into product code. The first flow used to test it is a three-node synthetic flow, not
 the ofícios flow.
 
+**Progress on 2026-12-21.** Steps 1 to 8 are built and tested locally; what waits on Azure is listed per step.
+- Step 1 is done. `backend/app/flows/definition.py` is the typed definition; `flow_definition.schema.json`, beside it,
+  is the published JSON Schema, kept in step by `scripts/export_flow_schema.py`. The table of bad definitions is in
+  `tests/test_flow_definition.py`.
+- Step 2 is done (`flows/validator.py`), with one test per rule. H17 holds: a capability whose connection the tenant
+  lacks blocks publication. Until FC4 registers connectors, the product catalog is empty and no flow with a
+  connector call can be published.
+- Step 3 is done (`flows/compiler.py`). Subflows are inlined before compiling. The synthetic flow runs with the
+  in-memory checkpointer in unit tests and with PostgreSQL through the worker.
+- Step 4 is done: `POST /api/v1/tasks/{id}/decisions`, under the person's grants for the run's project and carteira.
+  The decision lives in the task row (no separate decision table): a conditional update under a row lock makes it
+  single. The check holds two requests on the task's lock and releases them together.
+- Step 5 is done. An approval binds a connector's fingerprint of the exact content; it is compared again before the
+  call. Separation of duties is a task's `separate_from`. The intent is committed before the call; a timeout is
+  `unknown`, never called again; a crash between call and receipt is settled by asking the provider by the key.
+- Step 6 is built: the timer table, the worker (`flow_worker.py`) behind `/health/live` (`worker_app.py`), and two
+  `SECURITY DEFINER` functions as the worker's only way across tenants. Recovery is the expired lease: no separate
+  pass. The Azure Monitor alerts (heartbeat stopped, timer overdue) are in Terraform with `alert_email`; the check
+  in homologation, with the worker stopped, waits for the Azure deploy.
+- Step 7 is done: `POST /api/v1/projects/{id}/flows` publishes the next immutable version, `POST .../runs` starts
+  a run on one. H14 holds (`tests/test_flows_api.py`).
+- Step 8 is done per run (`simulation: true`): recording connectors, timers due at once, the intended effects in
+  the run's effect rows. Simulation as a state of the whole project waits for intake (FC4), which starts runs.
+- Open: LangGraph's checkpoints have their own schema (`lg`) but not yet their own database credential; the
+  application role creates and uses them.
+
 1. **Definition schema.** The YAML definition of the project document, with a published JSON Schema. Node types
    at this point: human task, decision, wait with timer, connector call, subflow, native step, conclusion.
    Check: the schema rejects each invalid example in a table of bad definitions.
@@ -521,6 +549,26 @@ Exit: H14 and H17 pass.
 Starts on the connectors while FC3 is in progress; the flow itself is assembled when FC3 is done. Needs the
 sample set and the spreadsheet columns from FD, and D-06.
 
+**Progress on 2026-12-21.** Steps 1 to 7 are built and tested locally against an in-memory Google Workspace
+(`tests/fake_workspace.py`). No call has reached the real Google yet: that waits for the office's Workspace and the
+proofs PR2 to PR6. [The intake and cases reference](../INTAKE_AND_CASES_2026-12-21.md) explains the result.
+- Step 1 is done: `connectors/google_client.py` (ported), `services/connections.py`, the connection API. A check asks
+  Google for a token per scope and sets `ok`, `read_only` or `failing`. A run whose next step needs an unusable
+  connection is suspended, not failed; only the flows that use it stop. The revocation check runs on a fake.
+- Step 2 is done: the two hooks, the channel registry with renewal, quarantine. H09 holds
+  (`tests/test_intake_channels.py`). Pub/Sub push tokens are checked against Google's keys.
+- Step 3 is done (`services/mailbox_sync.py`). H08 holds (`tests/test_intake_mailbox.py`).
+- Step 4 is done (`services/sheets.py`): reads and writes by business id; a divergent row is refused, not overwritten.
+- Step 5 is done (`services/cases.py`, `services/case_folders.py`): a retry completes the same folder.
+- Step 6 is done: the ofícios template (`templates/juridico_oficios/`), linking, the product's capabilities, runs
+  started per entry. H01, H02, H03 and milestone A (simulation) hold on the labelled synthetic samples
+  (`tests/test_intake_scenarios.py`). The office's anonymised samples replace them in FC7.
+- Step 7 is built: the panel (`/panel`, `/cases/{id}`) with the queue ordered by due time, the task review with the
+  entry and its documents, the case choice in triage, the case page with its history, and a 15-second refresh as
+  the live update. The check with a controladoria member waits for homologation.
+- Open: the Pub/Sub and hook settings are not in the Terraform stack yet; publishing the template's flow is done
+  through the flows API (no screen); a message and a row about one new process open two conflict tasks (one case).
+
 1. **Workspace connection [P].** A connection per project: service account with domain-wide delegation,
    restricted to the scopes and mailboxes of the project. Core's Google client (delegated credentials, service
    builders, pagination) is ported with write scopes and retries added. A connection test that checks read and
@@ -558,6 +606,30 @@ case with folder and spreadsheet row, in simulation and with real writes on a te
 
 Needs the rules sheet (D-11), the recommendation template and the office's Gemini credential for homologation
 (D-04).
+
+**Progress on 2026-12-21.** Steps 1 to 8 are built and tested locally, against an in-memory Workspace and a mock
+transport for Gemini. No call has reached the real Google or Gemini yet.
+[The deadlines, answers and alerts reference](../DEADLINES_ANSWERS_AND_ALERTS_2026-12-21.md) explains the result.
+
+- Step 1 is done: Gemini with the tenant's key and no fallback, failures by category, every call recorded, and the
+  "Modelo de IA" tab. A revoked key or spent quota turns the credential `failing`, and the flow takes its manual path
+  (H11, `tests/test_model_calls.py`).
+- Step 2 is done: only released material goes in, and an excerpt counts only when it is found in the original. An
+  injected instruction changes nothing (`tests/test_extraction.py`).
+- Step 3 is done: suggest, confirm, activate and revise; the border test holds (`tests/test_calendar.py`). H04 and
+  H05 hold (`tests/test_deadlines.py`). The policy is the template's default until D-11.
+- Step 4 is done: Chat card or e-mail, acknowledgement in Andar 42, escalation once, and no case content in any
+  alert (`tests/test_alerts.py`). Changed from the plan: the Chat card has a link, not an acknowledge button, so Chat
+  calls nothing back into Andar 42.
+- Steps 5 and 6 are done: the draft from the office's Docs template, with markers for fields without source; the
+  approval bound to one version; the send refused when the content or the approver's access changed (H06); a send
+  without an answer found in the mailbox, never repeated (H07). With no model and no Docs, the lawyer links a draft
+  written by hand (H10). See `tests/test_answers.py`.
+- Step 7 is done: one providência per rule, only after a confirmed or reconciled send.
+- Step 8 is done: the case page reconstructs each send without its body (H16).
+- Milestone B holds on the synthetic samples: the whole journey runs in simulation, with nothing written to Docs and
+  nothing sent (`tests/test_answers.py`). With the office's own sample set it waits for FD.
+- Open: the Chat app must be configured in the customer's Google Cloud project.
 
 1. **Gemini provider [P].** Core's provider protocol and resolution by tenant are ported without the usage and
    cost modules and without the other providers. The Gemini provider of PR4 is written on that protocol: the
@@ -619,8 +691,259 @@ Mostly frontend, plus the MCP port. Can start when the panel of FC4 exists.
 
 Exit: H12, H13 and H15 pass. **Milestone C:** all 17 scenarios pass on two synthetic tenants.
 
+**Progress on 2026-12-21.** Steps 1 to 5 are built and tested locally. No real AI assistant has connected yet.
+[The office, flow view, health and MCP reference](../OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md) explains the result.
+
+- Step 1 is done: one projection for the queue and the office, filtered before it is counted, with a revision; the
+  counts are equal under the same revision (`tests/test_projection.py`).
+- Step 2 is done: six desks from the template's `office.yaml`, state and counters, the same review component, the
+  Painel/Escritório switch that keeps the task (H15, `office.test.tsx`), the handoff animation with reduced motion,
+  a list on small screens, and the palette measured against WCAG 2.2 AA (`contrast.test.ts`). The keyboard-only
+  walkthrough is to be done by a person.
+- Step 3 is done: the read-only graph in React Flow with the run's path highlighted; the path of a finished case
+  matches its trail (`tests/test_flow_view.py`).
+- Step 4 is done as a reduced port: Core's OAuth provider, routes and rules, the tenant's allowed clients and an
+  "Assistentes de IA" tab, four read-only tools on the same access rules, every call in the trail. H13, H12
+  through the assistant, and an approval attempt refused hold (`tests/test_mcp.py`). What was cut is listed in the
+  reference.
+- Step 5 is done: per connection, the model key, stopped runs, undelivered alerts and unknown sends, each with its
+  cause and who acts; pause per connection and per project (`tests/test_health.py`).
+- Milestone C (all 17 scenarios on two synthetic tenants) is not yet run as one suite.
+
+### 5.8b Phase FC6b: interface and the office's settings (4 to 5 weeks) [P]
+
+The screens of FC2 to FC6 prove each function but look like separate pages. Before the office sees them in FC7,
+they move to one structure, the one in the mockups of `docs/mockups_2026-12-21/`. That structure is a global
+header, app tabs, list views, record pages with a stage path, and a settings area. The palette stays Andar 42's
+own; no third party's colours, icons or marks.
+
+0. **The gestor de configuração role.** Today the office's administrator (`tenant_admin`) both sets the office up
+   and sees every case: the visibility filters skip it (`visible_cases`, `visible_projects`, `visible_runs`). The
+   person who holds the keys, often the office's IT, should not read the ofícios. A new tenant-wide role,
+   `settings_admin`, shown as "Gestor de configuração", sets the office up without seeing its work:
+   - it may manage people, invitations and grants, the connectors and their keys, the projects' mappings and desk
+     names (step 5), and read the health panel;
+   - it sees no case, task, run, draft, deadline or office view. Health shows it codes and causes, not case
+     content, and the trail shows it the setup events only;
+   - it gives people their project roles, so it can bring the team in, but it cannot give the administrator role,
+     change its own access or membership, or change an administrator; every grant it makes is in the trail;
+   - `tenant_admin` is unchanged and keeps both areas, every case included (D-22, decided on 2026-12-21).
+   The role is in the access constraints and in `access_grants.py`, and each settings endpoint accepts
+   `tenant_admin` or `settings_admin` explicitly.
+   Check:
+   - a gestor de configuração sets up the demo office's connection, key, mappings and desk names;
+   - it gets 404 on every case, task, run, office and flow route, and the case search returns nothing;
+   - a test lists every route and its roles, so a new route without an explicit decision fails;
+   - as a gestor de configuração, giving `tenant_admin`, changing its own grants or an administrator gets 403;
+   - the trail records each change, with who, what, when and from where.
+1. **Shell and tokens, on shadcn/ui.** The components are copied into the repository and themed with the
+   look of the commercial proposal (v4): cream page, mint panels, teal headings, and the three role colours. Green
+   is the platform's agents, lavender the AI agents, peach the office's team. Its tables use TanStack Table.
+   A global header with search, the office switcher, alerts and settings. Tabs per area. Cards, tables and
+   badges used the same way on every page. Search finds cases by process, party or code, in the session's tenant
+   only.
+   Where each person lands after sign-in:
+   - a gestor de configuração goes straight to the settings home (step 5);
+   - an office administrator sees two cards, "Configuração" and "Escritório", and can switch later from the
+     header without coming back to them;
+   - everyone else goes straight to the office or their tasks.
+   Check: every page uses the shell; the contrast test covers the new tokens; each role lands where listed, and a
+   person who holds no role in the tenant sees the screen for other offices, as today.
+2. **Tasks as a list view.** It replaces the panel's queue: saved views, quick filters, a sortable table and a
+   preview pane where the task is decided.
+   Check: the list and the office still count the same work under one revision (H15).
+3. **The case page.** Highlights, the path through the desks, the next step with who acts, tabs (draft,
+   details, deadlines, documents, trail) and the activity timeline.
+   Check: the two user tests of the project document, run on the demo office, in both screen modes.
+4. **The office.** Desks as cards with their state, counts and next tasks; my tasks and the project's health
+   beside them. The "Escritório" card opens it; when an office has more than one project, the card lists them.
+5. **Settings.** `/admin` becomes a settings area. It opens on a home of cards, like Kirya's main screen
+   (`TenantHomePage`: grouped cards with icon, title and description) without its data cards: people and roles,
+   invitations, projects and carteiras, desks, connectors, AI assistants, project health, the audit trail. Each
+   card opens its page, with a side menu to move between them.
+   - **Desk names.** The office administrator and the gestor de configuração rename a project's desks. Only the
+     name shown changes; the desk's key (`controladoria`) stays, because grants and flow nodes point to it. The
+     name is stored on the project, over the template's, and shows in the office, the lists, the network, the
+     pixel room and the alerts. Adding or removing desks changes the flow and is not part of this step.
+   Check: a renamed desk shows its new name in the office; its operators keep their tasks; the trail records the
+   old and new names; a name is required and at most 40 characters.
+6. **Connectors.** One card per connector the office can use: Google Workspace, Gemini, AI assistants and Chat
+   alerts. Each card shows its state; its page shows configuration, checks and activity, following Kirya's
+   connectors page.
+   - The Workspace connection is created, tested, paused and resumed there (the API exists since FC4).
+   - The project's mappings are new in the API: intake and register spreadsheets, the Drive root folder, the
+     answer template, the Chat space. Today the installation sets them.
+   - The key is uploaded and replaced, never shown.
+   Check:
+   - an administrator sets up the demo office's Workspace connection and mappings from the screen alone;
+   - a member who is not an administrator gets 404;
+   - the trail records each change.
+
+7. **The network view.** People and the platform's agents as avatars, and who passes cases to whom (mockup
+   `network.html`). Each agent says what it is: AI (it uses the office's model), automation (it follows rules) or
+   external (an AI assistant over MCP, read only). Edges are weighted by cases passed in the period, and a dashed
+   edge marks a human approval. Drawn with React Flow, already a dependency since FC6: custom nodes for the
+   avatars and animated edges, with no new library unless the layout needs one.
+   - The office's network: a third view beside the list and the desks, for a week, a day or 30 days. A new
+     endpoint adds up hand-offs between nodes from runs, tasks and effects already stored. It counts only the
+     runs the person may see.
+   - A case's network: on the case page, the people and agents that touched that case, in order, with when and
+     what each did. The active node is highlighted. Anyone who can see the case sees it, unlike the flow view of
+     FC6, which is for tenant administrators.
+   Check:
+   - the office's counts equal the trail's events for the period;
+   - a case's network matches its trail step by step;
+   - a member without a grant on the project sees neither;
+   - the view has a text equivalent (the ordered list of hand-offs) for screen readers.
+8. **Pixel avatars.** Each person builds a pixel-art character (mockup `avatars.html`) from a curated subset of
+   the Liberated Pixel Cup (LPC) sprites. The choices are two silhouettes, seven skin tones, nine hair styles,
+   and colours for hair, shirt, trousers and shoes. The agents are not chosen: they are robots drawn for Andar 42
+   in their role colours (green automation, lavender AI, grey when their connection is paused).
+   - Stored as seven choices on the user, valid in every tenant the person belongs to. No photo and no upload. A
+     new user gets a random character until they choose. The endpoint accepts only values from the lists and
+     records the change in the trail.
+   - The browser composes the sprite: each layer is recoloured by palette, the layers are stacked on a canvas,
+     and the result is cached per set of choices. The head crop serves the header, chips, the task list, the
+     trail and the network nodes. The full sprite sits at the person's desk.
+   - The office (step 4) gets a pixel room as a second look: the six desks with the person who holds each, the
+     desk's robot, the counts on the plates, and a case folder moving to the next desk on a hand-off. With
+     reduced motion the room is still.
+   - Licences. The LPC art is licensed per layer under CC-BY-SA 3.0, GPL 3.0 and OGA-BY 3.0, and the
+     recolourings are derivatives under the same terms. Only the curated sheets ship, apart from the code,
+     with a `CREDITS.csv` taken from the generator's metadata. A credits page lists every file with its authors
+     and licences, linked from the avatar page. Before FC7, Kognita's counsel confirms that the share-alike terms
+     cover the art and its derivatives, not the application code.
+   - **The team, people and agents together.** A "Equipe" button in the office opens a dialog that puts the
+     team's people and the agents side by side, grouped by desk: at each desk, the person's character next to
+     the desk's robot, with name, desk and what each does. Each agent says honestly what it is: only the
+     Leitor uses the model (IA); the others follow rules (automação). It shows the people of the projects the
+     person may see, and no case data.
+   Check:
+   - the dialog lists every desk with its people and its agent, and works with the keyboard and a screen reader;
+   - a person changes the avatar and sees it in the header, the task list and the office;
+   - a choice outside the lists gets 400, and the change is in the trail;
+   - every shipped sheet has a credits row (a test compares the folder with `CREDITS.csv`);
+   - with reduced motion nothing in the room moves.
+9. **The roles page.** A "Papéis" section in the settings explains what each role does, so the person who gives
+   out roles sees what they give. It explains and does not edit: the roles stay fixed in the code, and an office
+   cannot create its own (not asked for).
+   - Two kinds. The six access roles, each with what it sees and does by area (members, projects, connections,
+     health, cases, tasks...), marked as view, change or decide. The functions of each project (controladoria,
+     conflitos, redação, the external approver), each with the tasks it decides, at which desk, and what the flow
+     does to which tool after each decision (Drive, Sheets, Docs, Gmail, the office's model, Andar 42 itself), an
+     effect that needs an approval marked as such.
+   - Opening a role shows a diagram in the network view's library and colours (role, areas, actions; or function,
+     desks, tasks, tools), its text equivalent, and the people who hold it with their avatars. The roles on the
+     members page link to their page.
+   - Nothing is written twice. The functions come from the project's installed flow and office. The access roles
+     come from a catalogue in the code, which a test compares with the route guards: a route without an entry, or
+     an entry whose roles differ from its route's guard, fails.
+   - For the office's administrator and gestor de configuração, like the rest of the settings. No case data.
+   Check:
+   - every guarded route is in the catalogue with the same roles, and every capability of the template has a tool;
+   - a function's page lists its tasks and the tools after each decision, read from the flow;
+   - a member with another role gets 403; the page works with the keyboard and a screen reader.
+
+Exit: FC7 installs the office from these screens. The platform console of FC7 step 0 uses the same shell.
+
+**Progress on 2026-12-21.** Steps 0 to 9 are built. Tested locally.
+
+- Step 0 is done: the `settings_admin` role (migration `3f1d2a7c9b40`), the settings routes open to it, its refusals
+  (`refuse_escalation`), health without case content and the trail of setup events only
+  (`tests/test_settings_admin.py`). The list of routes it reaches is fixed in `tests/test_route_guards.py`.
+- Step 1 is done: shadcn/ui's foundations (`radix-ui`, `class-variance-authority`, `clsx`, `tailwind-merge`) with
+  button, card, badge and input on the proposal's tokens (navy, mint-soft, ai, ai-soft, measured in
+  `contrast.test.ts`); the global header with the office switcher and a bar of areas by role; where each role lands
+  (`shell.test.tsx`); TanStack Table in the task list (step 2); the header's search over the person's cases by code,
+  process number or party name, in the session's tenant and the person's grants only (`CaseSearch.tsx`, the party
+  match in `services/panel.py`, `tests/test_panel.py`, `shell.test.tsx`; not offered to the gestor de configuração,
+  who sees no cases); the remaining pages' buttons moved to the shared `Button` (the old `.btn` rules are gone).
+  The rest of the interface is on shadcn/ui too: label, native select (the browser's own select, kept for its
+  keyboard and screen-reader behaviour), textarea, switch (the on/off controls), table (the task list, the trail,
+  the platform console, the credits) and the status badges (risk, simulation, document links, a member's roles);
+  shadcn ships no timeline, so `components/ui/timeline.tsx` follows its pattern. The old form, tag, queue and
+  timeline rules of `App.css` are gone.
+- Step 2 is done. The panel is a list view on TanStack Table 9 (`src/panel/TaskList.tsx`): quick filters (all,
+  late, due today, awaiting approval) with their counts, a search over task, entry, case, process and desk, sortable
+  columns with `aria-sort`, and views the person saves in this browser; the task is decided in the pane beside it
+  (below it on narrower screens). The rows are the shared projection's items, which now carry the desk's current
+  name and the case's process number, so the list and the office count the same work under one revision
+  (`tests/test_projection.py`, `panel.test.tsx`). Tasks have no assignee, so the list shows no face yet.
+- Step 3 is done. The case page opens on its highlights (parties, opened, next confirmed deadline, where it is),
+  its path through the desks in order (done, here now, stopped, ahead; `aria-current` on the current desk), and the
+  next open task with the people who can decide it and a link to it in the panel. Below: tabs for the draft and its
+  sends, details, deadlines, documents and the full history, and the recent activity beside them. The path and the
+  next steps come with `GET /api/v1/cases/{id}` (`services/case_path.py`, `tests/test_panel.py`,
+  `panel.test.tsx`). Still to check: the two user tests of the project document, at the office.
+- Step 4 is done. The office opens on the pixel room of step 8, with the cards as a second look (the choice kept in
+  the browser). Each card shows its state, counts and next three tasks. Beside the desks: the day in numbers (with
+  the way to the project's health for who sees it) and the person's next five tasks, each opening its desk; an open
+  desk shows instead who works there, its agent and its tasks, as in the proposal; the task's review sits below
+  (`office.test.tsx`). The start page's "Escritório" card lists the projects when there is more than one
+  (`shell.test.tsx`).
+- Step 5 is done: `/settings` opens on cards grouped as people, office, connections and AI, each section with a
+  side menu (`/admin` redirects there); desk names (`services/desks.py`, the Mesas section); the audit trail's page
+  (`src/admin/TrailPanel.tsx`, group "Acompanhamento" with the project's health): who with their avatar head
+  (`actor_avatar` in `GET /api/v1/audit/events`), what in words, about what (a case's event links to its page),
+  from where, filtered by kind and date and paged with the cursor; the gestor de configuração is offered only the
+  setup kinds (`tests/test_audit_api.py`, `admin.test.tsx`).
+- Step 6 is done. The settings home's "Conexões e IA" cards show each connector's state: Workspace, the Gemini key,
+  the allowed AI assistants, and the Chat alerts. The Workspace page (`src/admin/WorkspacePanel.tsx`) creates the
+  connection, tests it with a result per account and scope, pauses and resumes it, and replaces its key: a new file is
+  sent once, never shown, and the connection is `unchecked` until tested (`PUT /api/v1/connections/{id}/key`,
+  `connection.key_replaced` in the trail). The mappings are new in the API: `GET`/`PUT /api/v1/projects/{id}/mappings`
+  for the Drive root folder, the answer template (stored in the setting the template names) and the intake and
+  register spreadsheets (`services/project_mappings.py`). The trail records `project.mappings_changed` with the names
+  of what changed. Tests: `tests/test_connections.py` and `admin.test.tsx`. Two departures from the text above:
+  - Chat alerts are direct messages from the app through the Workspace connection (FC5), so there is no Chat space to
+    map. The Chat card shows whether that connection works.
+  - A member who does not configure gets 403, as on every settings route (`settings_admin` guard), not 404. Another
+    tenant's project or connection gets 404.
+- Step 7 is done. The office's third look, "Rede" (`src/panel/NetworkView.tsx`), draws the desks with their agent and
+  people, and an edge per pair of desks weighted by the hand-offs over today, 7 or 30 days
+  (`GET /api/v1/office/{id}/network`, `services/network.py`). A dashed edge means a person's decision passed the case
+  on. The case page has a "Rede" tab with the case's hand-offs in order, each with who passed it on and the current
+  desk highlighted. Both have their text equivalent as an ordered list. Tests: `tests/test_panel.py`,
+  `tests/test_projection.py`, `office.test.tsx`, `panel.test.tsx`. Two departures from the text above:
+  - The hand-offs are read from the node activations the runtime stores, not from the trail, which does not record
+    activations. The check is therefore that the office's count equals the case's hand-offs for the same run.
+  - The nodes are desks (their agent and their people), not one node per person. Tasks have no assignee, so a person
+    shows on the edge they passed on, through the case's network.
+- Step 8 is done. Seven choices on the user (migration `5b7e1c3d9a24`), `GET`/`PUT /api/v1/me/avatar` (a choice
+  outside the lists gets 400, the change is in the trail as `user.avatar_changed`), and a derived character until
+  the person chooses (`tests/test_avatars.py`). The browser recolours and stacks the curated LPC sheets
+  (`frontend/public/lpc`, `src/avatars/sprites.ts`); the head shows in the header, which links to the editor
+  (`/avatar`). The room seats at each desk the person who can take its tasks (`GET /api/v1/office/{id}/team`; the
+  desk's specialist first), the desk's robot from the template's `office.yaml` (only the Leitor is AI; grey when
+  its run is suspended), the plates as the desks' buttons, and a folder moving on a hand-off; still with reduced
+  motion. The "Equipe" dialog puts people and agents side by side by desk. The credits page (`/avatar/credits`)
+  lists every shipped sheet, and a test compares the folder with `CREDITS.csv` (`credits.test.ts`). Still open:
+  counsel's reading of the share-alike terms before FC7. The head in the task list comes with step 2.
+- Step 9 is done. `GET /api/v1/roles` (administrator and gestor de configuração) returns the access roles with
+  their actions by area and their holders, and each project's functions with their tasks, desks and the calls the
+  flow makes after each decision (`services/role_catalog.py`). The access roles' actions are a catalogue
+  (`ACCESS_ACTIONS`), compared with the route guards by `tests/test_role_catalog.py`; the functions are read from
+  the project's latest published flows, or its template's before one is published. The page is "Papéis" in the
+  settings (`src/admin/RolesPanel.tsx`): cards, then one role with its diagram on React Flow (`RoleDiagram.tsx`:
+  an access role's areas as cards with their actions; a function's tasks and the tools after them, an effect that
+  needs an approval dashed), the same in words, and its holders. The roles on the members page link to it.
+  Departures: what follows a decision is every call until the next person's task, so an early task lists the
+  automatic steps of several desks; the diagram draws task to tool without the decision, which is in the list.
+
 ### 5.9 Phase FC7: homologation and parallel pilot (2 to 4 weeks) [C]
 
+0. **Platform console [P], before the installation.** Today a tenant is created only with `scripts/create_tenant.py`,
+   and the administration page (`/admin`) works inside one tenant. The development administrator is refused outside
+   development. The console is a separate area for Kognita's platform operators:
+   - a platform operator role, held by people and not by any tenant membership;
+   - sign-in as assumed in D-20 (local password with a second factor);
+   - a list of tenants, creating one (key, name, Workspace domain, first administrator invited, as the script does
+     now), and suspending or resuming one.
+   It shows no tenant's data: no cases, tasks or trail entries. It writes a trail of its own (who, what, when, from
+   where). The script stays for automation and reuses the same service.
+   Check: an operator creates the office's tenant from the console, and its administrator joins at first sign-in.
+   Someone without the role gets 404 on every console route. An office administrator cannot reach the console. The
+   trail records each creation and suspension.
 1. **Installation at the office.** Tenant, project from the template, people, connection, Gemini key, Chat app,
    allowed AI assistant, spreadsheet mapping, deadline rules. Mode: simulation.
    Check: the 17 scenarios on the office's homologation data; the office signs the result.
@@ -637,6 +960,22 @@ Procedural deadlines are suspended from 20 December to 20 January. If the office
 do not run the parallel operation or measure the baseline in it.
 
 Exit: the office approves the first internal writes.
+
+**Progress on 2026-12-21.** Step 0 is built and tested locally; steps 1 to 4 happen at the office.
+
+- Step 0: the operator role is a flag on the person (`users.platform_operator`, migration `8a1c4e2f6b70`), granted
+  with `scripts/platform_operator.py`. `/api/v1/platform` lists tenants, creates one (key, name, Workspace domain,
+  first administrator invited) and suspends or resumes one (`api/platform.py`, `services/platform_console.py`, which
+  `scripts/create_tenant.py` now calls). It shows no tenant's data. Its own trail is `platform_events`, which belongs
+  to no tenant. A suspended tenant's sessions and assistant tokens stop being accepted (`load_principal`). The page is
+  `/platform` (`src/platform/PlatformPage.tsx`). Everyone else, an office administrator included, gets 404 on every
+  route (`tests/test_platform_console.py`, `platform.test.tsx`). Still open:
+  - The sign-in of D-20, a local password with a second factor, is not ported yet: operators use the ordinary session
+    (Google, or the development administrator locally). Porting Kirya's second-factor modules is its own step, before
+    the console is used outside development.
+  - Suspension stops access, not background work: the workers still read the mailboxes and run the flows of a
+    suspended tenant. Pausing its projects stops them.
+  - The administrator joining at first sign-in uses the invitation path tested since FC2, not a new test here.
 
 ### 5.10 Phase FC8: staged activation (after acceptance) [C]
 
@@ -658,6 +997,7 @@ Only the tables each phase needs. Every table carries the tenant in its key and 
 | FC4 | connection, notification channel, raw notification, entry, case, demand, party, document reference |
 | FC5 | model credential reference, model call, evidence, deadline and its revisions, draft revision, alert and its delivery |
 | FC6 | OAuth client, authorization, token (ported from Kirya Core), allowed AI client per tenant |
+| FC6b | the `settings_admin` role in access grants, desk names per project, avatar choices per user |
 
 LangGraph's checkpoint tables live in their own schema with their own credentials, apart from the domain tables.
 
@@ -731,6 +1071,8 @@ Numbers are those of the decision register in the project document.
 | FC4 starts | D-06 Mailboxes in scope. D-09 Kind and volume of ofícios. D-10 Carteiras. Spreadsheet columns. | The office |
 | FC5 starts | D-04 Gemini credential. D-11 Deadline rules. D-12 Destination of the providência. D-19 Alert channel. D-16 Document reading. | The office; engineering for D-16 |
 | FC6 starts | D-05 AI assistant in use. | The office's IT |
+| FC6b starts | D-22 Who holds the gestor de configuração role at the office. (Its other part closed on 2026-12-21: the office administrator keeps seeing every case.) | The office's partners |
+| FC7 starts | D-20, its open part: how Kognita's platform operators sign in to the platform console (FC7 step 0), and who holds that role. | Product |
 | Proposal signed | D-08 Official system per information. D-14 Template ownership. D-17 Price. | Partners and Kognita |
 | Second customer | D-07 Google's verification for restricted Gmail scopes. | Engineering, with Google's answer |
 

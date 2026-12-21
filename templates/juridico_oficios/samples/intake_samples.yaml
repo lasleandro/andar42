@@ -1,0 +1,39 @@
+# Synthetic, labelled samples for the intake scenarios (roadmap FC4 step 6). The expected result of each scenario is
+# written here before the flow runs; the office's own anonymised set replaces these in FC7.
+messages:
+  oficio_1234:
+    subject: "Ofício 1234/2026 - Processo 0001234-56.2026.8.26.0100"
+    text: "Fica a instituição intimada a prestar informações no prazo de 10 dias."
+    attachments: [oficio_1234.pdf]
+sheet_rows:
+  oficio_1234:
+    reference: "0001234-56.2026.8.26.0100"
+    party_name: "Maria Silva"
+    party_document: "111.111.111-11"
+    summary: "Ofício 1234/2026"
+  homonym:
+    reference: ""
+    party_name: "Maria Silva"
+    party_document: ""
+    summary: "Ofício sem número de processo"
+  new_matter:
+    reference: "0009999-11.2026.8.26.0100"
+    party_name: "Empresa Alfa Ltda"
+    party_document: "11.111.111/0001-11"
+    summary: "Ofício 88/2026"
+# Existing cases of the office before a scenario runs.
+cases:
+  maria_civel: {reference: "0000001-01.2025.8.26.0100", party_name: "Maria Silva", party_document: "111.111.111-11"}
+  maria_trabalhista: {reference: "0000002-02.2025.5.02.0001", party_name: "Maria Silva", party_document: "222.222.222-22"}
+scenarios:
+  H01:
+    arrive: {messages: [oficio_1234], sheet_rows: [oficio_1234]}
+    expect: {cases_opened: 1, register_rows: 1, case_folders: 1, entries_linked: 2}
+  H02:
+    existing: [maria_civel, maria_trabalhista]
+    arrive: {sheet_rows: [homonym]}
+    expect: {link: doubtful, open_task: triage, files_filed: 0, entries_linked: 0}
+  H03:
+    arrive: {sheet_rows: [new_matter]}
+    decide: {conflict: blocked}
+    expect: {cases: 0, external_effects: 0, entry_status: blocked}

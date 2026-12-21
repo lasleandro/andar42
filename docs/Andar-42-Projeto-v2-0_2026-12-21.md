@@ -1665,6 +1665,7 @@ Este registro substitui as dúvidas que a v1.0 espalhava pelo texto. Cada item e
 | D-19 | Canal de aviso à equipe e autorização para instalar o aplicativo do Chat. | Aplicativo do Google Chat, com e-mail como reserva. | Sócios e TI do escritório | Alertas de prazo e escalonamento. |
 | D-20 | Formas de login a portar da Kirya. | Login Google para as pessoas do escritório. Senha local com segundo fator só para administradores da Kognita. | Produto | Porte do login em FC2. |
 | D-21 | Enlaces que continuarem sem troca de chaves pós-quântica após a medição. | Aceitar, registrar no inventário e medir de novo a cada trimestre. | Engenharia e produto | Texto da proposta e respostas a diligências de segurança. |
+| D-22 | Quem tem o papel de gestor de configuração no escritório, que configura sem ver os casos. (Decidido em 21/12/2026: o administrador do escritório continua vendo todos os casos.) | A TI do escritório é gestora de configuração. | Sócios do escritório | Telas de configuração da FC6b e instalação da FC7. |
 
 <a id="p42"></a>
 

@@ -1,0 +1,40 @@
+# A synthetic flow with a protected effect: a draft is approved, revised at most three times, and sent.
+id: send_reply
+version: 1
+title: Send a reply
+inputs:
+  case_ref: reference
+  draft_ref: reference
+start: approve
+nodes:
+  approve:
+    type: human.task
+    role: approver
+    decisions: [approved, changes]
+    routes: {approved: send, changes: revise}
+    due: P1D
+    bind: [inputs.draft_ref]
+    separate_from: [revise]
+  revise:
+    type: human.task
+    role: writer
+    decisions: [done]
+    routes: {done: approve}
+    due: P1D
+    max_visits: 3
+    on_limit: escalated
+  send:
+    type: connector.call
+    capability: mail.send
+    inputs: {draft: inputs.draft_ref}
+    approval: approve
+    routes: {ok: sent, unknown: reconcile, denied: escalated}
+  sent:
+    type: conclusion
+    outcome: sent
+  reconcile:
+    type: conclusion
+    outcome: unknown
+  escalated:
+    type: conclusion
+    outcome: escalated
