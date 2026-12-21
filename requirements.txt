@@ -1,0 +1,46 @@
+# Andar 42 runtime dependencies. Every version is pinned.
+# Pins shared with Kirya Core follow Core at revision e0b3e487, so ported code runs unchanged.
+
+# Web framework
+fastapi==0.141.1
+starlette==1.6.0
+uvicorn[standard]==0.52.4
+pydantic==2.13.4
+pydantic-settings==2.5.2
+python-dotenv==1.2.4
+httpx==0.28.1
+
+# Database: psycopg 3 is the only PostgreSQL driver (SQLAlchemy and the LangGraph checkpointer).
+# psycopg-binary bundles its own OpenSSL; scripts/check_runtime_tls_stack.py fails below 3.5.
+sqlalchemy==2.0.23
+alembic==1.13.1
+psycopg==3.3.10
+psycopg-binary==3.3.10
+psycopg-pool==3.3.4
+
+# Cryptography: imported only by backend/app/core/crypto (tests/test_crypto_boundary.py).
+cryptography==50.0.2
+PyJWT[crypto]==2.15.1
+bcrypt==5.0.0
+
+# Flow layer
+langgraph==1.3.5
+langgraph-checkpoint-postgres==3.3.0
+
+# Model provider and AI assistant access
+pydantic-ai-slim==2.53.0
+mcp==2.2.0
+
+# Google Workspace
+google-api-python-client==2.198.0
+google-auth==2.56.2
+
+# Azure
+azure-identity==1.25.0
+azure-keyvault-secrets==4.11.1
+
+# Tracing (enabled by OTEL_ENABLED)
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.45.2
+opentelemetry-instrumentation-fastapi==0.66b2

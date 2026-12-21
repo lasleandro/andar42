@@ -1,0 +1,14 @@
+{
+  "shared.product.name": "Andar 42",
+  "shared.document.title": "Andar 42",
+  "shared.document.description": "Andar 42 — workflow automation for your team",
+  "shared.language.group": "Interface language",
+  "shared.language.portuguese": "Português (Brasil)",
+  "shared.language.english": "English (United States)",
+  "shared.toast.region": "Notifications",
+  "shared.toast.close": "Dismiss notification",
+  "shared.dialog.close": "Close dialog",
+  "shared.dialog.cancel": "Cancel",
+  "shared.toggle.active": "Active",
+  "shared.toggle.inactive": "Inactive"
+}

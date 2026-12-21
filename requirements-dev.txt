@@ -1,0 +1,6 @@
+# Test and audit tools. Install with: pip install -r requirements-dev.txt
+-r requirements.txt
+# pytest 9.0.3 rather than Kirya's 7.4.3, which pip-audit reports (PYSEC-2026-1845).
+pytest==9.0.3
+pytest-xdist==3.8.0
+pip-audit==2.10.1

@@ -59,7 +59,7 @@ the commercial proposal (§10).
 
 | Decision (2026-12-21) | Consequence for this roadmap |
 | --- | --- |
-| Hosted on Azure, frontend and backend in one App Service Web App. | Azure Database for PostgreSQL and Key Vault. Workers in a second Web App on the same plan (proposed, D-22, §4.5). A small Google Cloud project only for Pub/Sub. |
+| Hosted on Azure, frontend and backend in one App Service Web App. | Azure Database for PostgreSQL and Key Vault. Workers in a second Web App on the same plan (decided 2026-12-21, §4.5). A small Google Cloud project only for Pub/Sub. |
 | Gemini only, with the customer's key. | A Gemini provider written on Kirya Core's provider protocol and secret store. No Kognita key as fallback in production. |
 | The customer's AI assistant can query from the start. | Kirya Core's MCP server and OAuth server are ported; four read-only tools. |
 | Flows are typed definitions executed by LangGraph. | A compiler from the definition to a LangGraph graph, one graph per published version. No interpreter of our own. |
@@ -269,7 +269,7 @@ library, and the build check that fails when the interpreter or the database dri
 | Link | Known | Measured in |
 | --- | --- | --- |
 | Browser and AI assistant to Andar 42 | App Service, where the application runs, has been receiving hybrid key exchange since November 2026. | FC0 step 9, on the Web App |
-| Andar 42 to Google (Gmail, Drive, Sheets, Docs, Chat, Gemini, Pub/Sub) | A client on OpenSSL 3.5 offers the hybrid group by default. Kirya measured other providers, not these. | FC0 step 5, with a probe script |
+| Andar 42 to Google (Gmail, Drive, Sheets, Docs, Chat, Gemini, Pub/Sub) | Measured 2026-12-21 from a development machine: all nine Google endpoints the product calls negotiated `X25519MLKEM768` (`scripts/probe_tls_groups.py`). | Again from Azure, FC0 step 9 |
 | Google to Andar 42 (Pub/Sub push, Drive channels, Chat clicks) | Unknown whether Google's client offers the hybrid group. | FC1, PR2, PR3 and PR6 |
 | Andar 42 to PostgreSQL | psycopg 3.3.9 bundles OpenSSL 3.5.9. No public statement that the Azure server negotiates the hybrid group. The link is on a private network. | FC0 step 9 |
 | Andar 42 to Key Vault | Not measured. | FC0 step 9 |
@@ -294,7 +294,7 @@ Google Workspace under Google's encryption.
 
 The application runs in one Web App. Flow runs, timers, channel renewal and reconciliation run outside the
 process that serves the browser, because the notification endpoints must answer Pub/Sub in seconds and Google
-Chat within 30 seconds. Proposed, to confirm as D-22:
+Chat within 30 seconds. Decided on 2026-12-21:
 
 - **Host.** A second Web App on the same App Service plan, same image, started with the worker command. No
   public route. Always On is enabled; without it App Service suspends an app that receives no requests. A small
@@ -366,7 +366,7 @@ phase is the first set of ports of §4.2; the model extraction in step 4 comes b
    Check: every file ported in steps 4 to 7 and 9 has a row; the pull request template asks for it.
 9. **Azure base, ported.** Core's OpenTofu modules for PostgreSQL, Key Vault and identity, and its deploy
    workflow, which targets an App Service Web App, the decided host. A second Web App on the same plan runs
-   the same image with the worker command, Always On, no public route and a health endpoint (D-22, §4.5).
+   the same image with the worker command, Always On, no public route and a health endpoint (§4.5).
    Homologation only. The image build runs `check_runtime_tls_stack.py`. The database connection uses
    `sslmode=verify-full`.
    Check: `tofu plan` is clean and the skeleton answers `/health` on Azure; a client on OpenSSL 3.5 negotiates
@@ -707,7 +707,7 @@ Numbers are those of the decision register in the project document.
 
 | Needed before | Decision | Who decides |
 | --- | --- | --- |
-| FC0 ends | D-03 Azure region (the host is decided: App Service Web App). D-22 Where the workers run and how timers are watched; proposed in §4.5. | Engineering and product |
+| FC0 ends | D-03 Azure region (the host and the workers are decided: §4.5). | Engineering and product |
 | FC1 starts | D-01 Reuse by copying code (assumed). | Product |
 | FC1 ends | D-02 Durable layer under LangGraph. D-18 Pub/Sub project and delivery. D-21 Links left without hybrid key exchange after measurement: accept and record, or change the route. | Engineering; product for D-21 |
 | FC2 starts | D-20 Sign-in methods to port. Assumed: Google OIDC for the office's people; local password with a second factor only for Kognita's administrators. | Product |

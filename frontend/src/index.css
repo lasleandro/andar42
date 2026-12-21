@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@import "./App.css" layer(components);
+
+/*
+ * Andar 42 visual contract. Every colour, radius and font of the product is declared here and nowhere else.
+ * Each token is a CSS variable (var(--color-accent)) and a Tailwind utility (bg-accent, text-accent, rounded-panel).
+ * Light theme only. Tailwind's default palette is switched off so that no colour bypasses this list.
+ */
+@theme static {
+  --color-*: initial;
+
+  /* Surfaces and text */
+  --color-canvas: #fffefa;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f2f7f6;
+  --color-line: #cadbd8;
+  --color-ink: #263e51;
+  --color-ink-muted: #586a78;
+
+  /* Actions and states */
+  --color-accent: #196758;
+  --color-on-accent: #ffffff;
+  --color-accent-secondary: #2c6aa8;
+  --color-focus: #2e8b77;
+  --color-success: #1a7a55;
+  --color-warning: #9a5a06;
+  --color-danger: #c0392b;
+
+  /* Decoration */
+  --color-mint: #b6d8cc;
+  --color-peach: #ffedcd;
+  --color-sky: #dbe9fc;
+
+  --radius-control: 0.75rem;
+  --radius-panel: 1.5rem;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  :root {
+    color: var(--color-ink);
+    background: var(--color-canvas);
+    color-scheme: light;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body { min-width: 320px; min-height: 100vh; }
+
+  button { cursor: pointer; }
+}

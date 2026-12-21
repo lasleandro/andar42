@@ -1,0 +1,113 @@
+"""Andar 42 API: application factory, security headers, error containment and health probes."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from . import error_codes
+from .config import Settings, get_settings
+from .error_responses import error_body
+from .log_redaction import redact_path, redact_target
+from .observability import setup_tracing
+from .spa_static import SpaStaticFiles
+
+logger = logging.getLogger(__name__)
+
+HEALTH_PATHS = frozenset({"/health/live", "/health/ready"})
+
+#: The app shell loads only its own bundle. Vite emits no inline script, so none is allowed.
+APP_SHELL_CSP = "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+#: Every other answer is data: nothing in it may load or be framed.
+DATA_CSP = "default-src 'none'; frame-ancestors 'none'"
+
+
+class HealthCheckAccessFilter(logging.Filter):
+    """Drop health-probe access lines: the platform pings them every few seconds."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            return args[2].split("?", 1)[0] not in HEALTH_PATHS
+        return True
+
+
+class CredentialRedactionFilter(logging.Filter):
+    """Keep invitation paths, sign-in callback queries and token query parameters out of the access log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            target = redact_target(args[2])
+            if target != args[2]:
+                record.args = (*args[:2], target, *args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(HealthCheckAccessFilter())
+logging.getLogger("uvicorn.access").addFilter(CredentialRedactionFilter())
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the API. Tests pass their own settings; the server uses the ones of the environment."""
+    settings = settings or get_settings()
+    development = settings.environment.strip().lower() == "development"
+    # The interactive documentation lists every route; it is served in development only.
+    app = FastAPI(title="Andar 42", docs_url="/docs" if development else None, redoc_url=None,
+                  openapi_url="/openapi.json" if development else None)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
+    )
+    setup_tracing(app, settings)  # no-op unless OTEL_ENABLED=true and an endpoint is configured
+
+    @app.middleware("http")
+    async def contain_errors_and_set_security_headers(request: Request, call_next):
+        try:
+            response = await call_next(request)
+        except Exception:
+            # Answered here, not by the server's own 500 handler: the client gets a generic message with the
+            # security headers, and the detail goes to the server log only.
+            logger.exception("Unhandled error on %s %s", request.method, redact_path(request.url.path))
+            response = JSONResponse(status_code=500, content=error_body(error_codes.INTERNAL_ERROR, "Internal server error"))
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if settings.hsts_enabled:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        html = response.headers.get("content-type", "").startswith("text/html")
+        response.headers.setdefault("Content-Security-Policy", APP_SHELL_CSP if html else DATA_CSP)
+        return response
+
+    @app.get("/health/live")
+    async def health_live() -> dict:
+        """Liveness: the process serves requests. Public by design; no dependency is consulted."""
+        return {"status": "alive"}
+
+    @app.get("/health/ready")
+    def health_ready():
+        """Readiness: the database answers and the schema is at this build's revision. Public by design;
+        the answer carries a fixed reason code and nothing else."""
+        from .core.database import get_engine
+        from .services.readiness import readiness_failure
+
+        reason = readiness_failure(get_engine())
+        if reason is not None:
+            return JSONResponse(status_code=503, content={"status": "unavailable", "reason": reason})
+        return {"status": "ready"}
+
+    bundle = settings.frontend_bundle
+    if bundle is not None:
+        # Last, so every API route above takes precedence over the client-route fallback.
+        app.mount("/", SpaStaticFiles(directory=str(bundle)), name="frontend")
+    return app
+
+
+app = create_app()

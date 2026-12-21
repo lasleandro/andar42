@@ -1,0 +1,14 @@
+{
+  "shared.product.name": "Andar 42",
+  "shared.document.title": "Andar 42",
+  "shared.document.description": "Andar 42 — automação de fluxos de trabalho para a sua equipe",
+  "shared.language.group": "Idioma da interface",
+  "shared.language.portuguese": "Português (Brasil)",
+  "shared.language.english": "Inglês (Estados Unidos)",
+  "shared.toast.region": "Notificações",
+  "shared.toast.close": "Fechar notificação",
+  "shared.dialog.close": "Fechar diálogo",
+  "shared.dialog.cancel": "Cancelar",
+  "shared.toggle.active": "Ativo",
+  "shared.toggle.inactive": "Inativo"
+}

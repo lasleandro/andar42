@@ -1,0 +1,23 @@
+#!/bin/bash
+# Container entrypoint of the Andar 42 image on App Service (both Web Apps run this image).
+#
+# APP_ROLE tells the two apps apart: "web" (API plus the built SPA) and "worker" (background workers, D-22).
+# Until FC3 both start the API; in FC3 this script dispatches on APP_ROLE and the worker starts its own process
+# (event processor, timers, reconciler) behind a small /health/live endpoint.
+set -euo pipefail
+cd /app
+
+port="${WEBSITES_PORT:-8000}"
+
+# Schema migrations run once per start, before the API serves; /health/ready answers 503 schema_not_current until then.
+# Only the web app migrates, so two apps never race on the same migration.
+if [ "${APP_ROLE:-web}" = "web" ]; then
+    python -m alembic upgrade head
+fi
+
+# TLS ends at the App Service front end; the container serves plain HTTP on the port App Service gives.
+exec python -m uvicorn backend.app.main:app \
+    --host 0.0.0.0 \
+    --port "$port" \
+    --workers 1 \
+    --log-level "$(echo "${LOG_LEVEL:-info}" | tr '[:upper:]' '[:lower:]')"

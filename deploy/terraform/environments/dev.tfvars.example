@@ -1,0 +1,28 @@
+# Dev on Azure (not targeted yet). Same shape as homologation.tfvars.example; its own state and its own address space.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+location        = "" # D-03
+environment     = "dev"
+name_prefix     = "andar42-dev"
+
+resource_group_name = "rg-andar42-dev"
+github_repository   = "owner/andar42"
+
+container_registry = {
+  name                = "registryname"
+  resource_group_name = "rg-registry"
+}
+
+app_service_plan_sku = "B2"
+worker_enabled       = false
+
+network = {
+  address_space                = ["10.43.0.0/16"]
+  app_subnet_cidr              = "10.43.1.0/26"
+  postgres_subnet_cidr         = "10.43.2.0/28"
+  private_endpoint_subnet_cidr = "10.43.3.0/27"
+  ops_subnet_cidr              = "10.43.4.0/28"
+}
+
+key_vault_officer_principal_ids = {}
+key_vault_operator_ip_ranges    = []

@@ -1,0 +1,13 @@
+{
+  "home.title": "Home",
+  "home.tagline": "Workflow automation for your team.",
+  "home.status.title": "Platform status",
+  "home.status.checking": "Checking…",
+  "home.status.ready": "Ready",
+  "home.status.readyDescription": "The platform is ready to use.",
+  "home.status.unavailable": "Unavailable",
+  "home.status.reason.databaseUnavailable": "The database is not responding.",
+  "home.status.reason.schemaNotCurrent": "The database has not been updated to this version yet.",
+  "home.status.reason.unknown": "The server reported an unrecognized reason ({code}).",
+  "home.status.reason.noResponse": "The server could not be reached."
+}

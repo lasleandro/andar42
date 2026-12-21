@@ -1,0 +1,35 @@
+# Production (not targeted yet). Sizes are a starting point to review before the first production apply.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+location        = "" # D-03
+environment     = "production"
+name_prefix     = "andar42-prd"
+
+resource_group_name = "rg-andar42-prd"
+github_repository   = "owner/andar42"
+
+container_registry = {
+  name                = "registryname"
+  resource_group_name = "rg-registry"
+}
+
+app_service_plan_sku = "P1v3"
+worker_enabled       = true
+
+network = {
+  address_space                = ["10.44.0.0/16"]
+  app_subnet_cidr              = "10.44.1.0/26"
+  postgres_subnet_cidr         = "10.44.2.0/28"
+  private_endpoint_subnet_cidr = "10.44.3.0/27"
+  ops_subnet_cidr              = "10.44.4.0/28"
+}
+
+postgres = {
+  sku_name              = "GP_Standard_D2ds_v5"
+  storage_mb            = 131072
+  backup_retention_days = 14
+  geo_redundant_backup  = true
+}
+
+key_vault_officer_principal_ids = {}
+key_vault_operator_ip_ranges    = []

@@ -1,0 +1,13 @@
+{
+  "home.title": "Início",
+  "home.tagline": "Automação de fluxos de trabalho para a sua equipe.",
+  "home.status.title": "Status da plataforma",
+  "home.status.checking": "Verificando…",
+  "home.status.ready": "Pronta",
+  "home.status.readyDescription": "A plataforma está pronta para uso.",
+  "home.status.unavailable": "Indisponível",
+  "home.status.reason.databaseUnavailable": "O banco de dados não está respondendo.",
+  "home.status.reason.schemaNotCurrent": "O banco de dados ainda não foi atualizado para esta versão.",
+  "home.status.reason.unknown": "O servidor informou um motivo não reconhecido ({code}).",
+  "home.status.reason.noResponse": "Não foi possível obter resposta do servidor."
+}

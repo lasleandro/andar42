@@ -1,0 +1,30 @@
+/* Shell and shared controls. Colours and radii come from the tokens in index.css. */
+.app-shell { min-height: 100vh; padding-top: 16px; background: radial-gradient(circle at 85% 0%, var(--color-peach) 0, transparent 34rem), radial-gradient(circle at 0% 30%, color-mix(in srgb, var(--color-mint) 45%, transparent) 0, transparent 30rem), var(--color-canvas); }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; margin: 0 5vw; padding: 0 20px; border: 1px solid var(--color-line); border-radius: var(--radius-panel); background: color-mix(in srgb, var(--color-surface) 88%, transparent); }
+
+.brand-lockup { display: flex; align-items: center; gap: 12px; }
+.brand-lockup strong { font-size: 1rem; white-space: nowrap; }
+.brand-mark { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: var(--radius-control); color: var(--color-on-accent); background: var(--color-accent); }
+.topbar-context, .topbar-context-primary, .topbar-actions { display: flex; align-items: center; }
+.topbar-context { flex: 1; min-width: 0; gap: 22px; }
+.topbar-context-primary { min-width: 0; gap: 14px; }
+.topbar-actions { gap: 12px; margin-left: auto; }
+.topbar-context-divider { width: 2px; height: 18px; border-radius: 2px; background: var(--color-line); transform: rotate(18deg); }
+.topbar-title { overflow: hidden; color: var(--color-ink-muted); font-size: .9rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.language-switcher { flex: none; max-width: 180px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; font-size: .82rem; cursor: pointer; }
+.language-switcher:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.shell-main { width: 100%; min-width: 0; padding: 28px 5vw 64px; }
+.shell-main > * { max-width: 1320px; margin-inline: auto; }
+
+.tenant-toggle { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 112px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink-muted); background: transparent; cursor: pointer; font-size: .75rem; font-weight: 700; }
+.tenant-toggle.is-on { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+.tenant-toggle-track { display: flex; width: 30px; padding: 2px; border-radius: 20px; background: var(--color-surface-raised); }
+.tenant-toggle-track span { width: 12px; height: 12px; border-radius: 50%; background: var(--color-ink-muted); }
+.tenant-toggle.is-on .tenant-toggle-track { justify-content: flex-end; background: color-mix(in srgb, var(--color-accent) 35%, transparent); }
+.tenant-toggle.is-on .tenant-toggle-track span { background: var(--color-accent); }
+
+.tenant-field { display: flex; flex-direction: column; gap: 6px; color: var(--color-ink-muted); font-size: .78rem; }
+.tenant-input { min-width: 0; padding: 9px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; }
+.tenant-input:focus { border-color: var(--color-focus); outline: 2px solid color-mix(in srgb, var(--color-focus) 25%, transparent); }

@@ -540,7 +540,7 @@ A v1.0 listava três leituras da exigência de Google. A decisão de 21/12 fixa 
 
 **Consequência para os dados.** O conteúdo dos casos circula entre duas nuvens. O Andar 42 lê mensagens e anexos do Workspace do escritório, guarda no Azure os registros do caso e as referências, e envia ao Gemini os trechos necessários, sob a conta Google do próprio escritório. O contrato e o registro de tratamento de dados precisam descrever esse percurso.
 
-**Em aberto.** Região do Azure (D-03). Onde rodam os workers (D-22). Tipo de credencial Gemini, modelos autorizados e região de processamento (D-04). Se a restrição também alcança serviços de leitura de documentos fora do Google, o que excluiria uma etapa de OCR no Azure (D-16).
+**Em aberto.** Região do Azure (D-03). Tipo de credencial Gemini, modelos autorizados e região de processamento (D-04). Se a restrição também alcança serviços de leitura de documentos fora do Google, o que excluiria uma etapa de OCR no Azure (D-16).
 
 <a id="byok-byoa"></a>
 
@@ -729,7 +729,7 @@ flowchart TD
 
 **Execução.** Os grafos LangGraph rodam em workers do produto, fora do processo que atende o navegador. O recebedor de avisos precisa responder ao Pub/Sub em segundos e ao Google Chat em até 30 segundos; leitura de PDF e chamadas ao Gemini não podem disputar esse processo. Se for preciso Temporal, comparar AKS com o Temporal Cloud no Azure antes de contratar. Em qualquer caso, evitar conteúdo de mensagens e anexos no estado das execuções e usar referências autorizadas para buscar o original sob demanda.
 
-**Workers e temporizadores.** Proposta, a confirmar em D-22.
+**Workers e temporizadores.** Decidido em 21/12.
 
 - **Onde roda.** Um segundo Web App no mesmo plano do App Service, com a mesma imagem e o comando de worker. Não tem endereço público. Precisa da opção Always On ligada, senão o App Service o suspende por falta de requisições, e de um endereço de saúde simples, que a plataforma usa para reiniciá-lo. O plano é compartilhado, então a máquina é a mesma do Web App principal; o que se separa é reinício, log e número de cópias. Se a carga pedir, o worker muda para um plano próprio sem alterar código.
 - **Onde fica o temporizador.** Em uma tabela do PostgreSQL, com vencimento, finalidade, execução e tenant, gravada na mesma transação do estado do fluxo. O worker consulta os vencidos a cada 30 segundos e reserva cada linha antes de agir, de modo que duas cópias não disparam o mesmo temporizador. Precisão de minuto basta para prazo, alerta e escalonamento.
@@ -813,7 +813,7 @@ A troca híbrida depende das duas pontas. A tabela registra o que se sabe em 21/
 | Enlace | Quem atende | O que se sabe | Ação |
 | --- | --- | --- | --- |
 | Navegador e agente de IA para o Andar 42 | Azure | O App Service, onde a aplicação roda, está recebendo a troca híbrida desde novembro de 2026, sem ação do cliente. | Medir no Web App. |
-| Andar 42 para o Google: Gmail, Drive, Sheets, Docs, Chat, Gemini, Pub/Sub | Google | Com OpenSSL 3.5, o cliente oferece a troca híbrida sem configuração. A Kirya mediu isso para outros provedores, não para estes. | Medir com a sonda. |
+| Andar 42 para o Google: Gmail, Drive, Sheets, Docs, Chat, Gemini, Pub/Sub | Google | Medido em 21/12/2026, de uma máquina de desenvolvimento: os nove endereços do Google que o produto chama negociaram `X25519MLKEM768`. | Repetir a medição a partir do Azure. |
 | Google para o Andar 42: push do Pub/Sub, canais do Drive, cliques do Chat | Azure, com o Google como cliente | Desconhecido se o cliente do Google oferece a troca híbrida. | Medir nas provas de aviso. |
 | Andar 42 para o PostgreSQL | Azure Database for PostgreSQL | O driver psycopg 3 traz OpenSSL 3.5. Não há confirmação pública de que o servidor negocie a troca híbrida. O enlace fica em rede privada. | Exigir verificação completa do certificado. Registrar a resposta da Microsoft. |
 | Andar 42 para o Key Vault | Azure | Não medido. | Medir com a sonda. |
@@ -1634,7 +1634,8 @@ Este registro substitui as dúvidas que a v1.0 espalhava pelo texto. Cada item e
 | O mecanismo de fluxos tem uma primeira versão desde o início. | Definição tipada, execução, simulação e visualização em P0. Edição visual em P1. |
 | A camada de fluxo usa uma biblioteca de mercado, o LangGraph. | Sem interpretador próprio. A prova técnica decide só a camada durável. |
 | O código inicial é portado da Kirya, capacidade por capacidade. | Plano de porte na seção de reuso, com os modelos da plataforma extraídos primeiro. |
-| Frontend e backend rodam em um Web App do Azure App Service. | O fluxo de implantação do Core é portado como está. Os workers ficam em D-22. |
+| Frontend e backend rodam em um Web App do Azure App Service. | O fluxo de implantação do Core é portado como está. |
+| Os workers rodam em um segundo Web App no mesmo plano, com a mesma imagem. Temporizadores em tabela do PostgreSQL, vigiados pelo Azure Monitor. | Ver [Topologia de referência no Azure](#p17). |
 | A criptografia pós-quântica vale desde o início. | Módulo de criptografia da Kirya portado em FC0, regras e enlaces a medir na seção própria. |
 | Avisos por push do Google Workspace entram na primeira entrega. | Seção de eventos e avisos, entrada de eventos na topologia e avisos à equipe pelo Google Chat. |
 | O escritório virtual está na primeira entrega. | Escopo fechado de P0 na seção do escritório virtual. |
@@ -1663,7 +1664,6 @@ Este registro substitui as dúvidas que a v1.0 espalhava pelo texto. Cada item e
 | D-18 | Projeto Google Cloud do tópico Pub/Sub: da Kognita ou de cada cliente. Entrega por push ou por pull. | Projeto da Kognita, um tópico por ambiente, entrega por push. | Engenharia, após a prova | Aviso do Gmail e desenho de vários tenants. |
 | D-19 | Canal de aviso à equipe e autorização para instalar o aplicativo do Chat. | Aplicativo do Google Chat, com e-mail como reserva. | Sócios e TI do escritório | Alertas de prazo e escalonamento. |
 | D-20 | Formas de login a portar da Kirya. | Login Google para as pessoas do escritório. Senha local com segundo fator só para administradores da Kognita. | Produto | Porte do login em FC2. |
-| D-22 | Onde rodam os workers e como os temporizadores são vigiados. | Segundo Web App no mesmo plano, com a mesma imagem. Temporizadores em tabela do PostgreSQL. Alertas no Azure Monitor. | Engenharia e produto | Infraestrutura em FC0 e temporizadores em FC3. |
 | D-21 | Enlaces que continuarem sem troca de chaves pós-quântica após a medição. | Aceitar, registrar no inventário e medir de novo a cada trimestre. | Engenharia e produto | Texto da proposta e respostas a diligências de segurança. |
 
 <a id="p42"></a>

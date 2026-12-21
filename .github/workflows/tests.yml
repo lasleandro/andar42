@@ -1,0 +1,72 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        # The image of the local development database, pinned by digest.
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: ci_superuser
+          POSTGRES_PASSWORD: ci-only-superuser-password
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_superuser" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ENVIRONMENT: development
+      PG_LOCAL_HOST: localhost
+      PG_LOCAL_PORT: "5432"
+      PG_LOCAL_USER: andar42_app
+      PG_LOCAL_PASSWORD: ci-only-app-password
+      ANDAR42_LOCAL_DATABASE: andar42db
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Application role and test database
+        # The application connects as a role that is neither superuser nor exempt from row-level security.
+        env:
+          PGPASSWORD: ci-only-superuser-password
+        run: |
+          psql -h localhost -U ci_superuser -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE andar42_app LOGIN PASSWORD 'ci-only-app-password' NOSUPERUSER NOBYPASSRLS" \
+            -c "CREATE DATABASE andar42db_test OWNER andar42_app"
+      - name: Project environment (conda, OpenSSL 3.5 or later)
+        # Miniconda is preinstalled on GitHub-hosted Ubuntu runners ($CONDA).
+        run: $CONDA/bin/conda env create -q -f environment.yml
+      - name: TLS stack of the interpreter and the database driver
+        run: $CONDA/bin/conda run -n andar42 python scripts/check_runtime_tls_stack.py
+      - name: Dependency audit
+        run: $CONDA/bin/conda run -n andar42 pip-audit
+      - name: Tests
+        run: $CONDA/bin/conda run -n andar42 python -m pytest tests -q -n 3
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm run test:unit
+      - run: npm run build
+      - run: npm audit --omit=dev

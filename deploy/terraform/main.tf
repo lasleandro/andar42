@@ -1,0 +1,170 @@
+# Andar 42 on Azure, one environment per state: a VNet, a private PostgreSQL Flexible Server, a private Key Vault and one
+# App Service plan with the web app (API plus the built SPA) and, when worker_enabled, the worker app. Both apps run the
+# same image; APP_ROLE tells them apart (deploy/startup.sh).
+
+locals {
+  tags          = merge({ application = "andar42", environment = var.environment, managed-by = "opentofu" }, var.tags)
+  vault_name    = var.key_vault_name != "" ? var.key_vault_name : "${var.name_prefix}-kv"
+  postgres_name = "${var.name_prefix}-pg"
+  image         = "${var.image_repository}:${var.initial_image_tag}"
+
+  # The secret the operator writes once (deploy/README.md); the apps read it through a Key Vault reference.
+  pg_password_secret = "pg-app-password"
+
+  # Read by backend/app/config.py. ENVIRONMENT is strict outside development: sslmode below verify-full is refused there.
+  common_settings = {
+    ENVIRONMENT            = var.environment == "production" ? "production" : "staging"
+    HSTS_ENABLED           = "true"
+    CORS_ORIGINS           = "" # the SPA is served by the same origin as the API
+    PG_LOCAL_HOST          = module.postgres.fqdn
+    PG_LOCAL_PORT          = "5432"
+    PG_LOCAL_USER          = var.postgres.app_role
+    PG_LOCAL_PASSWORD      = "@Microsoft.KeyVault(VaultName=${module.keyvault.name};SecretName=${local.pg_password_secret})"
+    ANDAR42_LOCAL_DATABASE = module.postgres.database_name
+    PG_SSLMODE             = "verify-full"
+    OTEL_ENABLED           = "false"
+  }
+}
+
+resource "azurerm_resource_group" "this" {
+  name     = var.resource_group_name
+  location = var.location
+  tags     = local.tags
+}
+
+data "azurerm_container_registry" "this" {
+  name                = var.container_registry.name
+  resource_group_name = var.container_registry.resource_group_name
+}
+
+module "network" {
+  source                       = "./modules/network"
+  name_prefix                  = var.name_prefix
+  location                     = var.location
+  resource_group_name          = azurerm_resource_group.this.name
+  tags                         = local.tags
+  address_space                = var.network.address_space
+  app_subnet_cidr              = var.network.app_subnet_cidr
+  postgres_subnet_cidr         = var.network.postgres_subnet_cidr
+  private_endpoint_subnet_cidr = var.network.private_endpoint_subnet_cidr
+  ops_subnet_cidr              = var.network.ops_subnet_cidr
+}
+
+module "identity" {
+  source              = "./modules/identity"
+  name_prefix         = var.name_prefix
+  location            = var.location
+  resource_group_name = azurerm_resource_group.this.name
+  tags                = local.tags
+  github_repository   = var.github_repository
+  github_environment  = var.environment
+}
+
+module "keyvault" {
+  source                        = "./modules/keyvault"
+  name                          = local.vault_name
+  location                      = var.location
+  resource_group_name           = azurerm_resource_group.this.name
+  tenant_id                     = var.tenant_id
+  tags                          = local.tags
+  private_endpoint_subnet_id    = module.network.private_endpoint_subnet_id
+  private_dns_zone_id           = module.network.keyvault_private_dns_zone_id
+  operator_ip_ranges            = var.key_vault_operator_ip_ranges
+  secrets_user_principal_ids    = { app = module.identity.app.principal_id }
+  secrets_officer_principal_ids = var.key_vault_officer_principal_ids
+}
+
+module "postgres" {
+  source                         = "./modules/postgres"
+  name                           = local.postgres_name
+  location                       = var.location
+  resource_group_name            = azurerm_resource_group.this.name
+  tags                           = local.tags
+  delegated_subnet_id            = module.network.postgres_subnet_id
+  private_dns_zone_id            = module.network.postgres_private_dns_zone_id
+  postgres_version               = var.postgres.version
+  sku_name                       = var.postgres.sku_name
+  storage_mb                     = var.postgres.storage_mb
+  backup_retention_days          = var.postgres.backup_retention_days
+  geo_redundant_backup           = var.postgres.geo_redundant_backup
+  high_availability_mode         = var.postgres.high_availability_mode
+  database_name                  = var.postgres.database_name
+  administrator_login            = var.postgres.administrator_login
+  administrator_password         = var.postgres_admin_password
+  administrator_password_version = var.postgres_admin_password_version
+}
+
+module "plan" {
+  source              = "./modules/app_service_plan"
+  name                = "${var.name_prefix}-plan"
+  resource_group_name = azurerm_resource_group.this.name
+  location            = var.location
+  sku_name            = var.app_service_plan_sku
+  tags                = local.tags
+}
+
+module "web" {
+  source                = "./modules/web_app"
+  name                  = "${var.name_prefix}-web"
+  resource_group_name   = azurerm_resource_group.this.name
+  location              = var.location
+  service_plan_id       = module.plan.id
+  subnet_id             = module.network.app_subnet_id
+  identity              = module.identity.app
+  registry_login_server = data.azurerm_container_registry.this.login_server
+  image                 = local.image
+  # 503 until the database answers and the schema is current: the platform keeps traffic off such an instance.
+  health_check_path = "/health/ready"
+  public_inbound    = true
+  app_settings      = merge(local.common_settings, { APP_ROLE = "web" })
+  tags              = local.tags
+
+  depends_on = [azurerm_role_assignment.app_pulls_images]
+}
+
+# Background workers (D-22): Always On, no public route, health check on liveness. Until FC3 it runs the same API process;
+# deploy/startup.sh will dispatch on APP_ROLE=worker then.
+module "worker" {
+  count                 = var.worker_enabled ? 1 : 0
+  source                = "./modules/web_app"
+  name                  = "${var.name_prefix}-worker"
+  resource_group_name   = azurerm_resource_group.this.name
+  location              = var.location
+  service_plan_id       = module.plan.id
+  subnet_id             = module.network.app_subnet_id
+  identity              = module.identity.app
+  registry_login_server = data.azurerm_container_registry.this.login_server
+  image                 = local.image
+  health_check_path     = "/health/live"
+  public_inbound        = false
+  app_settings          = merge(local.common_settings, { APP_ROLE = "worker" })
+  tags                  = local.tags
+
+  depends_on = [azurerm_role_assignment.app_pulls_images]
+}
+
+# -- Role assignments outside the vault -------------------------------------------------------------------
+resource "azurerm_role_assignment" "app_pulls_images" {
+  scope                = data.azurerm_container_registry.this.id
+  role_definition_name = "AcrPull"
+  principal_id         = module.identity.app.principal_id
+}
+
+resource "azurerm_role_assignment" "deploy_pushes_images" {
+  scope                = data.azurerm_container_registry.this.id
+  role_definition_name = "AcrPush"
+  principal_id         = module.identity.deploy.principal_id
+}
+
+resource "azurerm_role_assignment" "deploy_updates_web" {
+  scope                = module.web.id
+  role_definition_name = "Website Contributor"
+  principal_id         = module.identity.deploy.principal_id
+}
+
+resource "azurerm_role_assignment" "deploy_updates_worker" {
+  count                = var.worker_enabled ? 1 : 0
+  scope                = module.worker[0].id
+  role_definition_name = "Website Contributor"
+  principal_id         = module.identity.deploy.principal_id
+}

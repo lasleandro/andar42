@@ -1,0 +1,32 @@
+# Homologation: the only environment targeted in FC0. Copy to homologation.tfvars and do not commit the copy (no value
+# here is secret, but subscription and tenant ids stay out of the repository). Apply with:
+#   tofu init -backend-config=environments/homologation.backend.hcl
+#   TF_VAR_postgres_admin_password=... tofu apply -var-file=environments/homologation.tfvars
+subscription_id = "00000000-0000-0000-0000-000000000000"
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+location        = "" # D-03: the region is not decided yet
+environment     = "homologation"
+name_prefix     = "andar42-hml"
+
+resource_group_name = "rg-andar42-hml"
+github_repository   = "owner/andar42"
+
+container_registry = {
+  name                = "registryname"
+  resource_group_name = "rg-registry"
+}
+
+app_service_plan_sku = "P0v3"
+worker_enabled       = false # D-22: true from FC3, when the workers exist
+
+postgres = {
+  sku_name   = "B_Standard_B1ms"
+  storage_mb = 32768
+}
+
+# Operators who write the vault's secrets (object ids of users or of a group).
+key_vault_officer_principal_ids = {
+  # operators = "00000000-0000-0000-0000-000000000000"
+}
+# Open the vault firewall to your own address only while you write secrets, then set it back to [].
+key_vault_operator_ip_ranges = []

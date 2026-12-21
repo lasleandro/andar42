@@ -1,0 +1,7 @@
+# Copy to production.backend.hcl and run: tofu init -backend-config=environments/production.backend.hcl
+# A Storage Account with Microsoft Entra authentication only (shared key access disabled); the identity running OpenTofu
+# needs Storage Blob Data Contributor on the container. One key per environment keeps the states apart.
+resource_group_name  = "rg-andar42-tfstate"
+storage_account_name = "standar42tfstate"
+container_name       = "tfstate"
+key                  = "andar42-production.tfstate"
