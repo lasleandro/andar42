@@ -43,3 +43,15 @@ def set_tenant_context(db: Session, tenant_id: int) -> None:
     session or token, never from request input.
     """
     db.execute(text("SELECT set_config('app.tenant_id', :tenant_id, true)"), {"tenant_id": str(int(tenant_id))})
+
+
+def set_user_context(db: Session, user_id: int) -> None:
+    """Bind the current transaction to the signed-in person, so they can read their own memberships in every tenant
+    (to sign in and to switch tenant). Transaction-local, like the tenant."""
+    db.execute(text("SELECT set_config('app.user_id', :user_id, true)"), {"user_id": str(int(user_id))})
+
+
+def set_email_context(db: Session, email: str) -> None:
+    """Bind the current transaction to a verified e-mail address, so sign-in can read the invitations addressed to it
+    in every tenant. Only after the identity provider has verified the address. Transaction-local, like the tenant."""
+    db.execute(text("SELECT set_config('app.user_email', :email, true)"), {"email": email})

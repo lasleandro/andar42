@@ -26,4 +26,10 @@ cryptography and the workers and timers that run on App Service.
   [inventory of copies](COPIED_FROM_KIRYA_2026-12-21.md) records the source revision of each file, what was cut and
   which tests came with it, so a later fix in Kirya can be found and carried over.
 
-A user-level guide (`PLATFORM_GUIDE/`) starts with the first feature the office's team uses.
+## For the people who use it
+
+`PLATFORM_GUIDE/` is written for the office's team, in Portuguese. It starts with
+[how to sign in](PLATFORM_GUIDE/SIGN_IN_GUIDE_PTBR_2026-12-21.md): Google accounts of the office's Workspace,
+invitations, what each refusal notice means, and what signing out ends. The
+[administration guide](PLATFORM_GUIDE/ADMINISTRATION_GUIDE_PTBR_2026-12-21.md) is for the office's administrators: the
+roles and their scopes, inviting people, changing roles, and creating projects and carteiras.

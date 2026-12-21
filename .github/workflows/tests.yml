@@ -32,17 +32,22 @@ jobs:
       PG_LOCAL_PORT: "5432"
       PG_LOCAL_USER: andar42_app
       PG_LOCAL_PASSWORD: ci-only-app-password
+      PG_MIGRATION_USER: andar42_owner
+      PG_MIGRATION_PASSWORD: ci-only-owner-password
       ANDAR42_LOCAL_DATABASE: andar42db
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Application role and test database
-        # The application connects as a role that is neither superuser nor exempt from row-level security.
+      - name: Owner role, application role and test database
+        # Neither role is superuser or exempt from row-level security. The owner runs the migrations; the
+        # application role owns nothing and gets data access from them, as on Azure (deploy/postgres/create_app_role.sql).
         env:
           PGPASSWORD: ci-only-superuser-password
         run: |
           psql -h localhost -U ci_superuser -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE andar42_owner LOGIN PASSWORD 'ci-only-owner-password' NOSUPERUSER NOBYPASSRLS" \
             -c "CREATE ROLE andar42_app LOGIN PASSWORD 'ci-only-app-password' NOSUPERUSER NOBYPASSRLS" \
-            -c "CREATE DATABASE andar42db_test OWNER andar42_app"
+            -c "CREATE DATABASE andar42db_test OWNER andar42_owner" \
+            -c "GRANT CONNECT ON DATABASE andar42db_test TO andar42_app"
       - name: Project environment (conda, OpenSSL 3.5 or later)
         # Miniconda is preinstalled on GitHub-hosted Ubuntu runners ($CONDA).
         run: $CONDA/bin/conda env create -q -f environment.yml

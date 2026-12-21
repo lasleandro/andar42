@@ -1,0 +1,93 @@
+name: Deploy to Azure Web App
+
+# Builds the image, pushes it to the environment's Azure Container Registry and points the Web Apps at it.
+# Started by hand for one environment; only homologation exists in FC0.
+# Sign-in is OpenID Connect with the environment's deploy identity (deploy/terraform, modules/identity): no client
+# secret, no publish profile, no registry password. The GitHub environment holds these variables, all printed by
+# `tofu output github_environment_variables`:
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_REGISTRY_NAME, AZURE_WEBAPP_NAME,
+#   AZURE_WORKER_APP_NAME (empty while the worker is disabled), AZURE_WEBAPP_URL (host name only).
+# Rolling back is running this workflow again on an older ref; schema migrations are forward-only, so an older
+# image runs only against a schema it accepts (/health/ready accepts a newer revision).
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options: [homologation]
+      ref:
+        description: 'Branch, tag or commit to deploy'
+        required: true
+        type: string
+
+# One deploy per environment at a time, never cancel one in progress.
+concurrency:
+  group: deploy-azure-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  IMAGE_REPOSITORY: andar42
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ vars.AZURE_WEBAPP_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+
+      - id: image
+        run: echo "ref=${{ vars.AZURE_REGISTRY_NAME }}.azurecr.io/${IMAGE_REPOSITORY}:$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to the registry
+        run: az acr login --name "${{ vars.AZURE_REGISTRY_NAME }}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The Dockerfile runs scripts/check_runtime_tls_stack.py: an image below OpenSSL 3.5 never reaches the registry.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.image.outputs.ref }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          images: ${{ steps.image.outputs.ref }}
+
+      - if: ${{ vars.AZURE_WORKER_APP_NAME != '' }}
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: ${{ vars.AZURE_WORKER_APP_NAME }}
+          images: ${{ steps.image.outputs.ref }}
+
+      # Ready means the new container answered, the database is reachable over verify-full TLS and the schema is current.
+      - name: Wait until the web app is ready
+        run: |
+          url="https://${{ vars.AZURE_WEBAPP_URL }}/health/ready"
+          for attempt in $(seq 1 40); do
+            status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$url" || true)"
+            echo "attempt ${attempt}: ${status}"
+            [ "$status" = "200" ] && exit 0
+            sleep 15
+          done
+          echo "::error::${url} did not answer 200 within 10 minutes"
+          exit 1

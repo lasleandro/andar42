@@ -5,8 +5,11 @@ import App from './App'
 import { LocaleProvider } from './locale'
 import { ToastProvider } from './ui/ToastContext'
 
+/** Answers the readiness probe with `body`; every other request (the session) as signed out. */
 function answerHealth(status: number, body: unknown) {
-  const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status }))
+  const fetchMock = vi.fn(async (path: string) => path === '/health/ready'
+    ? new Response(JSON.stringify(body), { status })
+    : new Response(JSON.stringify({ detail: { code: 'AUTH_REQUIRED' } }), { status: 401 }))
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -63,8 +66,8 @@ describe('platform status card', () => {
     expect(screen.getByText('Verificando…')).toBeTruthy()
     expect(await screen.findByText('Pronta')).toBeTruthy()
     expect(screen.getByText('A plataforma está pronta para uso.')).toBeTruthy()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0]).toEqual(['/health/ready', expect.objectContaining({ credentials: 'include' })])
+    const healthCalls = fetchMock.mock.calls.filter(([path]) => path === '/health/ready')
+    expect(healthCalls).toEqual([['/health/ready', expect.objectContaining({ credentials: 'include' })]])
   })
 
   it.each([

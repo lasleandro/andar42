@@ -26,3 +26,7 @@ network = {
 
 key_vault_officer_principal_ids = {}
 key_vault_operator_ip_ranges    = []
+
+# The address people open; register <public_origin>/api/v1/auth/google/callback in the Google OAuth client.
+public_origin    = "https://andar42-dev.example.com"
+google_client_id = ""

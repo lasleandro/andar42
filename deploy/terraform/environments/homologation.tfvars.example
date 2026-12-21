@@ -30,3 +30,7 @@ key_vault_officer_principal_ids = {
 }
 # Open the vault firewall to your own address only while you write secrets, then set it back to [].
 key_vault_operator_ip_ranges = []
+
+# The address people open; register <public_origin>/api/v1/auth/google/callback in the Google OAuth client.
+public_origin    = "https://andar42-homologation.example.com"
+google_client_id = ""

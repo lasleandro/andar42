@@ -1,4 +1,5 @@
 import { Building2 } from 'lucide-react'
+import SessionMenu from './auth/SessionMenu'
 import LanguageSwitcher from './LanguageSwitcher'
 import { useLocale } from './localeContext'
 import { message } from './messages'
@@ -19,6 +20,7 @@ export default function AppHeader({ title }: { title: string }) {
         </div>
         <div className="topbar-actions">
           <LanguageSwitcher />
+          <SessionMenu />
         </div>
       </div>
     </header>

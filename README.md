@@ -18,17 +18,30 @@ Requirements: conda, Node.js 22, and a PostgreSQL 16 server (the team uses a loc
    or later, which the product requires (see the [cryptographic inventory](docs/CRYPTO_INVENTORY_2026-12-21.md)).
    Check with `conda run -n andar42 python scripts/check_runtime_tls_stack.py`.
 2. **Settings.** Copy `.env.example` to `.env` and fill in the database values. Every server and database parameter
-   is read from there.
-3. **Database.** Create a role that is neither superuser nor exempt from row-level security, and two databases
-   owned by it: `andar42db` and `andar42db_test` (the tests rebuild the second one on every run). Then
-   `conda run -n andar42 python -m alembic upgrade head`.
+   is read from there. Also set `JWT_SECRET_KEY` (at least 32 bytes) and `ENCRYPTION_KEY` (32 random bytes,
+   base64url): `python -c "import secrets,base64;print(secrets.token_urlsafe(48));print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`.
+3. **Database.** Create two roles, neither superuser nor exempt from row-level security: an owner role
+   (`PG_MIGRATION_USER`) that owns the databases `andar42db` and `andar42db_test` and runs the migrations, and an
+   application role (`PG_LOCAL_USER`) with only `CONNECT` on both; the migrations grant it data access. The tests
+   rebuild `andar42db_test` on every run. Then `conda run -n andar42 python -m alembic upgrade head`.
 4. **Start.** `conda activate andar42 && python start_server.py` starts the API and the frontend together; Ctrl+C
    stops both. (Avoid `conda run` here: it does not pass Ctrl+C on to the script.) The frontend is at `http://localhost:5142`, the API documentation at `http://127.0.0.1:8042/docs`.
+5. **Sign-in.** Sign-in is with Google only (a Workspace account). Create an OAuth client of type "Web application"
+   in a Google Cloud project, with the redirect URI `http://localhost:5142/api/v1/auth/google/callback`, and put
+   its id and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Then map a tenant to your Workspace domain
+   and invite its first administrator:
+   `python scripts/create_tenant.py --key demo --name "Demo" --domain example.com --admin-email you@example.com`.
+   The administrator joins the first time they sign in with that address.
+
+   To try the platform without a Google client, set `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` (12
+   characters or more) in `.env`. The home page then shows a "Conta de administrador (desenvolvimento)" form; the
+   account is the administrator of the office "Andar 42 (desenvolvimento)", created at its first sign-in. The
+   settings refuse these values outside `ENVIRONMENT=development`.
 
 ## Tests
 
-- Backend: `conda run -n andar42 python -m pytest tests -q`. Tests marked `postgres` use `andar42db_test` and skip
-  when the server cannot be reached.
+- Backend: `conda run -n andar42 python -m pytest tests -q -n 3`. Tests marked `postgres` use `andar42db_test` and
+  skip when the server cannot be reached. Google is faked in the tests; no Google client is needed.
 - Frontend: `npm run test:unit` and `npx tsc -b` in `frontend/`.
 - The `Tests` workflow runs both on every pull request, plus the TLS stack check and the dependency audit.
 
@@ -41,7 +54,7 @@ Requirements: conda, Node.js 22, and a PostgreSQL 16 server (the team uses a loc
 | `frontend/` | The web application (React, TypeScript, Vite, Tailwind). |
 | `scripts/` | Tools decoupled from the application: TLS checks and probes. |
 | `tests/` | Backend tests. |
-| `deploy/` | Azure infrastructure and the container image setup. |
+| `deploy/` | Azure infrastructure (OpenTofu) and the container start script. [deploy/README.md](deploy/README.md) lists the first-deployment steps. |
 | `docs/` | Project document, roadmaps and reference documents. |
 
 Code brought over from Kirya is listed, file by file, in [docs/COPIED_FROM_KIRYA_2026-12-21.md](docs/COPIED_FROM_KIRYA_2026-12-21.md).

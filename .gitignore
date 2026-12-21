@@ -18,3 +18,11 @@ frontend/dist/
 .vscode/
 .idea/
 .DS_Store
+
+# OpenTofu working files and real environment settings (only the *.example files are versioned)
+deploy/terraform/.terraform/
+deploy/terraform/environments/*.tfvars
+deploy/terraform/environments/*.backend.hcl
+
+# Local encrypted secret store (development)
+.secrets/

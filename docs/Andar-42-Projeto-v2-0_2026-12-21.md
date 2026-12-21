@@ -338,7 +338,7 @@ Três lacunas da biblioteca aberta definem o que a prova precisa cobrir:
 
 | Candidato | Vantagem relevante | Custo que permanece | Papel na prova |
 | --- | --- | --- | --- |
-| LangGraph com estado em PostgreSQL e agendador próprio | Nenhum serviço novo. Os workers rodam em um segundo Web App do mesmo plano. | Escrever e testar o agendador e a retomada após queda. | Candidato 1. |
+| LangGraph com estado em PostgreSQL e agendador próprio | Nenhum serviço novo. Os workers rodam em um segundo Web App do mesmo plano. | Escrever e testar o agendador e a retomada após queda. | Escolhido: passou na prova PR1 em 21/12. |
 | LangGraph sobre [Temporal](https://github.com/temporalio/temporal) · MIT | Espera, timers e retomada maduros. O Temporal publica uma extensão para executar grafos LangGraph. | Um serviço a mais para operar (AKS) ou contratar (prévia no Azure, fora do Brasil). Extensão não avaliada. | Candidato 2, se o primeiro falhar em um critério eliminatório. |
 | [DBOS Transact](https://github.com/dbos-inc/dbos-transact-py) · MIT ou [Durable Task Scheduler](https://learn.microsoft.com/azure/durable-task/scheduler/durable-task-scheduler) do Azure | Camada durável pronta, a primeira no próprio PostgreSQL e a segunda como serviço gerenciado. | Combinação com LangGraph a investigar. | Reserva. |
 | [Flowable](https://github.com/flowable/flowable-engine) · Apache 2.0 | BPMN, decisões e tarefas humanas prontas. | Runtime Java, fora da pilha da equipe. Substituiria o LangGraph. | Só se BPMN virar requisito de intercâmbio. |
@@ -353,7 +353,7 @@ O [Conductor OSS](https://github.com/conductor-oss/conductor) saiu da comparaç�
 
 **Como pontuar.** Para opções aprovadas, atribuir 0 a 5 em recuperação e testes (30%), tempo de implementação das tarefas humanas e dos temporizadores (25%), operação e custo no Azure (25%), reuso Kirya (10%) e autonomia de quem modela (10%). Guardar código, horas e falhas do teste. Não houve benchmark nesta etapa.
 
-> **Regra de escolha.** Adotar uma única camada durável no produto. Se o candidato 1 passar nos critérios eliminatórios, ele é o escolhido, por não acrescentar um serviço a operar. A decisão é o item D-02 do [Registro de decisões](#decisoes).
+> **Regra de escolha.** Adotar uma única camada durável no produto. Se o candidato 1 passar nos critérios eliminatórios, ele é o escolhido, por não acrescentar um serviço a operar. A prova PR1 passou em todos os critérios em 21/12/2026, e o candidato 1 foi escolhido; o resultado está em `scripts/proofs/pr1_durable_flow/RESULT.md`.
 
 <a id="p9"></a>
 
@@ -1563,7 +1563,7 @@ A v1.0 calculava o valor para o cliente e não o custo de entregar. Preencher a 
 | --- | --- | --- | --- |
 | Construção do mínimo da plataforma | Kognita | Pessoas e semanas das fases 1 a 3 do [Plano de entrega](#p41), menos a parte específica do escritório. | A estimar ao derivar o roadmap. |
 | Implantação do cliente fundador | Cliente, no setup | Descoberta, modelo de ofícios, conexões, homologação, treinamento e piloto paralelo. | A estimar ao derivar o roadmap. |
-| Infraestrutura fixa no Azure | Kognita, na mensalidade | Hospedagem, banco, cofre, observação e, se for o caso, o motor. Cotar por opção de D-02 e D-03. Somar o tópico Pub/Sub no Google Cloud, de valor pequeno. | A levantar. |
+| Infraestrutura fixa no Azure | Kognita, na mensalidade | Hospedagem, banco, cofre, observação e, se for o caso, o motor. Cotar por região (D-03); a camada durável não acrescenta serviço. Somar o tópico Pub/Sub no Google Cloud, de valor pequeno. | A levantar. |
 | Tokens e páginas no Gemini | Cliente, direto ao Google | Volume mensal de ofícios, páginas por ofício e chamadas por caso, medidos na amostra. | Depende de D-04 e D-09. |
 | Suporte e operação | Kognita, na mensalidade | Horas mensais de acompanhamento, plantão e correções. | A definir com o nível de serviço. |
 | Verificação e avaliação de segurança do Google | Kognita | Só se D-07 confirmar a exigência. | A confirmar. |
@@ -1636,6 +1636,7 @@ Este registro substitui as dúvidas que a v1.0 espalhava pelo texto. Cada item e
 | O código inicial é portado da Kirya, capacidade por capacidade. | Plano de porte na seção de reuso, com os modelos da plataforma extraídos primeiro. |
 | Frontend e backend rodam em um Web App do Azure App Service. | O fluxo de implantação do Core é portado como está. |
 | Os workers rodam em um segundo Web App no mesmo plano, com a mesma imagem. Temporizadores em tabela do PostgreSQL, vigiados pelo Azure Monitor. | Ver [Topologia de referência no Azure](#p17). |
+| A camada durável é o LangGraph com estado em PostgreSQL e tabelas próprias de tarefas, temporizadores e efeitos, sem servidor de fluxo. | A prova PR1 passou em 21/12: retomada após queda do worker, versão antiga terminando no próprio grafo, efeito único e decisão antecipada preservada. |
 | A criptografia pós-quântica vale desde o início. | Módulo de criptografia da Kirya portado em FC0, regras e enlaces a medir na seção própria. |
 | Avisos por push do Google Workspace entram na primeira entrega. | Seção de eventos e avisos, entrada de eventos na topologia e avisos à equipe pelo Google Chat. |
 | O escritório virtual está na primeira entrega. | Escopo fechado de P0 na seção do escritório virtual. |
@@ -1645,7 +1646,6 @@ Este registro substitui as dúvidas que a v1.0 espalhava pelo texto. Cada item e
 | ID | Decisão | Padrão assumido | Quem decide | O que bloqueia |
 | --- | --- | --- | --- | --- |
 | D-01 | Reuso da Kirya por cópia de código ou por dependência de um serviço Kirya em execução. | Cópia de código com inventário. | Produto | Arquitetura de identidade e implantação. |
-| D-02 | Camada durável sob o LangGraph. | Estado em PostgreSQL com agendador próprio, se passar na prova. | Engenharia | Temporizadores, retomada após queda e custo fixo. |
 | D-03 | Região do Azure. | A definir entre Brazil South e a região atual da Kirya. | Engenharia e produto | Infraestrutura como código e contrato de dados. |
 | D-04 | Credencial Gemini: chave da Gemini API ou Vertex AI em projeto do cliente. Modelos e região. | Suportar chave da Gemini API primeiro. | TI do escritório | Provedor Gemini e estimativa de gasto do cliente. |
 | D-05 | Assistente de IA usado pelo escritório e se ele aceita servidor MCP personalizado. | Gemini Enterprise. | TI do escritório | Registro do cliente e prova de MCP. |

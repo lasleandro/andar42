@@ -1,0 +1,21 @@
+{
+  "auth.signIn": "Entrar com Google",
+  "auth.signOut": "Sair",
+  "auth.signOutFailed": "Não foi possível sair. Tente de novo.",
+  "auth.notice.title": "Não foi possível entrar",
+  "auth.notice.notInvited": "Sua conta Google ainda não foi convidada para este escritório. Peça um convite a um administrador.",
+  "auth.notice.noTenant": "O domínio da sua conta Google não está cadastrado no Andar 42. Use a conta do seu escritório.",
+  "auth.notice.inactive": "Seu acesso está desativado. Fale com um administrador do escritório.",
+  "auth.notice.identityConflict": "Este e-mail já está ligado a outra conta Google. Fale com um administrador.",
+  "auth.notice.unavailable": "A entrada com Google ainda não está configurada neste ambiente.",
+  "auth.notice.failed": "Não foi possível concluir a entrada. Tente de novo.",
+  "auth.notice.dismiss": "Fechar aviso",
+  "auth.tenant.label": "Escritório",
+  "auth.tenant.switchFailed": "Não foi possível trocar de escritório. Tente de novo.",
+  "auth.local.title": "Conta de administrador (desenvolvimento)",
+  "auth.local.description": "Só neste ambiente de desenvolvimento: entre com o e-mail e a senha do arquivo .env.",
+  "auth.local.email": "E-mail",
+  "auth.local.password": "Senha",
+  "auth.local.submit": "Entrar",
+  "auth.local.failed": "E-mail ou senha incorretos."
+}

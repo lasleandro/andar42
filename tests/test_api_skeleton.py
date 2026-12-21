@@ -13,7 +13,9 @@ from backend.app.services import readiness
 def make_settings(**overrides) -> Settings:
     # No frontend bundle: these tests are about the API alone, whether or not frontend/dist has been built.
     values = {"pg_local_user": "u", "pg_local_password": "p", "environment": "development",
-              "frontend_dist": "/nonexistent-andar42-bundle", **overrides}
+              "frontend_dist": "/nonexistent-andar42-bundle", "jwt_secret_key": "s" * 48, "encryption_key": "A" * 43,
+              "cookie_secure": True, "secret_store_provider": "azure_key_vault", "azure_key_vault_uri": "https://vault.test/",
+              **overrides}
     return Settings(_env_file=None, **values)
 
 
@@ -94,6 +96,27 @@ def test_settings_sslmode_defaults_by_environment(environment, configured, expec
 def test_settings_weak_sslmode_outside_development_is_refused():
     with pytest.raises(ValueError, match="sslmode"):  # pydantic wraps the policy's SslmodeRefused
         make_settings(environment="production", pg_sslmode="prefer")
+
+
+@pytest.mark.parametrize("override, refusal", [
+    ({"jwt_secret_key": "s" * 31}, "JWT_SECRET_KEY must be at least 32 bytes"),
+    ({"jwt_previous_secret_key": "p" * 31}, "JWT_PREVIOUS_SECRET_KEY must be at least 32 bytes"),
+    ({"jwt_secret_key": "@Microsoft.KeyVault(VaultName=v;SecretName=jwt-secret-key)"}, "unresolved Key Vault reference"),
+    ({"encryption_key": ""}, "ENCRYPTION_KEY must be the base64url of 32 bytes"),
+    ({"encryption_key": "A" * 22}, "ENCRYPTION_KEY must be the base64url of 32 bytes"),
+    ({"cookie_secure": False}, "COOKIE_SECURE must be true"),
+    ({"secret_store_provider": "local_encrypted"}, "SECRET_STORE_PROVIDER must be azure_key_vault"),
+    ({"platform_admin_email": "a@b.test", "platform_admin_password": "p" * 16}, "PLATFORM_ADMIN_PASSWORD is for development only"),
+], ids=["short-secret", "short-previous-secret", "unresolved-reference", "no-key", "short-key", "plain-http-cookies",
+        "local-secret-store", "development-admin"])
+def test_settings_outside_development_refuse_weak_session_settings(override, refusal):
+    with pytest.raises(ValueError, match=refusal):
+        make_settings(environment="production", **override)
+
+
+def test_settings_development_admin_needs_an_address_and_a_long_password():
+    with pytest.raises(ValueError, match="at least 12 characters"):
+        make_settings(platform_admin_email="a@b.test", platform_admin_password="short")
 
 
 def test_settings_database_url_never_shows_the_password():

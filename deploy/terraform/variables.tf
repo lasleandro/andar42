@@ -96,6 +96,12 @@ variable "key_vault_name" {
   default     = ""
 }
 
+variable "tenant_key_vault_name" {
+  description = "Vault of the tenants' secrets (3-24 chars, globally unique). Empty: <name_prefix>-tkv."
+  type        = string
+  default     = ""
+}
+
 variable "key_vault_operator_ip_ranges" {
   description = "Public CIDRs allowed through the vault firewall while an operator writes secrets. Keep it empty otherwise."
   type        = list(string)
@@ -119,8 +125,10 @@ variable "postgres" {
     high_availability_mode = optional(string)
     database_name          = optional(string, "andar42db")
     administrator_login    = optional(string, "andar42admin")
-    # Login role of the application, created by deploy/postgres/create_app_role.sql (NOSUPERUSER NOBYPASSRLS).
+    # Login role of the application, created by deploy/postgres/create_app_role.sql (NOSUPERUSER NOBYPASSRLS). Owns nothing.
     app_role = optional(string, "andar42_app")
+    # Owner of the database and its tables; used only by the migrations at the web app's start.
+    owner_role = optional(string, "andar42_owner")
   })
   default = {}
 }
@@ -137,4 +145,19 @@ variable "postgres_admin_password_version" {
   description = "Increase together with a new postgres_admin_password to rotate it."
   type        = number
   default     = 1
+}
+
+variable "public_origin" {
+  description = "The HTTPS origin people open (custom domain, or the web app's default host name), without a trailing slash. Sign-in returns here."
+  type        = string
+  validation {
+    condition     = can(regex("^https://[a-z0-9.-]+(:[0-9]+)?$", var.public_origin))
+    error_message = "public_origin must be https://host, without a path or a trailing slash."
+  }
+}
+
+variable "google_client_id" {
+  description = "Client id of the platform's Google OAuth client (not a secret). Empty: sign-in answers that it is not configured."
+  type        = string
+  default     = ""
 }

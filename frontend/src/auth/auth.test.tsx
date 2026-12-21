@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import App from '../App'
+import { LocaleProvider } from '../locale'
+import { ToastProvider } from '../ui/ToastContext'
+import { reloadPage } from '../services/navigation'
+
+vi.mock('../services/navigation', () => ({ reloadPage: vi.fn() }))
+
+const SESSION = { user: { id: 1, email: 'socia@escritorio.test' }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles: ['tenant_admin'] }
+
+function json(status: number, body: unknown = {}) {
+  return new Response(status === 204 ? null : JSON.stringify(body), { status })
+}
+
+const TWO_OFFICES = [{ id: 3, display_name: 'Escritório Modelo', current: true }, { id: 4, display_name: 'Outro Escritório', current: false }]
+
+/** A server where the session answers `session` (null: signed out), the office list `tenants`, sign-out
+ * `logoutStatus` and the office switch `switchStatus`. */
+function stubServer(session: unknown, logoutStatus = 204, tenants: unknown[] = [], switchStatus = 200, localStatus = 404) {
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/v1/auth/local') return init?.method === 'POST' ? json(localStatus === 404 ? 404 : localStatus) : json(localStatus === 404 ? 404 : 200, { enabled: true })
+    if (path === '/api/v1/auth/session') return session ? json(200, session) : json(401)
+    if (path === '/api/v1/auth/tenants') return json(200, { data: tenants })
+    if (path === '/api/v1/auth/tenant') return json(switchStatus, SESSION)
+    if (path === '/api/v1/auth/refresh') return json(401)
+    if (path === '/api/v1/auth/logout') return json(logoutStatus)
+    return json(200, { status: 'ready' })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function renderApp() {
+  return render(<LocaleProvider><ToastProvider><App /></ToastProvider></LocaleProvider>)
+}
+
+beforeEach(() => { window.localStorage.clear(); window.history.replaceState(null, '', '/') })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.mocked(reloadPage).mockClear(); document.cookie = 'csrf_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT' })
+
+describe('session menu', () => {
+  it('offers Google sign-in when no one is signed in', async () => {
+    stubServer(null)
+    renderApp()
+    const link = await screen.findByRole('link', { name: 'Entrar com Google' })
+    expect(link.getAttribute('href')).toBe('/api/v1/auth/google/start')
+  })
+
+  it('shows the office and the address of the signed-in person', async () => {
+    stubServer(SESSION)
+    renderApp()
+    expect(await screen.findByText('Escritório Modelo')).toBeTruthy()
+    expect(screen.getByText('socia@escritorio.test')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Entrar com Google' })).toBeNull()
+  })
+
+  it('signs out with the CSRF token and offers sign-in again', async () => {
+    document.cookie = 'csrf_token=abc123'
+    const fetchMock = stubServer(SESSION)
+    renderApp()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair' }))
+    expect(await screen.findByRole('link', { name: 'Entrar com Google' })).toBeTruthy()
+    const [, init] = fetchMock.mock.calls.find(([path]) => path === '/api/v1/auth/logout')!
+    expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe('abc123')
+  })
+
+  it('keeps the session and tells the person when sign-out fails', async () => {
+    stubServer(SESSION, 500)
+    renderApp()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair' }))
+    expect(await screen.findByText('Não foi possível sair. Tente de novo.')).toBeTruthy()
+    expect(screen.getByText('Escritório Modelo')).toBeTruthy()
+  })
+})
+
+describe('office switcher', () => {
+  it('is not offered to a person with one office', async () => {
+    stubServer(SESSION, 204, [TWO_OFFICES[0]])
+    renderApp()
+    expect(await screen.findByText('Escritório Modelo')).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'Escritório' })).toBeNull()
+  })
+
+  it('switches office with the CSRF token and reloads the page', async () => {
+    document.cookie = 'csrf_token=abc123'
+    const fetchMock = stubServer(SESSION, 204, TWO_OFFICES)
+    renderApp()
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Escritório' }), { target: { value: '4' } })
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1))
+    const [, init] = fetchMock.mock.calls.find(([path]) => path === '/api/v1/auth/tenant')!
+    expect(init?.body).toBe(JSON.stringify({ tenant_id: 4 }))
+    expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe('abc123')
+  })
+
+  it('stays and tells the person when the switch fails', async () => {
+    stubServer(SESSION, 204, TWO_OFFICES, 403)
+    renderApp()
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Escritório' }), { target: { value: '4' } })
+    expect(await screen.findByText('Não foi possível trocar de escritório. Tente de novo.')).toBeTruthy()
+    expect(reloadPage).not.toHaveBeenCalled()
+  })
+})
+
+describe('development administrator sign-in', () => {
+  it('is offered only where the server enables it and no one is signed in', async () => {
+    stubServer(SESSION, 204, [], 200, 204)
+    renderApp()
+    expect(await screen.findByText('Escritório Modelo')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Conta de administrador (desenvolvimento)' })).toBeNull()
+  })
+
+  it('signs in with the e-mail and password and reloads the page', async () => {
+    const fetchMock = stubServer(null, 204, [], 200, 204)
+    renderApp()
+    fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'admin@andar42.local' } })
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'a-long-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1))
+    const [, init] = fetchMock.mock.calls.find(([path, request]) => path === '/api/v1/auth/local' && request?.method === 'POST')!
+    expect(JSON.parse(init!.body as string)).toEqual({ email: 'admin@andar42.local', password: 'a-long-password' })
+  })
+
+  it('says so when the password is wrong', async () => {
+    stubServer(null, 204, [], 200, 401)
+    renderApp()
+    fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'admin@andar42.local' } })
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'wrong-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha incorretos.')
+    expect(reloadPage).not.toHaveBeenCalled()
+  })
+})
+
+describe('sign-in notice', () => {
+  it.each([
+    ['not_invited', 'Sua conta Google ainda não foi convidada para este escritório. Peça um convite a um administrador.'],
+    ['no_tenant', 'O domínio da sua conta Google não está cadastrado no Andar 42. Use a conta do seu escritório.'],
+    ['something_else', 'Não foi possível concluir a entrada. Tente de novo.'],
+  ])('explains the refusal %s and takes it out of the address', async (reason, text) => {
+    window.history.replaceState(null, '', `/?signin=${reason}`)
+    stubServer(null)
+    renderApp()
+    expect(screen.getByRole('alert').textContent).toContain(text)
+    expect(window.location.search).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar aviso' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+})

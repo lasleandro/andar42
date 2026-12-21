@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import error_codes
+from .api import audit, auth, invitations, members, projects
 from .config import Settings, get_settings
+from .core.access import public
 from .error_responses import error_body
 from .log_redaction import redact_path, redact_target
 from .observability import setup_tracing
+from .services.request_context import resolve_client_address, set_request_origin
 from .spa_static import SpaStaticFiles
 
 logger = logging.getLogger(__name__)
@@ -70,6 +73,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def contain_errors_and_set_security_headers(request: Request, call_next):
+        # Who is calling, from where: read by the audit trail for every event this request writes.
+        set_request_origin(resolve_client_address(request.client.host if request.client else None,
+                                                  request.headers.get("x-forwarded-for")),
+                           request.headers.get("user-agent"))
         try:
             response = await call_next(request)
         except Exception:
@@ -86,12 +93,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.setdefault("Content-Security-Policy", APP_SHELL_CSP if html else DATA_CSP)
         return response
 
-    @app.get("/health/live")
+    @app.get("/health/live", dependencies=[Depends(public)])
     async def health_live() -> dict:
         """Liveness: the process serves requests. Public by design; no dependency is consulted."""
         return {"status": "alive"}
 
-    @app.get("/health/ready")
+    @app.get("/health/ready", dependencies=[Depends(public)])
     def health_ready():
         """Readiness: the database answers and the schema is at this build's revision. Public by design;
         the answer carries a fixed reason code and nothing else."""
@@ -102,6 +109,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if reason is not None:
             return JSONResponse(status_code=503, content={"status": "unavailable", "reason": reason})
         return {"status": "ready"}
+
+    app.include_router(auth.router)
+    app.include_router(audit.router)
+    app.include_router(invitations.router)
+    app.include_router(members.router)
+    app.include_router(projects.router)
 
     bundle = settings.frontend_bundle
     if bundle is not None:

@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from urllib.parse import unquote_plus
 
-#: Callbacks whose whole query (authorization code and state) is redacted. The sign-in port adds its callback here.
-SENSITIVE_QUERY_PATHS: frozenset[str] = frozenset()
+#: Callbacks whose whole query (authorization code and state) is redacted.
+SENSITIVE_QUERY_PATHS: frozenset[str] = frozenset({"/api/v1/auth/google/callback"})
 
 _INVITATION_PATH = re.compile(r"^(/api/invitations/)[^/?#]+")
 

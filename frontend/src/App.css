@@ -28,3 +28,25 @@
 .tenant-field { display: flex; flex-direction: column; gap: 6px; color: var(--color-ink-muted); font-size: .78rem; }
 .tenant-input { min-width: 0; padding: 9px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; }
 .tenant-input:focus { border-color: var(--color-focus); outline: 2px solid color-mix(in srgb, var(--color-focus) 25%, transparent); }
+
+.session-menu { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.session-identity { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; text-align: right; }
+.session-identity strong { overflow: hidden; color: var(--color-ink); font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+.session-identity span { overflow: hidden; color: var(--color-ink-muted); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+.session-button { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; font-size: .82rem; font-weight: 700; text-decoration: none; }
+.session-button.is-primary { border-color: var(--color-accent); color: var(--color-on-accent); background: var(--color-accent); }
+.session-button:hover { filter: brightness(.97); }
+.session-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.tenant-switcher { max-width: 220px; padding: 2px 4px; border: 1px solid transparent; border-radius: 8px; color: var(--color-ink); background: transparent; font: inherit; font-size: .82rem; font-weight: 700; text-align: right; cursor: pointer; }
+.tenant-switcher:hover { border-color: var(--color-line); }
+.tenant-switcher:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-line); border-radius: var(--radius-control); color: var(--color-ink); background: var(--color-surface); font: inherit; font-size: .85rem; font-weight: 700; }
+.btn.is-primary { border-color: var(--color-accent); color: var(--color-on-accent); background: var(--color-accent); }
+.btn:hover:not(:disabled) { filter: brightness(.97); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.grant-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; color: var(--color-accent); background: color-mix(in srgb, var(--color-mint) 55%, transparent); font-size: .8rem; font-weight: 600; }
+.grant-chip button { display: flex; padding: 3px; border: 0; border-radius: 999px; color: inherit; background: transparent; }
+.grant-chip button:hover { background: color-mix(in srgb, var(--color-accent) 15%, transparent); }
+.grant-chip button:focus-visible { outline: 2px solid var(--color-focus); }

@@ -32,10 +32,13 @@ found on disk; these rules were read from Kirya's roadmap and code.
 
 | Use | Where | Algorithm | Quantum exposure | Notes |
 | --- | --- | --- | --- | --- |
-| Encrypted fields (credentials, tokens of the tenant) | `core/crypto/envelope.py`, `tenant.py` | AES-256-GCM, key from HKDF-SHA-256 | Resists (256-bit symmetric) | No encrypted field exists yet; the first ones come with the secret store in FC2. |
+| Encrypted fields (credentials, tokens of the tenant) | `core/crypto/envelope.py`, `tenant.py` | AES-256-GCM, key from HKDF-SHA-256 | Resists (256-bit symmetric) | No encrypted database field exists yet. |
+| Local secret store (development only) | `services/connector_secrets.py` through `core/crypto/envelope.py` | AES-256-GCM, purpose `secret.store` | Resists | One sealed file, `.secrets/` (ignored by git and the image). Outside development the settings require Azure Key Vault. |
+| Tenant secrets on Azure (BYOK keys) | Key Vault `<prefix>-tkv` | Key Vault's own encryption at rest | Resists (AES-256) | A vault apart from the platform's: the app may write it, and only reads the platform vault. |
+| Google sign-in flow cookie (state, nonce, PKCE verifier) | `services/google_signin.py` through `core/crypto/envelope.py` | AES-256-GCM, purpose `google.flow` | Resists | Lives at most 10 minutes. The key is `ENCRYPTION_KEY` (`services/app_keyring.py`), a Key Vault reference on Azure, until the secret store keyring replaces it. |
 | Master keys | `core/crypto/keyring.py` | 256-bit secrets in Azure Key Vault | Resists | Key Vault has no ML-KEM or ML-DSA key types; none is needed. |
-| Session tokens issued by Andar 42 | `core/crypto/jwk.py` | HS256 | Resists | Only `HS256` may be signed (`SIGNING_JWS_ALGORITHMS`). Sign-in comes in FC2. |
-| Google ID tokens | `core/crypto/jwk.py` (verify) | RS256, Google's | Classical, owned by Google | Accepted list in `FEDERATED_ID_TOKEN_ALGORITHMS`. |
+| Session tokens issued by Andar 42 | `services/sessions.py` through `core/crypto/jwk.py` | HS256, secret of at least 32 bytes | Resists | Only `HS256` may be signed (`SIGNING_JWS_ALGORITHMS`). Settings refuse a shorter secret outside development. Every token names its key (`kid`) so the secret can be rotated. |
+| Google ID tokens | `services/google_signin.py`, `federated_jwks.py`, through `core/crypto/jwk.py` (verify) | RS256, Google's | Classical, owned by Google | Accepted list in `FEDERATED_ID_TOKEN_ALGORITHMS`. Keys fetched from Google's fixed key URL over TLS (measured above). The nonce is sent as a SHA-256 digest. |
 | Passwords and recovery codes | `core/crypto/passwords.py` | bcrypt | Resists | Only Kognita administrators may have a local password (D-20). |
 | Keyed digests and comparisons | `core/crypto/tokens.py` | HMAC-SHA-256 | Resists | |
 | CSRF double submit | `services/csrf.py` | Constant-time comparison | Not applicable | |

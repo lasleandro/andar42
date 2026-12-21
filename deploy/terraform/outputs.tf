@@ -53,3 +53,7 @@ output "github_environment_variables" {
     AZURE_WEBAPP_URL      = module.web.default_hostname
   }
 }
+
+output "tenant_key_vault_name" {
+  value = module.tenant_keyvault.name
+}

@@ -3,13 +3,19 @@
 # same image; APP_ROLE tells them apart (deploy/startup.sh).
 
 locals {
-  tags          = merge({ application = "andar42", environment = var.environment, managed-by = "opentofu" }, var.tags)
-  vault_name    = var.key_vault_name != "" ? var.key_vault_name : "${var.name_prefix}-kv"
-  postgres_name = "${var.name_prefix}-pg"
-  image         = "${var.image_repository}:${var.initial_image_tag}"
+  tags       = merge({ application = "andar42", environment = var.environment, managed-by = "opentofu" }, var.tags)
+  vault_name = var.key_vault_name != "" ? var.key_vault_name : "${var.name_prefix}-kv"
+  # Tenant secrets (BYOK keys) in a vault of their own: the app writes there, and only reads the platform vault above.
+  tenant_vault_name = var.tenant_key_vault_name != "" ? var.tenant_key_vault_name : "${var.name_prefix}-tkv"
+  postgres_name     = "${var.name_prefix}-pg"
+  image             = "${var.image_repository}:${var.initial_image_tag}"
 
-  # The secret the operator writes once (deploy/README.md); the apps read it through a Key Vault reference.
-  pg_password_secret = "pg-app-password"
+  # The secrets the operator writes once (deploy/README.md); the apps read them through Key Vault references.
+  pg_password_secret       = "pg-app-password"
+  pg_owner_password_secret = "pg-owner-password"
+  jwt_secret               = "jwt-secret-key"
+  encryption_key_secret    = "encryption-key"
+  google_secret            = "google-client-secret"
 
   # Read by backend/app/config.py. ENVIRONMENT is strict outside development: sslmode below verify-full is refused there.
   common_settings = {
@@ -23,6 +29,18 @@ locals {
     ANDAR42_LOCAL_DATABASE = module.postgres.database_name
     PG_SSLMODE             = "verify-full"
     OTEL_ENABLED           = "false"
+    # Sign-in. An unresolved Key Vault reference stops startup (config.py), so a missing secret cannot weaken it.
+    FRONTEND_URL         = var.public_origin
+    COOKIE_SECURE        = "true"
+    JWT_SECRET_KEY       = "@Microsoft.KeyVault(VaultName=${module.keyvault.name};SecretName=${local.jwt_secret})"
+    ENCRYPTION_KEY       = "@Microsoft.KeyVault(VaultName=${module.keyvault.name};SecretName=${local.encryption_key_secret})"
+    GOOGLE_CLIENT_ID     = var.google_client_id
+    GOOGLE_CLIENT_SECRET = "@Microsoft.KeyVault(VaultName=${module.keyvault.name};SecretName=${local.google_secret})"
+    GOOGLE_REDIRECT_URL  = "${var.public_origin}/api/v1/auth/google/callback"
+    # Tenant secrets (backend/app/services/connector_secrets.py), through the app's managed identity.
+    SECRET_STORE_PROVIDER                      = "azure_key_vault"
+    AZURE_KEY_VAULT_URI                        = module.tenant_keyvault.uri
+    AZURE_KEY_VAULT_MANAGED_IDENTITY_CLIENT_ID = module.identity.app.client_id
   }
 }
 
@@ -74,6 +92,20 @@ module "keyvault" {
   secrets_officer_principal_ids = var.key_vault_officer_principal_ids
 }
 
+module "tenant_keyvault" {
+  source                        = "./modules/keyvault"
+  name                          = local.tenant_vault_name
+  location                      = var.location
+  resource_group_name           = azurerm_resource_group.this.name
+  tenant_id                     = var.tenant_id
+  tags                          = local.tags
+  private_endpoint_subnet_id    = module.network.private_endpoint_subnet_id
+  private_dns_zone_id           = module.network.keyvault_private_dns_zone_id
+  operator_ip_ranges            = []
+  secrets_user_principal_ids    = {}
+  secrets_officer_principal_ids = { app = module.identity.app.principal_id }
+}
+
 module "postgres" {
   source                         = "./modules/postgres"
   name                           = local.postgres_name
@@ -116,8 +148,13 @@ module "web" {
   # 503 until the database answers and the schema is current: the platform keeps traffic off such an instance.
   health_check_path = "/health/ready"
   public_inbound    = true
-  app_settings      = merge(local.common_settings, { APP_ROLE = "web" })
-  tags              = local.tags
+  # Only the web app migrates (deploy/startup.sh), so only it holds the owner role's credentials.
+  app_settings = merge(local.common_settings, {
+    APP_ROLE              = "web"
+    PG_MIGRATION_USER     = var.postgres.owner_role
+    PG_MIGRATION_PASSWORD = "@Microsoft.KeyVault(VaultName=${module.keyvault.name};SecretName=${local.pg_owner_password_secret})"
+  })
+  tags = local.tags
 
   depends_on = [azurerm_role_assignment.app_pulls_images]
 }

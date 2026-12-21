@@ -1,0 +1,21 @@
+{
+  "auth.signIn": "Sign in with Google",
+  "auth.signOut": "Sign out",
+  "auth.signOutFailed": "Sign-out did not complete. Please try again.",
+  "auth.notice.title": "Could not sign in",
+  "auth.notice.notInvited": "Your Google account has not been invited to this office yet. Ask an administrator for an invitation.",
+  "auth.notice.noTenant": "Your Google account's domain is not registered in Andar 42. Use your office account.",
+  "auth.notice.inactive": "Your access is deactivated. Contact an administrator of your office.",
+  "auth.notice.identityConflict": "This e-mail address is already linked to another Google account. Contact an administrator.",
+  "auth.notice.unavailable": "Sign-in with Google is not configured in this environment yet.",
+  "auth.notice.failed": "Sign-in could not be completed. Please try again.",
+  "auth.notice.dismiss": "Dismiss notice",
+  "auth.tenant.label": "Office",
+  "auth.tenant.switchFailed": "Could not switch office. Please try again.",
+  "auth.local.title": "Administrator account (development)",
+  "auth.local.description": "In this development environment only: sign in with the e-mail and password of the .env file.",
+  "auth.local.email": "E-mail",
+  "auth.local.password": "Password",
+  "auth.local.submit": "Sign in",
+  "auth.local.failed": "Wrong e-mail or password."
+}

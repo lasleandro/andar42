@@ -428,6 +428,23 @@ re-estimated.
 The parts every later phase stands on. No ofício yet. Sign-in, the audit write side, the secret store and the
 members screens are ports (§4.2); row-level security, tenant switching, project and carteira are new.
 
+**Progress on 2026-12-21.**
+- Step 1 is done.
+- Step 2 is done for Google, with two parts still open:
+  - The invitation e-mail is not built yet. An invitation is redeemed when the invited address signs in with Google, which proves the address, so no token travels.
+  - Local passwords wait for D-20.
+  - Invitations from any tenant are redeemed, not only from the tenant of the account's own domain.
+  - `scripts/create_tenant.py` maps a tenant to its Workspace domain and invites the first administrator.
+- Step 3 is done.
+- Step 4 has its guard and its route-walking test. Project and carteira scopes come with the first routes that use them.
+- Step 5 is done. The reader (`/api/v1/audit/events`) is open to tenant administrators only. Auditors are scoped to a project, and events do not carry their project until cases arrive in FC3.
+- Step 6 is done. Tenant secrets are kept in a Key Vault of their own, which the app may write; the platform vault stays read-only to it. `services/tenant_secrets.py` keeps only references in the database.
+- Step 7 is done. Every creation route requires an `Idempotency-Key`; a retry replays the first answer, including a concurrent retry.
+- Step 8 is built, with two parts open:
+  - The administration page (`/admin`) covers members and their roles, invitations, and projects from the template with their carteiras.
+  - The walkthrough on homologation waits for the Azure deploy.
+  - The invitation e-mail is still not sent; the administrator tells the person.
+
 1. **Tenant, project, carteira, membership.** Project and carteira added to the models extracted in FC0.
    Composite keys that include the tenant, row-level security policies, an application role without ownership
    of the tables. Kirya has no row-level security, so this is new work.
@@ -709,7 +726,7 @@ Numbers are those of the decision register in the project document.
 | --- | --- | --- |
 | FC0 ends | D-03 Azure region (the host and the workers are decided: §4.5). | Engineering and product |
 | FC1 starts | D-01 Reuse by copying code (assumed). | Product |
-| FC1 ends | D-02 Durable layer under LangGraph. D-18 Pub/Sub project and delivery. D-21 Links left without hybrid key exchange after measurement: accept and record, or change the route. | Engineering; product for D-21 |
+| FC1 ends | D-18 Pub/Sub project and delivery. (D-02 closed on 2026-12-21: PR1 passed, candidate 1.) D-21 Links left without hybrid key exchange after measurement: accept and record, or change the route. | Engineering; product for D-21 |
 | FC2 starts | D-20 Sign-in methods to port. Assumed: Google OIDC for the office's people; local password with a second factor only for Kognita's administrators. | Product |
 | FC4 starts | D-06 Mailboxes in scope. D-09 Kind and volume of ofícios. D-10 Carteiras. Spreadsheet columns. | The office |
 | FC5 starts | D-04 Gemini credential. D-11 Deadline rules. D-12 Destination of the providência. D-19 Alert channel. D-16 Document reading. | The office; engineering for D-16 |
