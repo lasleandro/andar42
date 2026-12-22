@@ -54,6 +54,9 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* The scrollbar's place is always kept, so the header does not shift sideways between a page that scrolls and one
+     that does not (the office's room). */
+  html { scrollbar-gutter: stable; }
   body { min-width: 320px; min-height: 100vh; }
 
   button { cursor: pointer; }

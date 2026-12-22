@@ -11,7 +11,12 @@ export const TENANT_WIDE_ROLES: Role[] = ['tenant_admin', 'settings_admin']
 
 export type GrantInput = { role: Role; project_id: number | null; carteira_id: number | null; function_key: string | null }
 export type Grant = GrantInput & { id: number }
-export type Member = { id: number; user_id: number; email: string; status: 'active' | 'inactive'; is_me: boolean; grants: Grant[] }
+/** Who a person or an agent is in the office (roadmap TP4): keys of the office's lists. It describes; it never authorizes. */
+export type Profile = { profession: string | null; seniority: string | null }
+export type ProfileEntry = { key?: string; name: string }
+/** The office's lists of professions and seniorities (roadmap TP3). */
+export type TeamProfile = { professions: ProfileEntry[]; seniorities: ProfileEntry[] }
+export type Member = Profile & { id: number; user_id: number; email: string; status: 'active' | 'inactive'; is_me: boolean; grants: Grant[] }
 export type Invitation = { id: number; email: string; grants: GrantInput[]; status: string; expires_at: string }
 export type Carteira = { id: number; project_id: number; name: string }
 export type Project = { id: number; project_key: string; name: string; template_key: string; carteiras: Carteira[] }
@@ -34,6 +39,9 @@ export const setMemberStatus = (membershipId: number, status: Member['status']) 
 export const addGrant = (membershipId: number, grant: GrantInput, key: string) =>
   writeJson<Grant>(`/api/v1/members/${membershipId}/grants`, 'POST', grant, key)
 export const removeGrant = (grantId: number) => writeJson(`/api/v1/access-grants/${grantId}`, 'DELETE')
+/** Seat a person at another station of the office room (roadmap OR3): `to` is the station's function or role. */
+export const moveSeat = (grantId: number, to: string, key: string) =>
+  writeJson<Grant>(`/api/v1/access-grants/${grantId}/function`, 'PUT', { to }, key)
 
 export const createInvitation = (email: string, grants: GrantInput[], key: string) =>
   writeJson<Invitation>('/api/v1/invitations', 'POST', { email, grants }, key)
@@ -59,14 +67,8 @@ export const setModelKey = (apiKey: string, model: string) =>
 export const checkModelKey = () => writeJson<ModelCredential & { outcome: string }>('/api/v1/model-credential/checks', 'POST')
 export const removeModelKey = () => writeJson('/api/v1/model-credential', 'DELETE')
 
-/** An AI assistant the platform knows, and whether this tenant allows it (MCP, roadmap FC6 step 4). */
-export type AiClient = { client_id: string; client_name: string; allowed: boolean }
-export const listAiClients = () => readList<AiClient>('/api/v1/ai-clients')
-export const setAiClientAllowed = (clientId: string, allowed: boolean) =>
-  writeJson<AiClient[]>(`/api/v1/ai-clients/${encodeURIComponent(clientId)}`, 'PUT', { allowed })
-
 /** A desk of a project: its key (fixed), the name the office gave it, and the template's. */
-export type Desk = { key: string; title: string; template_title: string }
+export type Desk = { key: string; title: string; template_title: string; agent: (Profile & { name: string }) | null }
 
 export const listDesks = (projectId: number) => readList<Desk>(`/api/v1/projects/${projectId}/desks`)
 export const renameDesk = (projectId: number, deskKey: string, name: string) =>
@@ -134,7 +136,8 @@ export type RoleTask = {
   node: string; title: string; desk: { key: string; title: string; agent: Agent | null } | null
   decisions: { key: string; effects: RoleEffect[] }[]
 }
-export type ProjectFunction = { key: string; access_role: boolean; tasks: RoleTask[]; people: RoleHolder[] }
+/** `agents`: the agents of the function's station in the office room, who work beside its holders. */
+export type ProjectFunction = { key: string; access_role: boolean; tasks: RoleTask[]; people: RoleHolder[]; agents: (Agent & { key: string })[] }
 export type RoleCatalogue = { access_roles: AccessRole[]; projects: { id: number; name: string; functions: ProjectFunction[] }[] }
 
 export async function getRoles(): Promise<RoleCatalogue> {
@@ -142,3 +145,14 @@ export async function getRoles(): Promise<RoleCatalogue> {
   if (!response.ok) throw new Error(`GET roles answered ${response.status}`)
   return (await response.json() as { data: RoleCatalogue }).data
 }
+
+export async function getTeamProfile(): Promise<TeamProfile> {
+  const response = await apiFetch('/api/v1/team-profile')
+  if (!response.ok) throw new Error(`GET /api/v1/team-profile answered ${response.status}`)
+  return (await response.json() as { data: TeamProfile }).data
+}
+export const saveTeamProfile = (lists: TeamProfile) => writeJson<TeamProfile>('/api/v1/team-profile', 'PUT', lists)
+export const setMemberProfile = (membershipId: number, profile: Profile) =>
+  writeJson<Profile>(`/api/v1/members/${membershipId}/profile`, 'PUT', profile)
+export const setAgentProfile = (projectId: number, deskKey: string, profile: Profile) =>
+  writeJson<Profile>(`/api/v1/projects/${projectId}/agents/${encodeURIComponent(deskKey)}/profile`, 'PUT', profile)

@@ -46,12 +46,33 @@ export type MessageParameters = {
   "panel.case.nextStep": { "task": MessageValue; "desk": MessageValue }
   "admin.trail.case": { "id": MessageValue }
   "admin.connectors.assistants": { "count": MessageValue }
-  "panel.network.total": { "count": MessageValue }
-  "panel.network.edge": { "from": MessageValue; "to": MessageValue; "count": MessageValue }
-  "panel.network.edgeApproval": { "from": MessageValue; "to": MessageValue; "count": MessageValue }
   "panel.network.handoff": { "from": MessageValue; "to": MessageValue }
   "panel.network.byPerson": { "name": MessageValue }
   "panel.network.byAgent": { "name": MessageValue }
+  "panel.network.actions": { "count": MessageValue }
+  "panel.network.queue": { "count": MessageValue }
+  "panel.network.group": { "count": MessageValue }
+  "panel.network.task.decided": { "count": MessageValue }
+  "panel.network.task.open": { "count": MessageValue }
+  "panel.network.task.more": { "title": MessageValue; "count": MessageValue }
+  "panel.network.touch.count": { "verb": MessageValue; "count": MessageValue }
+  "panel.network.touch.failed": { "count": MessageValue }
+  "panel.network.handoffCount": { "count": MessageValue }
+  "panel.network.hidden": { "count": MessageValue }
+  "panel.network.place": { "system": MessageValue; "place": MessageValue }
+  "panel.network.words.task": { "person": MessageValue; "title": MessageValue; "summary": MessageValue }
+  "panel.network.words.write": { "place": MessageValue; "count": MessageValue }
+  "panel.network.words.read": { "place": MessageValue; "count": MessageValue }
+  "panel.network.words.failed": { "text": MessageValue; "count": MessageValue }
+  "panel.network.words.arrival": { "place": MessageValue; "count": MessageValue }
+  "panel.network.words.queue": { "count": MessageValue }
+  "panel.network.words.handoff": { "count": MessageValue; "to": MessageValue }
+  "panel.network.words.handoffApproval": { "count": MessageValue; "to": MessageValue }
+  "panel.network.panel.label": { "name": MessageValue }
+  "panel.network.panel.open": { "count": MessageValue }
+  "panel.network.panel.queue": { "count": MessageValue }
+  "panel.network.panel.count": { "text": MessageValue; "count": MessageValue }
+  "panel.network.following": { "code": MessageValue }
   "admin.platform.suspendOf": { "name": MessageValue }
   "admin.platform.resumeOf": { "name": MessageValue }
   "admin.roles.functions": { "project": MessageValue }
@@ -61,6 +82,83 @@ export type MessageParameters = {
   "admin.roles.diagram": { "role": MessageValue }
   "admin.roles.atDesk": { "desk": MessageValue }
   "admin.roles.after": { "decision": MessageValue }
+  "panel.office.room.nearStep": { "desk": MessageValue }
+  "panel.office.seat.person": { "name": MessageValue; "station": MessageValue }
+  "panel.office.seat.agent": { "name": MessageValue; "kind": MessageValue; "station": MessageValue }
+  "panel.office.seat.station": { "station": MessageValue }
+  "panel.office.seat.openDesk": { "desk": MessageValue }
+  "panel.office.move.what": { "name": MessageValue; "from": MessageValue; "to": MessageValue; "project": MessageValue }
+  "panel.office.move.after": { "from": MessageValue; "to": MessageValue; "name": MessageValue }
+  "panel.office.move.carteira": { "name": MessageValue }
+  "panel.office.move.separation": { "name": MessageValue; "other": MessageValue; "to": MessageValue }
+  "panel.office.move.lastPerson": { "from": MessageValue }
+  "panel.office.move.already": { "name": MessageValue; "to": MessageValue }
+  "panel.office.move.done": { "name": MessageValue; "to": MessageValue }
+  "admin.platform.removeOperator": { "email": MessageValue }
+  "admin.teamProfile.entry": { "list": MessageValue; "position": MessageValue }
+  "admin.teamProfile.remove": { "name": MessageValue }
+  "admin.teamProfile.add": { "list": MessageValue }
+  "admin.profile.profession": { "name": MessageValue }
+  "admin.profile.seniority": { "name": MessageValue }
+  "admin.desks.agent": { "name": MessageValue }
+  "panel.events.new": { "count": MessageValue }
+  "panel.events.sentence.phrase": { "actor": MessageValue; "phrase": MessageValue }
+  "panel.events.sentence.received": { "term": MessageValue; "actor": MessageValue }
+  "panel.events.sentence.routed": { "actor": MessageValue; "task": MessageValue; "to": MessageValue }
+  "panel.events.sentence.assigned": { "task": MessageValue; "to": MessageValue; "reason": MessageValue }
+  "panel.events.sentence.assignedBy": { "actor": MessageValue; "task": MessageValue; "to": MessageValue }
+  "panel.events.sentence.taken": { "actor": MessageValue; "task": MessageValue }
+  "panel.events.sentence.reassigned": { "actor": MessageValue; "task": MessageValue; "to": MessageValue }
+  "panel.events.sentence.released": { "task": MessageValue; "to": MessageValue }
+  "panel.events.sentence.decided": { "actor": MessageValue; "task": MessageValue; "decision": MessageValue }
+  "panel.events.sentence.escalated": { "actor": MessageValue; "to": MessageValue }
+  "panel.events.sentence.generic": { "actor": MessageValue; "verb": MessageValue; "object": MessageValue }
+  "panel.assign.with": { "name": MessageValue }
+  "panel.assign.otherPerson": { "name": MessageValue }
+  "panel.office.room.nearSeat": { "name": MessageValue }
+  "panel.office.encounter.label": { "name": MessageValue }
+  "panel.inbox.buttonUnread": { "count": MessageValue }
+  "panel.inbox.arrived": { "count": MessageValue }
+  "panel.inbox.atDesk": { "agent": MessageValue }
+  "panel.inbox.compose.title": { "name": MessageValue }
+  "panel.inbox.compose.forDesk": { "agent": MessageValue; "station": MessageValue }
+  "panel.inbox.compose.count": { "count": MessageValue; "max": MessageValue }
+  "panel.inbox.compose.sent": { "name": MessageValue }
+  "panel.inbox.compose.forPerson": { "name": MessageValue }
+  "panel.office.activity.noTasks": { "name": MessageValue }
+  "panel.office.activity.desk": { "desk": MessageValue; "tasks": MessageValue; "stalled": MessageValue }
+  "panel.office.area.open": { "station": MessageValue }
+  "panel.office.area.lead": { "station": MessageValue }
+  "panel.office.area.empty": { "station": MessageValue }
+  "panel.office.area.more": { "count": MessageValue }
+  "reports.updated": { "time": MessageValue }
+  "reports.tile.open": { "title": MessageValue }
+  "reports.hours": { "hours": MessageValue }
+  "reports.coverage.deadline_not_yet_due": { "count": MessageValue }
+  "reports.coverage.deadline_revised": { "count": MessageValue }
+  "reports.coverage.project_without_binding": { "count": MessageValue }
+  "reports.coverage.case_without_arrival": { "count": MessageValue }
+  "reports.coverage.task_without_assignment": { "count": MessageValue }
+  "reports.team.open": { "name": MessageValue }
+  "reports.items.title": { "title": MessageValue }
+  "reports.items.count": { "shown": MessageValue; "total": MessageValue }
+  "admin.assistants.peopleCount": { "count": MessageValue }
+  "admin.assistants.toolsOff": { "count": MessageValue }
+  "admin.assistants.allowSwitch": { "assistant": MessageValue }
+  "admin.assistants.ack.title": { "assistant": MessageValue }
+  "admin.assistants.ack.text": { "assistant": MessageValue }
+  "admin.assistants.panel.intro": { "assistant": MessageValue }
+  "admin.assistants.panel.leaves": { "assistant": MessageValue }
+  "admin.assistants.panel.toolSwitch": { "tool": MessageValue }
+  "admin.assistants.panel.people": { "count": MessageValue }
+  "admin.assistants.panel.since": { "date": MessageValue }
+  "admin.assistants.panel.setupPlatform": { "assistant": MessageValue }
+  "admin.assistants.panel.open": { "assistant": MessageValue }
+  "auth.copy.label": { "label": MessageValue }
+  "auth.connected.where": { "date": MessageValue; "tenant": MessageValue }
+  "auth.connected.open": { "client": MessageValue }
+  "panel.health.summary.daily": { "day": MessageValue }
+  "panel.health.summary.weekly": { "day": MessageValue }
 }
 
 export const messageParameterNames = {
@@ -108,12 +206,33 @@ export const messageParameterNames = {
   "panel.case.nextStep": ["task", "desk"],
   "admin.trail.case": ["id"],
   "admin.connectors.assistants": ["count"],
-  "panel.network.total": ["count"],
-  "panel.network.edge": ["from", "to", "count"],
-  "panel.network.edgeApproval": ["from", "to", "count"],
   "panel.network.handoff": ["from", "to"],
   "panel.network.byPerson": ["name"],
   "panel.network.byAgent": ["name"],
+  "panel.network.actions": ["count"],
+  "panel.network.queue": ["count"],
+  "panel.network.group": ["count"],
+  "panel.network.task.decided": ["count"],
+  "panel.network.task.open": ["count"],
+  "panel.network.task.more": ["title", "count"],
+  "panel.network.touch.count": ["verb", "count"],
+  "panel.network.touch.failed": ["count"],
+  "panel.network.handoffCount": ["count"],
+  "panel.network.hidden": ["count"],
+  "panel.network.place": ["system", "place"],
+  "panel.network.words.task": ["person", "title", "summary"],
+  "panel.network.words.write": ["place", "count"],
+  "panel.network.words.read": ["place", "count"],
+  "panel.network.words.failed": ["text", "count"],
+  "panel.network.words.arrival": ["place", "count"],
+  "panel.network.words.queue": ["count"],
+  "panel.network.words.handoff": ["count", "to"],
+  "panel.network.words.handoffApproval": ["count", "to"],
+  "panel.network.panel.label": ["name"],
+  "panel.network.panel.open": ["count"],
+  "panel.network.panel.queue": ["count"],
+  "panel.network.panel.count": ["text", "count"],
+  "panel.network.following": ["code"],
   "admin.platform.suspendOf": ["name"],
   "admin.platform.resumeOf": ["name"],
   "admin.roles.functions": ["project"],
@@ -123,4 +242,81 @@ export const messageParameterNames = {
   "admin.roles.diagram": ["role"],
   "admin.roles.atDesk": ["desk"],
   "admin.roles.after": ["decision"],
+  "panel.office.room.nearStep": ["desk"],
+  "panel.office.seat.person": ["name", "station"],
+  "panel.office.seat.agent": ["name", "kind", "station"],
+  "panel.office.seat.station": ["station"],
+  "panel.office.seat.openDesk": ["desk"],
+  "panel.office.move.what": ["name", "from", "to", "project"],
+  "panel.office.move.after": ["from", "to", "name"],
+  "panel.office.move.carteira": ["name"],
+  "panel.office.move.separation": ["name", "other", "to"],
+  "panel.office.move.lastPerson": ["from"],
+  "panel.office.move.already": ["name", "to"],
+  "panel.office.move.done": ["name", "to"],
+  "admin.platform.removeOperator": ["email"],
+  "admin.teamProfile.entry": ["list", "position"],
+  "admin.teamProfile.remove": ["name"],
+  "admin.teamProfile.add": ["list"],
+  "admin.profile.profession": ["name"],
+  "admin.profile.seniority": ["name"],
+  "admin.desks.agent": ["name"],
+  "panel.events.new": ["count"],
+  "panel.events.sentence.phrase": ["actor", "phrase"],
+  "panel.events.sentence.received": ["term", "actor"],
+  "panel.events.sentence.routed": ["actor", "task", "to"],
+  "panel.events.sentence.assigned": ["task", "to", "reason"],
+  "panel.events.sentence.assignedBy": ["actor", "task", "to"],
+  "panel.events.sentence.taken": ["actor", "task"],
+  "panel.events.sentence.reassigned": ["actor", "task", "to"],
+  "panel.events.sentence.released": ["task", "to"],
+  "panel.events.sentence.decided": ["actor", "task", "decision"],
+  "panel.events.sentence.escalated": ["actor", "to"],
+  "panel.events.sentence.generic": ["actor", "verb", "object"],
+  "panel.assign.with": ["name"],
+  "panel.assign.otherPerson": ["name"],
+  "panel.office.room.nearSeat": ["name"],
+  "panel.office.encounter.label": ["name"],
+  "panel.inbox.buttonUnread": ["count"],
+  "panel.inbox.arrived": ["count"],
+  "panel.inbox.atDesk": ["agent"],
+  "panel.inbox.compose.title": ["name"],
+  "panel.inbox.compose.forDesk": ["agent", "station"],
+  "panel.inbox.compose.count": ["count", "max"],
+  "panel.inbox.compose.sent": ["name"],
+  "panel.inbox.compose.forPerson": ["name"],
+  "panel.office.activity.noTasks": ["name"],
+  "panel.office.activity.desk": ["desk", "tasks", "stalled"],
+  "panel.office.area.open": ["station"],
+  "panel.office.area.lead": ["station"],
+  "panel.office.area.empty": ["station"],
+  "panel.office.area.more": ["count"],
+  "reports.updated": ["time"],
+  "reports.tile.open": ["title"],
+  "reports.hours": ["hours"],
+  "reports.coverage.deadline_not_yet_due": ["count"],
+  "reports.coverage.deadline_revised": ["count"],
+  "reports.coverage.project_without_binding": ["count"],
+  "reports.coverage.case_without_arrival": ["count"],
+  "reports.coverage.task_without_assignment": ["count"],
+  "reports.team.open": ["name"],
+  "reports.items.title": ["title"],
+  "reports.items.count": ["shown", "total"],
+  "admin.assistants.peopleCount": ["count"],
+  "admin.assistants.toolsOff": ["count"],
+  "admin.assistants.allowSwitch": ["assistant"],
+  "admin.assistants.ack.title": ["assistant"],
+  "admin.assistants.ack.text": ["assistant"],
+  "admin.assistants.panel.intro": ["assistant"],
+  "admin.assistants.panel.leaves": ["assistant"],
+  "admin.assistants.panel.toolSwitch": ["tool"],
+  "admin.assistants.panel.people": ["count"],
+  "admin.assistants.panel.since": ["date"],
+  "admin.assistants.panel.setupPlatform": ["assistant"],
+  "admin.assistants.panel.open": ["assistant"],
+  "auth.copy.label": ["label"],
+  "auth.connected.where": ["date", "tenant"],
+  "auth.connected.open": ["client"],
+  "panel.health.summary.daily": ["day"],
+  "panel.health.summary.weekly": ["day"],
 } as const

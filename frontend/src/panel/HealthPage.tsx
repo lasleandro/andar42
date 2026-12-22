@@ -32,6 +32,12 @@ function Causes({ causes, acts }: { causes: string[]; acts: string }) {
 
 const when = (locale: Locale, iso: string | null | undefined) => iso ? formatDateTime(locale, iso) : '-'
 
+function summaryLabel(locale: Locale, period: string): string {
+  const [kind, day] = period.split(':')
+  const formatted = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+  return message(locale, kind === 'daily' ? 'panel.health.summary.daily' : 'panel.health.summary.weekly', { day: formatted })
+}
+
 /** A project's health: each connection, the model key and everything stopped, with its cause and who acts. */
 export default function HealthPage() {
   const { locale } = useLocale()
@@ -122,7 +128,7 @@ export default function HealthPage() {
 
       <section aria-labelledby="health-stopped" className="flex flex-col gap-3">
         <h2 id="health-stopped" className="text-xl font-bold text-ink">{message(locale, 'panel.health.stopped')}</h2>
-        {loaded.runs.length + loaded.alerts.length + loaded.effects.length === 0 &&
+        {loaded.runs.length + loaded.alerts.length + loaded.effects.length + loaded.summaries.length === 0 &&
           <p className="text-ink-muted">{message(locale, 'panel.health.nothingStopped')}</p>}
         <ul className="flex flex-col gap-3">
           {loaded.runs.map(run => <li key={`run-${run.run_id}`} className="flex flex-wrap justify-between gap-3 rounded-control border border-line bg-surface p-4">
@@ -133,6 +139,8 @@ export default function HealthPage() {
             <span className="flex flex-col gap-1">{message(locale, 'panel.health.effect', { run: effect.run_id, capability: labelOr(locale, `panel.capability.${effect.capability}`, effect.capability) })}
               {flowLink(effect.run_id)}</span>
             <Causes causes={effect.causes} acts={effect.acts} /></li>)}
+          {loaded.summaries.map(summary => <li key={`summary-${summary.id}`} className="flex flex-wrap justify-between gap-3 rounded-control border border-line bg-surface p-4">
+            <span>{summaryLabel(locale, summary.period)}</span><Causes causes={summary.causes} acts={summary.acts} /></li>)}
         </ul>
       </section>
     </>}

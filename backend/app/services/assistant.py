@@ -1,13 +1,13 @@
-"""What the customer's AI assistant may read through MCP (roadmap FC6 step 4): four tools, read-only, each answered
-by the same access rules as the web (`projection.py`, `flow_tasks.decidable_tasks`). Nothing here writes, so no
-decision or approval can be made through the assistant; the people decide in the panel.
+"""What the customer's AI assistant reads of the flows and runs through MCP (roadmap FC6 step 4; the person's tasks
+moved to `mcp_adapter/tools/my_work.py` in MR5): read-only, answered by the same access rules as the web
+(`projection.py`, `flow_tasks.decidable_tasks`). Nothing here writes, so no decision or approval can be made through
+the assistant; the people decide in the panel.
 
 The answers carry titles, codes, states and dates, never the text of an entry or a draft.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -19,7 +19,6 @@ from ..flows.definition import FlowDefinition
 from ..models import FlowEffect, FlowRun, FlowTask, FlowVersion, NodeActivation, User
 from . import projection
 
-TOOLS = ("list_workflows", "list_my_tasks", "get_run_status", "explain_execution")
 LIST_LIMIT = 100
 
 
@@ -43,14 +42,6 @@ def list_workflows(db: Session, principal: Principal) -> list[dict[str, Any]]:
                           .order_by(FlowVersion.project_id, FlowVersion.flow_key).limit(LIST_LIMIT))
     return [{"project": projects[v.project_id], "flow": v.flow_key, "version": v.version, "title": v.title,
              "published_at": v.published_at.isoformat()} for v in versions]
-
-
-def list_my_tasks(db: Session, principal: Principal, now: datetime) -> list[dict[str, Any]]:
-    """The person's open tasks, the riskiest first: the panel's queue."""
-    items = projection.projection(db, principal, now)["items"][:LIST_LIMIT]
-    return [{"task_id": i["id"], "run_id": i["run_id"], "title": i["title"], "role": i["role"], "desk": i["desk"],
-             "case": i["case"]["code"] if i["case"] else None, "due_at": i["due_at"], "risk": i["risk"],
-             "simulation": i["simulation"]} for i in items]
 
 
 def _visible_run(db: Session, principal: Principal, run_id: int) -> tuple[FlowRun, FlowDefinition] | None:

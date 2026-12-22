@@ -12,6 +12,7 @@ import {
   type PlatformEvent, type PlatformTenant, type TenantInput,
 } from '../services/platform'
 import { Field } from '../ui/controls'
+import OperatorsCard from './OperatorsCard'
 import { useToast } from '../ui/ToastContext'
 import { Input } from '../components/ui/input'
 import { Timeline, TimelineItem } from '../components/ui/timeline'
@@ -46,8 +47,8 @@ function NewTenant({ onCreated }: { onCreated: () => void }) {
   </form>
 }
 
-/** The platform console (FC7 step 0), for Kognita's operators: the tenants, a new one, suspending and resuming, and
- * the console's own trail. It shows no tenant's data. */
+/** The platform console (FC7 step 0), for Kognita's operators: the tenants, a new one, suspending and resuming, the
+ * platform roles (TP2), and the console's own trail. It shows no tenant's data. */
 export default function PlatformPage() {
   const { locale } = useLocale()
   const { session } = useSession()
@@ -97,6 +98,7 @@ export default function PlatformPage() {
           </TableRow>)}</TableBody>
         </Table>}
     </Card>
+    <OperatorsCard me={session?.user.id ?? 0} onChanged={load} />
     <div className="grid gap-6 lg:grid-cols-2">
       <Card><NewTenant onCreated={load} /></Card>
       <Card className="gap-3">

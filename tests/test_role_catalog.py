@@ -88,5 +88,8 @@ def test_role_catalog_api_explains_the_roles_to_the_settings_only(api_client, ma
     triage = next(t for t in functions["controladoria"]["tasks"] if t["node"] == "triage")
     assert triage["desk"]["key"] == "recepcao" and [d["key"] for d in triage["decisions"]] == ["existing", "new", "discard"]
     assert [p["user_id"] for p in functions["controladoria"]["people"]] == [ana_id]
+    # The agents of the function's station work beside its holders (office room OR4).
+    assert [a["name"] for a in functions["controladoria"]["agents"]] == ["Triador", "Arquivista", "Leitor"]
+    assert [(a["name"], a["kind"]) for a in functions["external_approver"]["agents"]] == [("Mensageiro", "rules")]
 
     assert api_client.get("/api/v1/roles", headers=ana).status_code == 403

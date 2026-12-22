@@ -1,11 +1,16 @@
 import { Button } from '../components/ui/button'
 import { useEffect, useState } from 'react'
-import { Building2, ChevronDown } from 'lucide-react'
+import { Building2, ChevronDown, Settings } from 'lucide-react'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
 import { reloadPage } from '../services/navigation'
 import { listTenants, switchTenant, type TenantChoice } from '../services/session'
 import { useToast } from '../ui/ToastContext'
+import { configures } from './roles'
 
 /** The offices of this person; empty until read, or when the list cannot be read. */
 export function useTenants(): TenantChoice[] {
@@ -36,23 +41,37 @@ export function useTenantSwitch(): { switching: boolean; switchTo: (tenantId: nu
   return { switching, switchTo }
 }
 
-/** Office selector, shown only to a person with more than one office. A switch reloads the page. */
-export default function TenantSwitcher({ currentName }: { currentName: string }) {
+/** The office's menu, on its name in the header: the person's other offices, to switch to one (the page reloads), and
+ * the office's settings for those who configure it. Only the name when there is neither. */
+export default function OfficeMenu({ currentName, roles }: { currentName: string; roles: string[] }) {
   const { locale } = useLocale()
   const tenants = useTenants()
   const { switching, switchTo } = useTenantSwitch()
+  const switches = tenants.length > 1
+  const settings = configures(roles)
 
-  if (tenants.length < 2) return <strong>{currentName}</strong>
+  if (!switches && !settings) return <strong>{currentName}</strong>
   const current = tenants.find(tenant => tenant.current)
-  return <span className="relative inline-flex items-center gap-1.5 rounded-full border border-accent bg-mint-soft px-2.5 py-1 text-accent focus-within:ring-2 focus-within:ring-focus/30 hover:brightness-[.97]">
-    <Building2 size={15} aria-hidden="true" />
-    <select className="max-w-[220px] cursor-pointer appearance-none border-0 bg-transparent p-0 text-xs font-bold text-ink outline-none"
-      aria-label={message(locale, 'auth.tenant.label')} disabled={switching} value={current?.id ?? ''}
-      onChange={event => void switchTo(Number(event.target.value))}>
-      {tenants.map(tenant => <option key={tenant.id} value={tenant.id}>{tenant.display_name}</option>)}
-    </select>
-    <ChevronDown size={15} aria-hidden="true" />
-  </span>
+  return <DropdownMenu>
+    <DropdownMenuTrigger disabled={switching}
+      className="inline-flex max-w-[260px] items-center gap-1.5 rounded-full border border-accent bg-mint-soft px-2.5 py-1 text-xs font-bold text-ink outline-none hover:brightness-[.97] focus-visible:ring-2 focus-visible:ring-focus/30">
+      <Building2 size={15} aria-hidden="true" className="flex-none text-accent" />
+      <span className="truncate">{currentName}</span>
+      <ChevronDown size={15} aria-hidden="true" className="flex-none text-accent" />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start" className="w-64">
+      {switches && <>
+        <DropdownMenuLabel>{message(locale, 'auth.tenant.switch')}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={String(current?.id ?? '')} onValueChange={value => void switchTo(Number(value))}>
+          {tenants.map(tenant => <DropdownMenuRadioItem key={tenant.id} value={String(tenant.id)}>{tenant.display_name}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </>}
+      {switches && settings && <DropdownMenuSeparator />}
+      {settings && <DropdownMenuItem asChild>
+        <a href="/settings"><Settings size={16} aria-hidden="true" />{message(locale, 'admin.nav')}</a>
+      </DropdownMenuItem>}
+    </DropdownMenuContent>
+  </DropdownMenu>
 }
 
 /** The person's other offices, each a button that switches to it: shown where the current office has nothing. */

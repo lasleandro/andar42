@@ -21,8 +21,10 @@ from .. import error_codes
 from ..core.access import Principal
 from ..core.crypto.tokens import content_digest
 from ..flows.definition import HumanTask
-from ..models import AccessGrant, FlowRun, FlowTask, FlowWakeup, TenantMembership, User
+from ..models import AccessGrant, FlowRun, FlowTask, FlowWakeup, NodeActivation, TenantMembership, User
+from . import assignment
 from .audit import record_event
+from .office_events import SYSTEM, member, node_actor, record_office_event, run_scope
 
 
 class TaskRefused(Exception):
@@ -40,13 +42,29 @@ def open_task(db: Session, run: FlowRun, node: str, visit: int, spec: HumanTask,
     the task's `bound_digest` covers them, so the person decides on that exact content."""
     now = datetime.now(timezone.utc)
     content_digests = content_digests or {}
-    db.execute(insert(FlowTask).values(
+    opened = db.scalar(insert(FlowTask).values(
         tenant_id=run.tenant_id, run_id=run.id, node=node, visit=visit, title=spec.title or node, role=spec.role,
         decisions=list(spec.decisions), bound=bound, bound_digest=content_digest({"bound": bound, "content": content_digests}),
         separate_from=list(spec.separate_from), content_digests=content_digests, due_at=now + spec.due,
         status="open", created_at=now,
-    ).on_conflict_do_nothing(constraint="uq_flow_tasks_visit"))
-    return db.query(FlowTask).filter(FlowTask.run_id == run.id, FlowTask.node == node, FlowTask.visit == visit).one()
+    ).on_conflict_do_nothing(constraint="uq_flow_tasks_visit").returning(FlowTask.id))
+    task = db.query(FlowTask).filter(FlowTask.run_id == run.id, FlowTask.node == node, FlowTask.visit == visit).one()
+    if opened is not None:
+        _routed_event(db, run, task)
+        assignment.assign_on_open(db, run, task)
+    return task
+
+
+def _routed_event(db: Session, run: FlowRun, task: FlowTask) -> None:
+    """The office's event of a task opened (roadmap EV1 step 3): the agent of the desk the run came from routed it
+    to the task's function; at the start of a run, the platform itself."""
+    scope = run_scope(db, run)
+    before = (db.query(NodeActivation.node).filter(NodeActivation.run_id == run.id, NodeActivation.node != task.node)
+              .order_by(NodeActivation.id.desc()).first())
+    actor = node_actor(scope.template_key, before.node) if before else SYSTEM
+    record_office_event(db, tenant_id=run.tenant_id, **scope.fields(), actor=actor, verb="routed", object_type="task",
+                        object_id=task.id, task_id=task.id, node=task.node, to_role=task.role,
+                        details=scope.details(task.visit))
 
 
 def _grant_covers(principal: Principal):
@@ -91,8 +109,8 @@ def decide(db: Session, principal: Principal, task_id: int, decision: str, seen_
     """Decide a task, queue the run's wake-up and write the trail event; the caller commits.
 
     None when the task does not exist for this person. `TaskRefused` when it is not open, when the decision is not
-    one it offers, when its values changed since the person saw them, or when the person decided a task this one
-    is kept apart from."""
+    one it offers, when its values changed since the person saw them, when the person decided a task this one is kept
+    apart from, or when it is assigned to someone else. An unassigned task is taken by whoever decides it (EV2)."""
     task = decidable_tasks(db, principal).filter(FlowTask.id == task_id).with_for_update(of=FlowTask).one_or_none()
     if task is None:
         return None
@@ -104,10 +122,18 @@ def decide(db: Session, principal: Principal, task_id: int, decision: str, seen_
         raise TaskRefused(error_codes.TASK_STALE)
     if _decided_one_to_keep_apart(db, principal, task):
         raise TaskRefused(error_codes.TASK_SEPARATION_OF_DUTIES)
+    if task.assignee_user_id is None:
+        assignment.take_for_decision(db, principal, task)
+    elif task.assignee_user_id != principal.user_id:
+        raise TaskRefused(error_codes.TASK_ASSIGNED_TO_OTHER)
     task.status, task.decision = "decided", decision
     task.decided_by, task.decided_at = principal.user_id, datetime.now(timezone.utc)
     db.add(FlowWakeup(tenant_id=task.tenant_id, run_id=task.run_id, reason="decision"))
-    record_event(db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id, action="task.decided",
-                 resource_type="task", resource_id=task.id, cause=f"run:{task.run_id}",
-                 details={"node": task.node, "visit": task.visit, "decision": decision})
+    audit = record_event(db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id, action="task.decided",
+                         resource_type="task", resource_id=task.id, cause=f"run:{task.run_id}",
+                         details={"node": task.node, "visit": task.visit, "decision": decision})
+    scope = run_scope(db, db.get(FlowRun, task.run_id))
+    record_office_event(db, tenant_id=principal.tenant_id, **scope.fields(), actor=member(principal.user_id),
+                        verb="decided", object_type="task", object_id=task.id, task_id=task.id, node=task.node,
+                        outcome=decision, to_role=task.role, details=scope.details(task.visit), audit_event=audit)
     return task

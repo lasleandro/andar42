@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Building2, ChevronRight, Settings, type LucideIcon } from 'lucide-react'
+import { Building2, ChevronRight, Server, Settings, type LucideIcon } from 'lucide-react'
+import type { StartArea } from '../auth/roles'
 import { cn } from '../lib/utils'
 import { useLocale } from '../localeContext'
 import { message, type MessageKey } from '../messages'
 import { getOfficeProjects, type OfficeProject } from '../services/panel'
 
-type Choice = { href: string; title: MessageKey; description: MessageKey; Icon: LucideIcon; tone: string }
+type Choice = { href: StartArea; title: MessageKey; description: MessageKey; Icon: LucideIcon; tone: string }
 const CHOICES: Choice[] = [
   { href: '/settings', title: 'admin.nav', description: 'home.choose.settings', Icon: Settings, tone: 'bg-mint-soft text-accent' },
   { href: '/office', title: 'panel.office.nav', description: 'home.choose.office', Icon: Building2, tone: 'bg-peach text-warning' },
+  { href: '/platform', title: 'admin.platform.nav', description: 'home.choose.platform', Icon: Server, tone: 'bg-sky text-accent-secondary' },
 ]
 const CARD = 'group relative flex min-h-56 flex-col justify-between gap-6 rounded-panel border border-line bg-surface p-8 shadow-sm transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0'
 
-/** The office administrator's start: the office's settings, or its work. With more than one project, the office's
- * card lists them, each opening its own office. */
-export default function ChooserPage({ office }: { office: string }) {
+/** The start of a person with more than one area: the office's settings, its work, the platform's settings, each one
+ * the person's roles open. With more than one project, the office's card lists them, each opening its own office. */
+export default function ChooserPage({ office, areas }: { office: string; areas: StartArea[] }) {
   const { locale } = useLocale()
   const [projects, setProjects] = useState<OfficeProject[]>([])
   useEffect(() => { getOfficeProjects().then(setProjects, () => setProjects([])) }, [])
@@ -24,8 +26,8 @@ export default function ChooserPage({ office }: { office: string }) {
       <p className="text-sm font-bold text-accent">{office}</p>
       <h1 className="mt-1 text-4xl font-extrabold tracking-tight text-navy">{message(locale, 'home.choose.title')}</h1>
     </div>
-    <div className="grid gap-6 md:grid-cols-2">
-      {CHOICES.map(({ href, title, description, Icon, tone }) => {
+    <div className={cn('grid gap-6 md:grid-cols-2', areas.length > 2 && 'xl:grid-cols-3')}>
+      {CHOICES.filter(choice => areas.includes(choice.href)).map(({ href, title, description, Icon, tone }) => {
         const listed = href === '/office' && projects.length > 1
         return <div key={href} className={cn(CARD, 'has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-focus')}>
           <span aria-hidden="true" className={`flex size-16 items-center justify-center rounded-panel ${tone}`}><Icon size={32} /></span>

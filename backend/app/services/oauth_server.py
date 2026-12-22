@@ -1,10 +1,11 @@
 """The OAuth server's rules (roadmap FC6 step 4), reduced from Kirya Core's `services/oauth_server.py`.
 
-What is kept: pre-registered public clients with PKCE, a pending request decided on a consent page by a signed-in
-person, a single-use code bound to the tenant they chose by signing in, short access tokens and rotating refresh
-tokens (reusing a rotated one revokes the family), and the tenant's list of allowed clients, checked at consent and
-again on every call. What is cut: dynamic and metadata-document clients, confidential clients, MFA policy, external
-applications, per-host redirect exceptions. The one scope reads.
+What is kept: pre-registered public clients with PKCE, an office's own confidential client (its secret is checked at
+`/token` by `oauth_routes`), a pending request decided on a consent page by a signed-in person, a single-use code bound
+to the tenant they chose by signing in, short access tokens and rotating refresh tokens (reusing a rotated one revokes
+the family), and the tenant's policy (`ai_client_policy.is_client_allowed`), checked at consent, at exchange and
+refresh, and on every call. What is cut: dynamic and metadata-document clients, MFA policy, external applications,
+per-host redirect exceptions. The one scope reads.
 
 The SDK checks the protocol (PKCE, redirect matching, error shapes); `mcp_adapter/oauth_provider.py` translates.
 """
@@ -24,7 +25,8 @@ from sqlalchemy.orm import Session
 
 from ..core.access import Principal
 from ..core.database import tenant_transaction
-from ..models import OAuthAuthorization, OAuthClient, OAuthToken, TenantAiClient
+from ..models import OAuthAuthorization, OAuthClient, OAuthToken
+from .ai_client_policy import is_client_allowed
 from .audit import record_event
 
 SCOPE = "andar42:read"
@@ -80,37 +82,6 @@ def get_client(db: Session, client_id: str) -> OAuthClient | None:
                                                 OAuthClient.status == "active")).one_or_none()
 
 
-def is_allowed(db: Session, client_id: str) -> bool:
-    """Whether the session's tenant allows the client."""
-    return db.scalar(select(TenantAiClient.id).where(TenantAiClient.client_id == client_id)) is not None
-
-
-def clients_of_tenant(db: Session) -> list[dict]:
-    """Every active client of the platform, and whether the session's tenant allows it."""
-    allowed = set(db.scalars(select(TenantAiClient.client_id)))
-    clients = db.scalars(select(OAuthClient).where(OAuthClient.status == "active").order_by(OAuthClient.client_name))
-    return [{"client_id": c.client_id, "client_name": c.client_name, "allowed": c.client_id in allowed} for c in clients]
-
-
-def set_allowed(db: Session, principal: Principal, client_id: str, allowed: bool, now: datetime) -> bool:
-    """Allow a client in the tenant, or stop allowing it, which revokes its tokens there. False: no such client."""
-    if get_client(db, client_id) is None:
-        return False
-    current = db.scalars(select(TenantAiClient).where(TenantAiClient.client_id == client_id)).one_or_none()
-    if allowed == (current is not None):
-        return True
-    if allowed:
-        db.add(TenantAiClient(tenant_id=principal.tenant_id, client_id=client_id, allowed_by=principal.user_id))
-    else:
-        db.delete(current)
-        db.execute(update(OAuthToken).where(OAuthToken.client_id == client_id, OAuthToken.revoked_at.is_(None))
-                   .values(revoked_at=now))
-    record_event(db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id,
-                 action="oauth.client_allowed" if allowed else "oauth.client_disallowed", resource_type="oauth_client",
-                 resource_id=client_id, details={})
-    return True
-
-
 # ── Authorization ────────────────────────────────────────────────────────────
 
 
@@ -148,7 +119,7 @@ def decide(db: Session, principal: Principal, request: OAuthAuthorization, appro
            now: datetime) -> str:
     """The person's decision, in the tenant of their session. Returns where to send the browser back to the client.
     A client the tenant does not allow is refused before anything is recorded."""
-    if approve and not is_allowed(db, request.client_id):
+    if approve and not is_client_allowed(db, principal.tenant_id, request.client_id):
         raise OAuthServerError("client_not_allowed", "The tenant does not allow this assistant")
     request.tenant_id, request.user_id, request.decided_at = principal.tenant_id, principal.user_id, now
     record_event(db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id,
@@ -212,7 +183,7 @@ def exchange_code(sessions: Sessions, client_id: str, code: str, access_minutes:
     now = _now()
     with tenant_transaction(sessions, tenant_id) as db:
         request = _code_request(db, client_id, code, now, lock=True)
-        if request is None:
+        if request is None or not is_client_allowed(db, tenant_id, client_id):
             raise OAuthServerError("invalid_grant", "The authorization code is not valid")
         request.status = "exchanged"
         return _issue(db, tenant_id=tenant_id, user_id=request.user_id, client_id=client_id, scopes=request.scopes,
@@ -257,7 +228,7 @@ def exchange_refresh(sessions: Sessions, client_id: str, token: str, access_minu
                                                   OAuthToken.client_id == client_id).with_for_update()).one_or_none()
         if row is None or row.revoked_at is not None or aware(row.expires_at) <= now:
             raise OAuthServerError("invalid_grant", "The refresh token is not valid")
-        if row.rotated_at is not None or not is_allowed(db, client_id):
+        if row.rotated_at is not None or not is_client_allowed(db, tenant_id, client_id):
             _revoke_family(db, row.family_id, now)
             db.commit()
             raise OAuthServerError("invalid_grant", "The refresh token is not valid")
@@ -277,7 +248,7 @@ def access_owner(sessions: Sessions, token: str) -> TokenOwner | None:
                                                   OAuthToken.kind == "access")).one_or_none()
         if row is None or row.revoked_at is not None or aware(row.expires_at) <= _now():
             return None
-        if get_client(db, row.client_id) is None or not is_allowed(db, row.client_id):
+        if get_client(db, row.client_id) is None or not is_client_allowed(db, tenant_id, row.client_id):
             return None
         return TokenOwner(row.tenant_id, row.user_id, row.client_id, tuple(row.scopes.split()), aware(row.expires_at))
 

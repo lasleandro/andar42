@@ -19,9 +19,10 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-#: Rows the application writes and never changes or removes: the trail (append-only) and published flow versions
-#: (a correction is a new version). A table is skipped until the migration that creates it has run.
-WRITE_ONCE_TABLES = ("audit_events", "flow_versions")
+#: Rows the application writes and never changes or removes: the trail and the office's events (append-only) and
+#: published flow versions (a correction is a new version). A table is skipped until the migration that creates it
+#: has run.
+WRITE_ONCE_TABLES = ("audit_events", "office_events", "flow_versions")
 #: The ways across tenants (migrations 5c4912d44206, c657137c47cd and ab8932c0299d), executable by the application
 #: role only.
 WORKER_FUNCTIONS = ("flow_fire_due_timers(integer)", "flow_claim_wakeup(text, integer, integer)", "flow_queue_lag()",

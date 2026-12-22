@@ -2,7 +2,8 @@
 
 Per connection: its state, the last successful call, the earliest expiry of its notification channels, the last
 notification and the oldest one still pending. Then the tenant's model key, the runs stopped on a step, the alerts
-that could not be delivered and the sends whose outcome is unknown. Each problem carries a `cause` (a code the
+that could not be delivered, the sends whose outcome is unknown, and the office's summaries by e-mail of the last
+week that no try delivered (roadmap MR6; the office's, like the model key, so on every project). Each problem carries a `cause` (a code the
 screen translates) and `acts`, the role that can resolve it. Nothing here holds case content.
 
 Pausing: a paused connection or a paused project makes its capabilities unusable (`connections.usable`), so runs
@@ -18,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models import (Alert, Case, Connection, FlowEffect, FlowRun, FlowTask, FlowWakeup, ModelCredential,
-                      NotificationChannel, Project, WorkspaceNotification)
+                      NotificationChannel, Project, ReportSummary, WorkspaceNotification)
 from .audit import record_event
 
 #: A channel expiring within this time is shown as a problem: its renewal has not happened.
@@ -27,6 +28,8 @@ CHANNEL_WARNING = timedelta(hours=24)
 BACKLOG_AFTER = timedelta(minutes=15)
 LIST_LIMIT = 50
 PROJECT_STATUSES = ("active", "paused")
+#: A summary not delivered stays on the page this long: the next one may go out.
+SUMMARY_WINDOW = timedelta(days=7)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -105,6 +108,14 @@ def _failed_alerts(db: Session, project_id: int) -> list[dict[str, Any]]:
              "causes": ["alert_undelivered"], "acts": "tenant_admin"} for alert, code in rows]
 
 
+def _failed_summaries(db: Session, now: datetime) -> list[dict[str, Any]]:
+    rows = db.scalars(select(ReportSummary).where(ReportSummary.status == "failed",
+                                                  ReportSummary.created_at >= now - SUMMARY_WINDOW)
+                      .order_by(ReportSummary.id.desc()).limit(LIST_LIMIT))
+    return [{"id": row.id, "period": row.period_key, "attempts": row.attempts, "causes": ["summary_undelivered"],
+             "acts": "tenant_admin"} for row in rows]
+
+
 def _unknown_effects(db: Session, project_id: int) -> list[dict[str, Any]]:
     rows = db.execute(select(FlowEffect).join(FlowRun, FlowRun.id == FlowEffect.run_id)
                       .where(FlowRun.project_id == project_id, FlowEffect.status == "unknown",
@@ -121,12 +132,13 @@ def project_health(db: Session, project: Project, now: datetime, *, case_content
     body = {"project": {"id": project.id, "name": project.name, "status": project.status},
             "connections": _connections(db, project.id, now), "model": _model(db),
             "runs": _stalled_runs(db, project.id), "alerts": _failed_alerts(db, project.id),
-            "effects": _unknown_effects(db, project.id)}
+            "effects": _unknown_effects(db, project.id), "summaries": _failed_summaries(db, now)}
     if not case_content:
         body["runs"] = [run | {"error": None} for run in body["runs"]]
         body["alerts"] = [alert | {"case_code": None} for alert in body["alerts"]]
     problems = sum(1 for c in body["connections"] if c["causes"]) + bool(body["model"]["causes"])
     body["problems"] = problems + len(body["runs"]) + len(body["alerts"]) + len(body["effects"]) \
+        + len(body["summaries"]) \
         + (project.status == "paused")
     return body
 

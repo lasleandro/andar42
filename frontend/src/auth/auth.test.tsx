@@ -93,19 +93,32 @@ describe('session menu', () => {
   })
 })
 
-describe('office switcher', () => {
-  it('is not offered to a person with one office', async () => {
+async function openOfficeMenu() {
+  fireEvent.keyDown(await within(screen.getByRole('banner')).findByRole('button', { name: 'Escritório Modelo' }), { key: 'Enter' })
+}
+
+describe('office menu', () => {
+  it('offers an administrator with one office only the office\'s settings', async () => {
     stubServer(SESSION, 204, [TWO_OFFICES[0]])
     renderApp()
+    await openOfficeMenu()
+    expect(screen.getByRole('menuitem', { name: 'Configuração do escritório' }).getAttribute('href')).toBe('/settings')
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
+  })
+
+  it('is only the office\'s name for a member with one office who does not configure it', async () => {
+    stubServer({ ...SESSION, roles: ['operator'] }, 204, [TWO_OFFICES[0]])
+    renderApp()
     expect(await within(screen.getByRole('banner')).findByText('Escritório Modelo')).toBeTruthy()
-    expect(screen.queryByRole('combobox', { name: 'Escritório' })).toBeNull()
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Escritório Modelo' })).toBeNull()
   })
 
   it('switches office with the CSRF token and reloads the page', async () => {
     document.cookie = 'csrf_token=abc123'
     const fetchMock = stubServer(SESSION, 204, TWO_OFFICES)
     renderApp()
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Escritório' }), { target: { value: '4' } })
+    await openOfficeMenu()
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Outro Escritório' }))
     await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1))
     const [, init] = fetchMock.mock.calls.find(([path]) => path === '/api/v1/auth/tenant')!
     expect(init?.body).toBe(JSON.stringify({ tenant_id: 4 }))
@@ -115,7 +128,8 @@ describe('office switcher', () => {
   it('stays and tells the person when the switch fails', async () => {
     stubServer(SESSION, 204, TWO_OFFICES, 403)
     renderApp()
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Escritório' }), { target: { value: '4' } })
+    await openOfficeMenu()
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Outro Escritório' }))
     expect(await screen.findByText('Não foi possível trocar de escritório. Tente de novo.')).toBeTruthy()
     expect(reloadPage).not.toHaveBeenCalled()
   })

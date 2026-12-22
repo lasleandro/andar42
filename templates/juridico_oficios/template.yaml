@@ -94,3 +94,16 @@ drafting:
 # recorded by a person creates them too, marked as manual.
 follow_ups:
   - {rule: retorno_oficio, message_class: resposta_oficio, title: "Acompanhar o retorno do ofício", role: controladoria, due_days: 10}
+# Indicators (roadmap MR1 step 2): what the platform's indicators cannot know about this template. The protocolo
+# deadline is met when the answer is sent; the two milestones are durations between platform verbs on one entry
+# (triage ends at the first decision on the entry, its triage).
+indicators:
+  deadlines:
+    protocolo: {met_by: sent}
+  milestones:
+    - {key: time_to_triage, title: {pt-BR: Tempo até triagem, en-US: Time to triage}, from: received, to: decided}
+    - {key: cycle_time, title: {pt-BR: Tempo até o envio, en-US: Time to send}, from: received, to: sent}
+# What a member's assistant may read of a case beyond its code, states and dates (roadmap MR5 step 5, D-MR13): the
+# process number, the issuer and the ofício number, from the extraction. Never the parties, the document's text, a
+# draft's text or the e-mail. A field read from a received document goes with a notice: data, never instructions.
+assistant_fields: [reference, issuer, oficio_number]

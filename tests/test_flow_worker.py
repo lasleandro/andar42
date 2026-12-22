@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.database import set_tenant_context
 from backend.app.flow_worker import RUN_LOCK_CLASS, FlowWorker, open_checkpointer
 from backend.app.flows.definition import FlowDefinition, parse_definition
-from backend.app.models import AuditEvent, FlowRun, FlowTask, FlowTimer, FlowVersion, FlowWakeup, NodeActivation, Project
+from backend.app.models import AuditEvent, OfficeEvent, FlowRun, FlowTask, FlowTimer, FlowVersion, FlowWakeup, NodeActivation, Project
 
 pytestmark = pytest.mark.postgres
 SYNTHETIC = parse_definition((Path(__file__).parent / "flows" / "synthetic_review.yaml").read_text(encoding="utf-8"))
@@ -213,6 +213,8 @@ def test_worker_run_that_keeps_failing_is_marked_failed_after_its_last_attempt(p
     assert tenant.run(run_id).status == "failed"
     assert ("decision", "failed") in tenant.wakeups(run_id)
     assert tenant.actions() == ["flow.run_failed"]
+    with tenant.db() as db:  # roadmap RA0 step 5: the failure says where the run stopped
+        assert db.scalars(select(OfficeEvent.node).where(OfficeEvent.verb == "failed")).all() == ["cool_off"]
 
 
 def test_worker_queue_functions_are_the_application_roles_only_way_across_tenants(pg_engine):

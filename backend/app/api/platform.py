@@ -2,14 +2,15 @@
 
 Anyone else, an office administrator included, gets 404 on every route: the console does not exist for them. The
 operator role is held by the person (`User.platform_operator`), not by any tenant membership; the session is the
-ordinary one. Writes check CSRF and are rate-limited like the settings' writes.
+ordinary one. Operators grant and remove the role of one another (`/operators`, roadmap TP2). Writes check CSRF and are
+rate-limited like the settings' writes.
 """
 
 from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.orm import Session
 
@@ -57,6 +58,11 @@ class TenantIn(BaseModel):
     jit: bool = False
 
 
+class OperatorIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: Annotated[str, StringConstraints(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)]
+
+
 class StatusIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["active", "suspended"]
@@ -99,6 +105,36 @@ def set_tenant_status(tenant_id: int, body: StatusIn, principal: Principal = Dep
         raise api_error(code, error, "A retired tenant stays retired.") from None
     db.commit()
     return {"data": platform_console.tenant_body(tenant)}
+
+
+@router.get("/operators")
+def list_operators(principal: Principal = Depends(platform_operator), db: Session = Depends(get_db)) -> dict:
+    return {"data": platform_console.list_operators(db)}
+
+
+@router.put("/operators")
+def grant_operator(body: OperatorIn, principal: Principal = Depends(operator_write), db: Session = Depends(get_db)) -> dict:
+    """Give the platform role to a person who has signed in once; recorded in the console's trail."""
+    try:
+        user = platform_console.set_operator(db, body.email, True, principal.user_id)
+    except platform_console.ConsoleRefused:
+        raise api_error(status.HTTP_400_BAD_REQUEST, error_codes.VALIDATION_FAILED,
+                        "No person with this address has signed in yet.") from None
+    db.commit()
+    return {"data": {"user_id": user.id, "email": user.email}}
+
+
+@router.delete("/operators/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_operator(user_id: int, principal: Principal = Depends(operator_write), db: Session = Depends(get_db)) -> Response:
+    """Take the platform role away; an operator cannot take their own, so the platform is not left without one."""
+    if user_id == principal.user_id:
+        raise api_error(status.HTTP_409_CONFLICT, error_codes.CONFLICT, "An operator cannot remove their own platform role.")
+    user = db.get(User, user_id)
+    if user is None or not user.platform_operator:
+        raise _not_found()
+    platform_console.set_operator(db, user.email, False, principal.user_id)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/events")

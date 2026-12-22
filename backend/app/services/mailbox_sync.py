@@ -19,6 +19,7 @@ from sqlalchemy.orm import sessionmaker
 from ..connectors.workspace import HistoryGone, MailboxChanges, Workspace
 from ..core.database import tenant_transaction
 from ..models import DocumentReference, Entry, MailboxCursor
+from .office_events import received_event
 
 #: First key of the advisory lock that keeps a mailbox to one reader (the second is the cursor id).
 MAILBOX_LOCK_CLASS = 4245
@@ -69,6 +70,7 @@ def _store(sessions, tenant_id: int, project_id: int, mailbox: str, workspace: W
             .on_conflict_do_nothing(constraint="uq_entries_source").returning(Entry.id))
         if entry_id is None:  # another reader stored it first
             return False
+        received_event(db, tenant_id, project_id, entry_id, "gmail")
         db.add_all([DocumentReference(tenant_id=tenant_id, entry_id=entry_id, origin_key=a.part_id, filename=a.filename,
                                       mime_type=a.mime_type, size=a.size) for a in message.attachments])
         return True

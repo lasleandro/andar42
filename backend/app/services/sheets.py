@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from ..connectors.workspace import Workspace
 from ..core.database import tenant_transaction
 from ..models import Entry, SheetBinding, SheetRow
+from .office_events import received_event
 
 WriteOutcome = Literal["appended", "written", "unchanged", "divergent"]
 
@@ -106,11 +107,14 @@ def read_intake(sessions, tenant_id: int, binding_id: int, workspace: Workspace)
                 known[key].seen, known[key].seen_at = cells, now
         entered = 0
         for key in sorted(table.released):
-            entered += db.scalar(insert(Entry).values(
+            entry_id = db.scalar(insert(Entry).values(
                 tenant_id=tenant_id, project_id=binding.project_id, source="sheet",
                 source_key=f"{binding.spreadsheet_id}:{key}"[:512], subject=key[:998], fields=table.rows[key],
                 received_at=now, status="new", created_at=now)
-                .on_conflict_do_nothing(constraint="uq_entries_source").returning(Entry.id)) is not None
+                .on_conflict_do_nothing(constraint="uq_entries_source").returning(Entry.id))
+            if entry_id is not None:
+                received_event(db, tenant_id, binding.project_id, entry_id, "sheet")
+                entered += 1
         db.get(SheetBinding, binding.id).read_at = now
         return entered
 

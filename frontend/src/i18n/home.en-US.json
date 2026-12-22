@@ -13,5 +13,6 @@
   "home.choose.title": "Where do you want to start?",
   "home.choose.settings": "People, roles, connectors, keys and desks.",
   "home.choose.office": "The desks, the cases and the team's tasks.",
-  "home.choose.projects": "The office's projects"
+  "home.choose.projects": "The office's projects",
+  "home.choose.platform": "The client offices and the state of the platform."
 }

@@ -29,3 +29,29 @@ desks:
     title: Secretaria
     nodes: [review_send, send, wait_confirmation, confirm_send, by_confirmation, reconcile, record_manual, follow_up]
     agent: {name: Mensageiro, kind: rules, does: "Confere a aprovação, envia a versão aprovada e registra o comprovante."}
+# The teams' stations (roadmap OR1, decision D-OR1): who sits together in the room, people and agents alike. `roles`
+# are the functions (and access roles) whose holders sit there; `agents` the desks above whose agent sits there, with
+# the team whose tasks follow its steps. A person with two functions has a seat at both stations. `separate_from`
+# names the stations one person should not hold together (whoever drafts a response does not approve its send): the
+# room warns before such a move (OR3); the flow still refuses, per case, that an author approves their own draft.
+# `assignment` (roadmap EV2 and EV6) says who gets a new task when no member already follows the case:
+# `continuity_then_queue` (the default) leaves it in the department's queue for someone to take; with
+# `continuity_then_distribution` it goes to the eligible member with the fewest open tasks in the project.
+stations:
+  - key: controladoria
+    title: Controladoria
+    roles: [controladoria]
+    agents: [recepcao, arquivo, controladoria]
+  - key: conflitos
+    title: Conflitos
+    roles: [conflitos]
+    agents: [cadastro]
+  - key: redacao
+    title: Redação
+    roles: [redacao]
+    agents: [assistencia]
+    separate_from: [aprovacao]
+  - key: aprovacao
+    title: Aprovação
+    roles: [external_approver]
+    agents: [secretaria]

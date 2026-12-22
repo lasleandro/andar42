@@ -1,0 +1,74 @@
+# The words of the ofícios template in the office's events (roadmap EV0 step 3). The platform owns the verbs
+# (`services/office_events.py`); this file only says how they read here. An event stores the generic verb and the
+# keys below; the sentence is built when read, in the reader's language, so a change here applies to past events too.
+#
+# `terms`: the business nouns, with their article, as they appear in a sentence.
+# `sources`: the term of an entry by where it came from.
+# `flows.<flow>.nodes`: the term of what a node acts on, and the phrase that shows its verb in the office's words.
+#   `where` names the place the node acts on in a system (roadmap RA0): one term, or one per system for a node that
+#   touches several (`{drive: pasta_caso, model: modelo_escritorio}`).
+# `flows.<flow>.decisions`: the phrase of a task's decision (`node.decision`); a missing one reads with the
+#   platform's label of the decision.
+# Publishing a flow checks this file against it: a node or decision named here that the flow does not have refuses
+# the publication.
+terms:
+  email: {pt-BR: um e-mail, en-US: an e-mail}
+  sheet_row: {pt-BR: uma linha da planilha, en-US: a spreadsheet row}
+  entrada: {pt-BR: a entrada, en-US: the entry}
+  oficio: {pt-BR: o ofício, en-US: the official letter}
+  caso: {pt-BR: o caso, en-US: the case}
+  codigo_caso: {pt-BR: o código do caso, en-US: the case code}
+  prazos: {pt-BR: os prazos, en-US: the deadlines}
+  minuta: {pt-BR: a minuta, en-US: the draft}
+  minuta_resposta: {pt-BR: a minuta da resposta, en-US: the reply draft}
+  resposta: {pt-BR: a resposta, en-US: the reply}
+  providencias: {pt-BR: as providências, en-US: the follow-ups}
+  # The places named by `where`, as a system's card shows them ("Drive · pasta do caso"): without an article.
+  casos: {pt-BR: casos, en-US: cases}
+  prazos_casos: {pt-BR: prazos, en-US: deadlines}
+  pasta_caso: {pt-BR: pasta do caso, en-US: case folder}
+  planilha_casos: {pt-BR: planilha de casos, en-US: cases spreadsheet}
+  modelo_escritorio: {pt-BR: modelo do escritório, en-US: office model}
+  envio_resposta: {pt-BR: envio da resposta, en-US: reply sending}
+  documento_minuta: {pt-BR: minuta da resposta, en-US: reply draft}
+sources:
+  gmail: email
+  sheet: sheet_row
+flows:
+  oficio_intake:
+    nodes:
+      propose: {term: caso, where: casos, phrase: {pt-BR: procurou o caso do ofício, en-US: looked for the letter's case}}
+      reserve: {term: codigo_caso, where: casos, phrase: {pt-BR: reservou o código do caso, en-US: reserved the case code}}
+      attach: {term: oficio, where: casos, phrase: {pt-BR: vinculou o ofício ao caso, en-US: linked the letter to the case}}
+      open: {term: caso, where: casos, phrase: {pt-BR: abriu o caso, en-US: opened the case}}
+      block: {term: entrada, where: casos, phrase: {pt-BR: bloqueou a entrada por conflito, en-US: blocked the entry for a conflict}}
+      discard: {term: entrada, where: casos, phrase: {pt-BR: descartou a entrada, en-US: discarded the entry}}
+      file: {term: oficio, where: pasta_caso, phrase: {pt-BR: arquivou o ofício na pasta do caso, en-US: filed the letter in the case folder}}
+      register: {term: caso, where: planilha_casos, phrase: {pt-BR: registrou o caso na planilha, en-US: recorded the case in the spreadsheet}}
+      extract: {term: oficio, where: {drive: pasta_caso, model: modelo_escritorio}, phrase: {pt-BR: leu o ofício, en-US: read the letter}}
+      suggest: {term: prazos, where: prazos_casos, phrase: {pt-BR: sugeriu os prazos, en-US: suggested the deadlines}}
+      activate: {term: prazos, where: prazos_casos, phrase: {pt-BR: ativou os prazos, en-US: activated the deadlines}}
+      urgent: {term: caso, where: casos, phrase: {pt-BR: marcou o caso como urgente, en-US: marked the case as urgent}}
+      prepare_draft: {term: minuta, where: casos, phrase: {pt-BR: preparou a minuta, en-US: prepared the draft}}
+      write_document: {term: minuta_resposta, where: documento_minuta, phrase: {pt-BR: escreveu a minuta da resposta, en-US: wrote the reply draft}}
+      check_draft: {term: minuta, where: documento_minuta, phrase: {pt-BR: conferiu a minuta, en-US: checked the draft}}
+      send: {term: resposta, where: envio_resposta, phrase: {pt-BR: enviou a resposta aprovada, en-US: sent the approved reply}}
+      wait_confirmation: {term: resposta, phrase: {pt-BR: esperou a confirmação do envio, en-US: waited for the send to be confirmed}}
+      confirm_send: {term: resposta, where: envio_resposta, phrase: {pt-BR: confirmou o envio, en-US: confirmed the send}}
+      record_manual: {term: resposta, where: casos, phrase: {pt-BR: registrou o envio feito fora da plataforma, en-US: recorded a send made outside the platform}}
+      follow_up: {term: providencias, where: casos, phrase: {pt-BR: criou as providências de acompanhamento, en-US: created the follow-ups}}
+    decisions:
+      triage.existing: {pt-BR: vinculou a entrada a um caso existente, en-US: linked the entry to an existing case}
+      triage.new: {pt-BR: pediu a abertura de um caso novo, en-US: asked for a new case}
+      triage.discard: {pt-BR: descartou a entrada, en-US: discarded the entry}
+      conflict.cleared: {pt-BR: aprovou a continuidade, en-US: cleared the case to proceed}
+      conflict.blocked: {pt-BR: bloqueou o caso por conflito, en-US: blocked the case for a conflict}
+      review.retry: {pt-BR: pediu para arquivar de novo, en-US: asked to file again}
+      review.done: {pt-BR: conferiu a pasta e a planilha, en-US: checked the folder and the spreadsheet}
+      confirm_deadlines.confirmed: {pt-BR: confirmou os prazos, en-US: confirmed the deadlines}
+      write_draft.ready: {pt-BR: terminou a minuta, en-US: finished the draft}
+      review_send.approved: {pt-BR: aprovou o envio, en-US: approved the send}
+      review_send.changes: {pt-BR: pediu alterações na minuta, en-US: asked for changes to the draft}
+      review_send.denied: {pt-BR: recusou o envio, en-US: refused the send}
+      reconcile.sent_by_hand: {pt-BR: informou que a resposta foi enviada à mão, en-US: reported the reply was sent by hand}
+      reconcile.not_sent: {pt-BR: informou que a resposta não foi enviada, en-US: reported the reply was not sent}

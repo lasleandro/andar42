@@ -54,14 +54,23 @@ function RoleCard({ href, title, text, people, count, onOpen }:
   </a>
 }
 
-function Holders({ people, locale, describe }: { people: RoleHolder[]; locale: Locale; describe: (person: RoleHolder) => string }) {
+const CHIP = 'flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1 text-sm'
+
+/** Who holds the role; for a function, the agents of its station beside them, marked as agents (office room OR4). */
+function Holders({ people, agents = [], locale, describe }:
+  { people: RoleHolder[]; agents?: ProjectFunction['agents']; locale: Locale; describe: (person: RoleHolder) => string }) {
   return <section aria-labelledby="role-holders" className="flex flex-col gap-2">
     <h3 id="role-holders" className="font-bold text-navy">{message(locale, 'admin.roles.holders', { count: people.length })}</h3>
-    {people.length === 0 ? <p className="text-sm text-ink-muted">{message(locale, 'admin.roles.nobody')}</p>
-      : <ul className="flex flex-wrap gap-3">{people.map((person, index) => <li key={`${person.user_id}-${index}`}
-        className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1 text-sm">
+    {people.length === 0 && <p className="text-sm text-ink-muted">{message(locale, 'admin.roles.nobody')}</p>}
+    {people.length + agents.length > 0 && <ul className="flex flex-wrap gap-3">
+      {people.map((person, index) => <li key={`${person.user_id}-${index}`} className={CHIP}>
         <AvatarHead avatar={person.avatar} size={28} /><span className="font-semibold text-navy">{person.name}</span>
-        <span className="text-xs text-ink-muted">{describe(person)}</span></li>)}</ul>}
+        <span className="text-xs text-ink-muted">{describe(person)}</span></li>)}
+      {agents.map(agent => <li key={agent.key} className={CHIP} title={agent.does}>
+        <span className="flex size-7 items-center justify-center rounded-full bg-surface-raised"><RobotFace kind={agent.kind} size={20} /></span>
+        <span className="font-semibold text-navy">{agent.name}</span>
+        <span className="text-xs text-ink-muted">{message(locale, `panel.office.agent.${agent.kind}`)}</span></li>)}
+    </ul>}
   </section>
 }
 
@@ -123,7 +132,7 @@ function FunctionDetail({ fn, project, onBack }: { fn: ProjectFunction; project:
         </li>)}</ul>
       </div>)}
     </section>
-    <Holders people={fn.people} locale={locale} describe={() => project} />
+    <Holders people={fn.people} agents={fn.agents} locale={locale} describe={() => project} />
   </Detail>
 }
 

@@ -38,8 +38,9 @@ from .flows.compiler import compile_flow
 from .flows.definition import FlowDefinition
 from .flows.effects import ConnectionSuspended, Connector
 from .flows.registry import PRODUCT_CATALOG, project_catalog
-from .models import FlowRun, FlowVersion, FlowWakeup
+from .models import FlowRun, FlowVersion, FlowWakeup, NodeActivation
 from .services.audit import record_event
+from .services.office_events import SYSTEM, record_office_event, run_scope
 from .services.flow_runtime import DatabaseRuntime
 
 log = logging.getLogger("andar42.flow_worker")
@@ -54,6 +55,21 @@ CHECKPOINT_SETUP_LOCK = 4244
 CHECKPOINT_SETUP_POLL_SECONDS = 0.1
 #: Seconds a suspended run waits before it tries its connection again.
 SUSPENDED_RETRY_SECONDS = 300
+
+
+def _last_node(db: Session, run_id: int) -> str | None:
+    """The node the run stands on: its last activation."""
+    return db.query(NodeActivation.node).filter(NodeActivation.run_id == run_id).order_by(
+        NodeActivation.entered_at.desc(), NodeActivation.id.desc()).limit(1).scalar()
+
+
+def _run_event(db: Session, run: FlowRun, verb: str, audit, outcome: str | None = None) -> None:
+    """The office's event of a run paused, resumed, failed or completed (roadmap EV1 step 4). A pause or a failure
+    carries the step where the run stopped (roadmap RA0 step 5), so it counts against that step's agent and system."""
+    scope = run_scope(db, run)
+    node = _last_node(db, run.id) if verb in ("paused", "failed") else None
+    record_office_event(db, tenant_id=run.tenant_id, **scope.fields(), actor=SYSTEM, verb=verb, object_type="run",
+                        object_id=run.id, outcome=outcome, node=node, details=scope.details(), audit_event=audit)
 
 
 def thread_id(run_id: int) -> str:
@@ -188,9 +204,10 @@ class FlowWorker:
             run = db.get(FlowRun, claim.run_id)
             if run.status == "running":
                 run.status = "suspended"
-                record_event(db, tenant_id=claim.tenant_id, actor_user_id=None, action="flow.run_suspended",
-                             resource_type="flow_run", resource_id=claim.run_id, cause=f"run:{claim.run_id}",
-                             details={"connection": kind})
+                audit = record_event(db, tenant_id=claim.tenant_id, actor_user_id=None, action="flow.run_suspended",
+                                     resource_type="flow_run", resource_id=claim.run_id, cause=f"run:{claim.run_id}",
+                                     details={"connection": kind})
+                _run_event(db, run, "paused", audit, outcome=kind)
                 db.commit()
         self._release(claim, delay=SUSPENDED_RETRY_SECONDS, attempt_used=False, error="ConnectionSuspended")
 
@@ -203,9 +220,10 @@ class FlowWorker:
             wakeup.status, wakeup.lease_until, wakeup.last_error = "failed", None, error
             run = db.get(FlowRun, claim.run_id)
             run.status, run.finished_at = "failed", datetime.now(timezone.utc)
-            record_event(db, tenant_id=claim.tenant_id, actor_user_id=None, action="flow.run_failed",
-                         resource_type="flow_run", resource_id=claim.run_id, cause=f"run:{claim.run_id}",
-                         details={"error": error, "attempts": claim.attempts})
+            audit = record_event(db, tenant_id=claim.tenant_id, actor_user_id=None, action="flow.run_failed",
+                                 resource_type="flow_run", resource_id=claim.run_id, cause=f"run:{claim.run_id}",
+                                 details={"error": error, "attempts": claim.attempts})
+            _run_event(db, run, "failed", audit)
             db.commit()
 
     # ── Moving a run ────────────────────────────────────────────────────────
@@ -239,16 +257,19 @@ class FlowWorker:
             run = db.get(FlowRun, run_id)
             if run.status == "suspended":
                 run.status = "running"
-                record_event(db, tenant_id=tenant_id, actor_user_id=None, action="flow.run_resumed",
-                             resource_type="flow_run", resource_id=run_id, cause=f"run:{run_id}", details={})
+                audit = record_event(db, tenant_id=tenant_id, actor_user_id=None, action="flow.run_resumed",
+                                     resource_type="flow_run", resource_id=run_id, cause=f"run:{run_id}", details={})
+                _run_event(db, run, "resumed", audit)
                 db.commit()
 
     def _finish(self, tenant_id: int, run_id: int, outcome: str | None) -> None:
         with self._tx(tenant_id) as db:
             run = db.get(FlowRun, run_id)
             run.status, run.outcome, run.finished_at = "done", outcome, datetime.now(timezone.utc)
-            record_event(db, tenant_id=tenant_id, actor_user_id=None, action="flow.run_finished", resource_type="flow_run",
-                         resource_id=run_id, cause=f"run:{run_id}", details={"outcome": outcome})
+            audit = record_event(db, tenant_id=tenant_id, actor_user_id=None, action="flow.run_finished",
+                                 resource_type="flow_run", resource_id=run_id, cause=f"run:{run_id}",
+                                 details={"outcome": outcome})
+            _run_event(db, run, "completed", audit, outcome=outcome)
             db.commit()
 
     # ── The loop ────────────────────────────────────────────────────────────

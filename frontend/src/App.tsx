@@ -3,7 +3,9 @@ import SettingsPage from './admin/SettingsPage'
 import AppShell from './AppShell'
 import StartPage from './home/StartPage'
 import { SessionProvider } from './auth/SessionContext'
+import { InboxProvider } from './inbox/InboxContext'
 import { replacePage } from './services/navigation'
+import { usePath } from './services/router'
 import { useLocale } from './localeContext'
 import { message } from './messages'
 import ConsentPage from './auth/ConsentPage'
@@ -12,15 +14,18 @@ import CreditsPage from './avatars/CreditsPage'
 import CasePage from './panel/CasePage'
 import PlatformPage from './platform/PlatformPage'
 import HealthPage from './panel/HealthPage'
+import EventsPage from './panel/EventsPage'
 import OfficePage from './panel/OfficePage'
 import PanelPage from './panel/PanelPage'
 
 // The flow view brings React Flow: loaded only when it is opened.
 const FlowPage = lazy(() => import('./panel/FlowPage'))
+const IndicatorsPage = lazy(() => import('./panel/indicators/IndicatorsPage'))
 
-/** The pages, reached by plain links: the server and the dev server answer every path with the app shell. */
+/** The pages: the server and the dev server answer every path with the app shell, and the header's links open them in
+ * the same document (`openPage`), so the header stays in place between them. */
 export default function App() {
-  return <SessionProvider><Page /></SessionProvider>
+  return <SessionProvider><InboxProvider><Page /></InboxProvider></SessionProvider>
 }
 
 /** An old address that moved: the page at its new one. */
@@ -31,9 +36,9 @@ function Redirect({ to }: { to: string }) {
 
 function Page() {
   const { locale } = useLocale()
-  const path = window.location.pathname
+  const path = usePath()
   if (path === '/admin') return <Redirect to="/settings" />
-  const section = path.match(/^\/settings(?:\/([a-z]+))?$/)
+  const section = path.match(/^\/settings(?:\/([a-z-]+))?$/)
   if (section) {
     return <AppShell title={message(locale, 'admin.title')}><SettingsPage section={section[1] ?? null} /></AppShell>
   }
@@ -42,6 +47,12 @@ function Page() {
   }
   if (path === '/office') {
     return <AppShell title={message(locale, 'panel.office.title')}><OfficePage /></AppShell>
+  }
+  if (path === '/events') {
+    return <AppShell title={message(locale, 'panel.events.title')}><EventsPage /></AppShell>
+  }
+  if (path === '/indicators') {
+    return <AppShell title={message(locale, 'reports.title')}><Suspense fallback={null}><IndicatorsPage /></Suspense></AppShell>
   }
   if (path === '/project-health') {
     return <AppShell title={message(locale, 'panel.health.title')}><HealthPage /></AppShell>

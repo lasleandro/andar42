@@ -60,6 +60,8 @@ def next_steps(db: Session, project: Project, run_ids: list[int], now: datetime,
     titles = {d["key"]: d["title"] for d in layout["desks"]}
     tasks = (db.query(FlowTask).filter(FlowTask.run_id.in_(run_ids), FlowTask.status == "open")
              .order_by(FlowTask.due_at, FlowTask.id).all())
+    assignees = {p["user_id"]: p for p in team.people_by_id(db, sorted({t.assignee_user_id for t in tasks if t.assignee_user_id}))}
     return [{"task_id": t.id, "title": t.title, "role": t.role, "due_at": t.due_at.isoformat(), "risk": risk(t.due_at, now),
              "desk": desk_of.get(t.node), "desk_title": titles.get(desk_of.get(t.node, "")),
-             "people": team.people_for_role(db, project, t.role, viewer_user_id)} for t in tasks]
+             "people": team.people_for_role(db, project, t.role, viewer_user_id),
+             "assignee": assignees.get(t.assignee_user_id), "assignment_reason": t.assignment_reason} for t in tasks]

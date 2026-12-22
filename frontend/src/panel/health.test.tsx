@@ -13,6 +13,7 @@ const HEALTH = { project: { id: 2, name: 'Ofícios', status: 'active' }, connect
   model: { state: 'ok', model: 'gemini-test', last_error: null, last_success_at: null, causes: [], acts: 'tenant_admin' },
   runs: [{ run_id: 8, status: 'suspended', simulation: false, error: null, causes: ['connection_unusable'], acts: 'tenant_admin' }],
   alerts: [], effects: [{ id: 3, run_id: 9, node: 'send', capability: 'mail.send_approved', created_at: null, causes: ['effect_unknown'], acts: 'controladoria' }],
+  summaries: [{ id: 6, period: 'weekly:2026-12-14', attempts: 3, causes: ['summary_undelivered'], acts: 'tenant_admin' }],
   problems: 3 }
 
 function stubServer(session = SESSION, health: unknown = HEALTH) {
@@ -47,7 +48,9 @@ describe('project health', () => {
     expect(screen.getByText(/A conexão falhou/)).toBeTruthy()
     expect(screen.getByText(/O canal de notificação expira/)).toBeTruthy()
     expect(screen.getByText(/Suspensa: a conexão/)).toBeTruthy()
-    expect(screen.getAllByText('Quem age: Administrador do escritório').length).toBe(2)
+    expect(screen.getByText('Resumo semanal por e-mail de 14/12/2026')).toBeTruthy()
+    expect(screen.getByText(/Nenhuma das três tentativas entregou o resumo/)).toBeTruthy()
+    expect(screen.getAllByText('Quem age: Administrador do escritório').length).toBe(3)
     expect(screen.getByText('Quem age: Controladoria')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))

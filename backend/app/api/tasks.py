@@ -19,9 +19,9 @@ from ..core.access import Principal, get_principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import FlowTask
-from ..services import flow_tasks, panel, projection
+from ..services import assignment, flow_tasks, panel, projection, team
 from ..services.idempotency import run_once
-from .guards import member_write
+from .guards import member_write, work_scope
 
 router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
 
@@ -33,6 +33,14 @@ _REFUSALS = {
     error_codes.TASK_SEPARATION_OF_DUTIES: (status.HTTP_403_FORBIDDEN,
                                             "Someone else must decide this task: you decided an earlier step of it."),
     error_codes.CONFLICT: (status.HTTP_409_CONFLICT, "This entry is already linked to another case."),
+    error_codes.TASK_ASSIGNED_TO_OTHER: (status.HTTP_403_FORBIDDEN, "This task is assigned to someone else."),
+}
+_ASSIGNMENT_REFUSALS = {
+    error_codes.TASK_NOT_OPEN: _REFUSALS[error_codes.TASK_NOT_OPEN],
+    error_codes.TASK_ALREADY_ASSIGNED: (status.HTTP_409_CONFLICT, "Someone else took this task first."),
+    error_codes.ACCESS_DENIED: (status.HTTP_403_FORBIDDEN, "Only a manager assigns a task to someone else."),
+    error_codes.TASK_ASSIGNEE_NOT_ELIGIBLE: (status.HTTP_400_BAD_REQUEST,
+                                             "This person cannot hold this task in this project."),
 }
 _DRAFT_REFUSALS = {
     error_codes.TASK_NOT_OPEN: _REFUSALS[error_codes.TASK_NOT_OPEN],
@@ -51,7 +59,8 @@ class DecisionIn(BaseModel):
 def _task_body(task: FlowTask) -> dict:
     return {"id": task.id, "run_id": task.run_id, "node": task.node, "title": task.title, "role": task.role,
             "decisions": task.decisions, "bound": task.bound, "bound_digest": task.bound_digest,
-            "due_at": task.due_at.isoformat(), "status": task.status, "decision": task.decision}
+            "due_at": task.due_at.isoformat(), "status": task.status, "decision": task.decision,
+            "assignee_user_id": task.assignee_user_id, "assignment_reason": task.assignment_reason}
 
 
 @router.get("")
@@ -71,14 +80,15 @@ def list_tasks(state: str = Query("open", pattern="^(open|all)$"), after: int | 
 
 @router.get("/queue")
 def task_queue(project_id: int | None = Query(None, ge=1), offset: int = Query(0, ge=0, le=projection.MAX_ITEMS),
-               limit: int = Query(50, ge=1, le=MAX_PAGE), principal: Principal = Depends(get_principal),
-               db: Session = Depends(get_db)) -> dict:
+               limit: int = Query(50, ge=1, le=MAX_PAGE), scope: str = Depends(work_scope),
+               principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
     """The person's open tasks, the riskiest first, each with the entry it is about: the shared projection's items,
-    with its revision and total, as the virtual office counts them."""
-    view = projection.projection(db, principal, datetime.now(timezone.utc), project_id)
+    with its revision and total, as the virtual office counts them. A manager's `scope=office` is the whole team's
+    (roadmap MR0), each item saying whether they may decide it."""
+    view = projection.projection(db, principal, datetime.now(timezone.utc), project_id, scope)
     items = view["items"]
     return {"data": items[offset:offset + limit], "next": offset + limit if len(items) > offset + limit else None,
-            "revision": view["revision"], "total": len(items), "stalled": len(view["stalled"])}
+            "revision": view["revision"], "scope": scope, "total": len(items), "stalled": len(view["stalled"])}
 
 
 @router.get("/{task_id}")
@@ -198,3 +208,34 @@ def decide_task(task_id: int, body: DecisionIn, request: Request, principal: Pri
         return status.HTTP_201_CREATED, {"data": _task_body(task)}
 
     return run_once(db, principal, request, {"task_id": task_id, **body.model_dump()}, create)
+
+
+class AssigneeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user_id: int = Field(ge=1)
+
+
+@router.put("/{task_id}/assignee")
+def set_assignee(task_id: int, body: AssigneeIn, principal: Principal = Depends(member_write),
+                 db: Session = Depends(get_db)) -> dict:
+    """Take an unassigned task (yourself) or, as a manager, assign or reassign it to an eligible member (roadmap
+    EV2). 409 when someone else took it first."""
+    try:
+        task = assignment.set_assignee(db, principal, task_id, body.user_id)
+    except assignment.AssignmentRefused as refused:
+        status_code, message = _ASSIGNMENT_REFUSALS[refused.code]
+        raise api_error(status_code, refused.code, message) from None
+    if task is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Task not found.")
+    body_out = _task_body(task)
+    db.commit()
+    return {"data": body_out}
+
+
+@router.get("/{task_id}/eligible")
+def eligible_people(task_id: int, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    """For a manager, the members the task can be assigned to, with their names and characters."""
+    people = assignment.eligible_people(db, principal, task_id)
+    if people is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Task not found.")
+    return {"data": team.people_by_id(db, people)}

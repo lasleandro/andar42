@@ -204,3 +204,15 @@ def test_flow_simulated_run_records_its_path_and_intended_effects_without_a_call
     assert [(e["node"], e["capability"], e["status"], e["receipt"]["simulated"], e["receipt"]["matches_approval"])
             for e in run["effects"]] == [("send", "mail.send", "done", True, True)]
     assert called == []
+
+
+def test_flow_publication_refused_when_the_template_vocabulary_names_a_missing_node(api_client, admin_project, monkeypatch):
+    """Roadmap EV0 step 3: the template's words for a flow's events must name what the flow has."""
+    from backend.app.services import event_vocabulary
+
+    words = {"terms": {}, "sources": {}, "flows": {"synthetic_review": {"nodes": {"gone": {}}}}}
+    monkeypatch.setattr(event_vocabulary, "vocabulary", lambda key: words)
+    response = _publish(api_client, admin_project, SYNTHETIC)
+
+    assert response.status_code == 422
+    assert [problem["rule"] for problem in response.json()["detail"]["problems"]] == ["vocabulary"]

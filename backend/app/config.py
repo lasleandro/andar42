@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     gemini_default_model: str = "gemini-2.5-flash"
     ai_timeout_seconds: float = 120.0
 
+    # The office's numbers (roadmap MR1): the time zone their days, weeks and months are counted in, and how many
+    # questions one person asks a minute.
+    reports_timezone: str = "America/Sao_Paulo"
+    report_reads_per_minute: int = 120
+
     pg_local_host: str = "localhost"
     pg_local_port: int = 5432
     pg_local_user: str
@@ -96,6 +101,11 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8042"
     oauth_access_token_minutes: int = 60
     oauth_refresh_token_days: int = 30
+    # Where Gemini Enterprise returns after sign-in (Google's documented address): the only return address of an
+    # office's own Gemini client (roadmap MR5).
+    gemini_enterprise_redirect_uri: str = "https://vertexaisearch.cloud.google.com/oauth-redirect"
+    # Tool calls one person's assistant makes a minute (roadmap MR4), answered RATE_LIMITED beyond.
+    mcp_calls_per_minute: int = 60
 
     # Master key of the envelope (backend/app/core/crypto): base64 of 32 bytes, and its id. Until the secret store
     # of FC2 step 6, the key comes from here (Key Vault reference on Azure).

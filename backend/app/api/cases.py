@@ -15,7 +15,8 @@ from ..core.access import Principal, get_principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Case, Project
-from ..services import case_path, network, panel
+from ..services import assignment, case_path, network, panel
+from .office import EventsQuery, events_page
 
 router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
 
@@ -41,5 +42,17 @@ def case_page(case_id: int, principal: Principal = Depends(get_principal), db: S
     project = db.get(Project, db.get(Case, case_id).project_id)
     page["path"] = case_path.path(db, project, runs)
     page["handoffs"] = network.case_handoffs(db, project, runs)
+    page["project_id"] = project.id  # its actor network is the project's, followed on this case (roadmap RA4)
     page["next"] = case_path.next_steps(db, project, runs, datetime.now(timezone.utc), principal.user_id)
+    page["can_assign"] = assignment.is_manager(db, principal, project.id)
     return {"data": page}
+
+
+@router.get("/{case_id}/events")
+def case_events(case_id: int, query: EventsQuery = Depends(), principal: Principal = Depends(get_principal),
+                db: Session = Depends(get_db)) -> dict:
+    """The case's history (roadmap EV5): the office's events of the case and of its entries, newest first."""
+    case = panel.visible_cases(db, principal).filter(Case.id == case_id).one_or_none()
+    if case is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Case not found.")
+    return events_page(db, principal, db.get(Project, case.project_id), query, case_id=case.id)

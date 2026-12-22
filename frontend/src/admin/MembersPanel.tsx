@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { addGrant, listMembers, newIdempotencyKey, removeGrant, setMemberStatus, type GrantInput, type Member,
-  type Project } from '../services/admin'
+import { addGrant, listMembers, newIdempotencyKey, removeGrant, setMemberProfile, setMemberStatus, type GrantInput,
+  type Member, type Project } from '../services/admin'
 import { Toggle } from '../ui/controls'
 import PlatformDialog from '../ui/PlatformDialog'
 import { emptyGrant, GrantFields, grantComplete, grantLabel, roleLabel } from './grants'
+import ProfileFields, { useTeamProfile } from './ProfileFields'
 import { useApply } from './useApply'
 import { Badge } from '../components/ui/badge'
 
@@ -18,6 +19,7 @@ export default function MembersPanel({ projects }: { projects: Project[] }) {
   const [adding, setAdding] = useState<Member | null>(null)
   const [grant, setGrant] = useState<GrantInput>(emptyGrant)
   const [key, setKey] = useState(newIdempotencyKey)
+  const lists = useTeamProfile()
 
   const load = useCallback(() => {
     listMembers().then(rows => { setMembers(rows); setFailed(false) }, () => setFailed(true))
@@ -48,6 +50,8 @@ export default function MembersPanel({ projects }: { projects: Project[] }) {
                 className="flex rounded-full p-0.5 hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-focus"><X size={14} aria-hidden="true" /></button>
             </Badge></li>)}
           </ul>
+          {lists && <div className="mt-3"><ProfileFields name={member.email} lists={lists} value={member}
+            onChange={profile => void apply(setMemberProfile(member.id, profile))} /></div>}
         </div>
         <Button type="button" variant="outline" aria-label={message(locale, 'admin.members.addGrantTo', { email: member.email })}
           onClick={() => { setGrant(emptyGrant()); setKey(newIdempotencyKey()); setAdding(member) }}>

@@ -16,9 +16,9 @@ from sqlalchemy.orm import Query, Session
 
 from ..core.access import Principal
 from .. import error_codes
-from ..models import (AccessGrant, AuditEvent, Case, Deadline, DocumentReference, Draft, Entry, FlowEffect, FlowRun,
-                      FlowTask, Party, Project, User)
-from . import deadlines, draft_view
+from ..models import (AccessGrant, Case, Deadline, DocumentReference, Draft, Entry, FlowEffect, FlowRun, FlowTask, Party,
+                      Project)
+from . import deadlines, draft_view, team
 from .audit import record_event
 from .flow_tasks import decidable_tasks
 from .linking import entry_reference, name_key
@@ -26,7 +26,6 @@ from .templates import template_settings
 
 #: A task due within this time is at risk.
 SOON = timedelta(hours=4)
-TIMELINE_LIMIT = 200
 CANDIDATES = 10
 BODY_LIMIT = 20_000
 DRIVE_FILE_URL = "https://drive.google.com/file/d/"
@@ -76,7 +75,17 @@ def task_summary(task: FlowTask, run: FlowRun, entry: Entry | None, case: Case |
     return {"id": task.id, "run_id": task.run_id, "node": task.node, "title": task.title, "role": task.role,
             "decisions": task.decisions, "bound_digest": task.bound_digest, "due_at": task.due_at.isoformat(),
             "risk": risk(task.due_at, now), "status": task.status, "decision": task.decision,
-            "simulation": run.simulation, "entry": _entry_summary(entry, case) if entry else None}
+            "simulation": run.simulation, "entry": _entry_summary(entry, case) if entry else None,
+            "assignee_user_id": task.assignee_user_id, "assignment_reason": task.assignment_reason}
+
+
+def with_assignees(db: Session, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each task's person (roadmap EV2), with name and character, or None while it waits in the department's queue."""
+    people = {p["user_id"]: p for p in team.people_by_id(db, sorted({i["assignee_user_id"] for i in items
+                                                                     if i.get("assignee_user_id")}))}
+    for item in items:
+        item["assignee"] = people.get(item.get("assignee_user_id"))
+    return items
 
 
 def entries_and_cases(db: Session, runs: list[FlowRun]) -> tuple[dict[int, Entry], dict[int, Case]]:
@@ -143,7 +152,8 @@ def task_detail(db: Session, principal: Principal, task_id: int, now: datetime) 
         return None
     task, run, entry = found
     case = db.get(Case, entry.case_id) if entry and entry.case_id else None
-    body = task_summary(task, run, entry, case, now) | {"bound": task.bound}
+    body = with_assignees(db, [task_summary(task, run, entry, case, now) | {"bound": task.bound}])[0]
+    body["mine"] = task.assignee_user_id in (None, principal.user_id)
     if entry is None:
         return body
     proposal = (db.query(FlowEffect.receipt).filter(FlowEffect.run_id == run.id,
@@ -225,31 +235,29 @@ def cases(db: Session, principal: Principal, search: str | None, limit: int, off
     return [_case_body(c) for c in rows[:limit]], len(rows) > limit
 
 
-def _timeline(db: Session, case_id: int, entry_ids: list[int], run_ids: list[int]) -> list[dict]:
-    causes = [f"entry:{i}" for i in entry_ids] + [f"run:{i}" for i in run_ids]
-    rows = (db.query(AuditEvent, User.email).outerjoin(User, User.id == AuditEvent.actor_user_id)
-            .filter(or_(AuditEvent.case_id == case_id, AuditEvent.cause.in_(causes)))
-            .order_by(AuditEvent.created_at, AuditEvent.id).limit(TIMELINE_LIMIT).all())
-    return [{"id": e.id, "at": e.created_at.isoformat(), "action": e.action, "actor": email, "details": e.details}
-            for e, email in rows]
+def case_run_ids(db: Session, project_id: int, entry_ids: list[int]) -> list[int]:
+    """The runs started for a case's entries."""
+    if not entry_ids:
+        return []
+    return [run_id for (run_id,) in db.query(FlowRun.id).filter(
+        FlowRun.project_id == project_id, FlowRun.inputs[ENTRY_INPUT].as_string().in_([str(i) for i in entry_ids]))]
 
 
 def case_page(db: Session, principal: Principal, case_id: int) -> dict | None:
-    """A case the person may see: its parties, its entries with their documents, and its trail."""
+    """A case the person may see: its parties, its entries with their documents, its drafts and sends. Its history is
+    the office's events of the case (`GET /api/v1/cases/{id}/events`, roadmap EV5)."""
     case = visible_cases(db, principal).filter(Case.id == case_id).one_or_none()
     if case is None:
         return None
     entries = db.query(Entry).filter(Entry.case_id == case.id).order_by(Entry.received_at).all()
     entry_ids = [e.id for e in entries]
     documents = _documents(db, entry_ids)
-    runs = [r.id for r in db.query(FlowRun).filter(FlowRun.project_id == case.project_id, FlowRun.inputs[ENTRY_INPUT]
-                                                   .as_string().in_([str(i) for i in entry_ids]))] if entry_ids else []
+    runs = case_run_ids(db, case.project_id, entry_ids)
     return _case_body(case) | {
         "parties": _parties(db, [case.id])[case.id],
         "entries": [_entry_summary(e, case) | {"documents": documents[e.id]} for e in entries],
         "deadlines": _deadlines(db, case.id, ("proposed", "active", "not_applicable", "superseded")),
         "drafts": [draft_view.draft_body(db, d) for d in db.query(Draft).filter(Draft.case_id == case.id).order_by(Draft.id)],
         "sends": draft_view.sends_of_case(db, case.id, template_settings(db.get(Project, case.project_id).template_key)),
-        "timeline": _timeline(db, case.id, entry_ids, runs),
         "run_ids": runs,
     }

@@ -61,6 +61,7 @@ the project document's "Validações de publicação":
 | `wait_without_owner` | A `wait.timer` has no `owner`. |
 | `effect_without_approval` | A protected effect has no approval task with an `approved` decision, a path reaches it without that decision, or it sends a value the approval does not `bind`. |
 | `missing_connection` | The tenant has no connection of the kind the capability needs (H17). |
+| `vocabulary` | The template's `vocabulary.yaml` names a node the flow does not have, a decision a task does not offer, or a term it does not declare, or places a node in a system its capability does not touch (see [Office events](#office-events)). |
 
 A version number must be the next one of that flow in the project (409 otherwise). Until the connectors of FC4
 register their capabilities, the product's catalog (`flows/registry.py`) is empty: only flows without connector
@@ -120,6 +121,47 @@ started after it (H14).
 A run started with `simulation: true` runs the same graph with recording connectors: nothing is called, timers are
 due at once, and the run's effect rows (`GET /api/v1/runs/{id}`) are the list of what it would have done. People still
 decide its tasks.
+
+## Office events
+
+Besides the audit trail, a run writes **office events** (`office_events`, append-only): what happened in the work,
+for the people who do it, shown by the office's **Eventos** view and each case's history. The
+[office events roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_EVENTS_AND_ASSIGNMENT_2026-12-21.md) has the decisions.
+
+The contract splits the words in two:
+
+- **The platform owns the verbs** (`models/events.py`): a closed list of generic verbs (`received`, `routed`,
+  `decided`, `stored`, `produced`, ...) and object types (`entry`, `case`, `task`, `document`, ...). Each capability
+  of the catalog declares its verb and object, so a connector call writes its event with no code in the template.
+- **The template owns the nouns** (`templates/<key>/vocabulary.yaml`): its terms with their article ("o ofício"), the
+  term of each intake source, and, per node and per decision, the phrase that tells it in the office's words
+  ("arquivou o ofício na pasta do caso", "aprovou a continuidade"), in each language.
+
+An event stores keys and ids only, never names or text: the sentence is written when it is read, in the reader's
+language, with members' names as they are now. A new template brings its `vocabulary.yaml`; publication checks it
+(rule `vocabulary`). `services/office_events.py` keeps `AUDIT_COVERAGE`, which says for every work audit action the
+event it writes or why it writes none; a test fails when an action is added without that line.
+
+**Where each action happens.** The office's actor network (the Rede) draws each action on the system it touches,
+so the contract names the systems too
+([actor network roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_ACTOR_NETWORK_2026-12-22.md)):
+
+- **The platform closes the systems** (`flows/catalog.py`, `SYSTEMS_BY_CONNECTION`): one list per connection kind
+  (`andar42` for internal capabilities; `gmail`, `drive`, `sheets` and `docs` for Google Workspace), plus `model`,
+  allowed beside either. Each capability declares its `touches`: a tuple of `Touch(system, access)`, where access is
+  `read` or `write`. The catalog refuses a system outside the capability's connection, an unknown access, and a write
+  from a capability marked `reads=True`.
+- **The template names the place** (`vocabulary.yaml`, `where` on a node): a place term, written without an article
+  so it reads on a system's card ("pasta do caso"), or one term per system when the node touches two
+  (`extract: {where: {drive: pasta_caso, model: modelo_escritorio}}`). Publication refuses a place in a system the
+  node's capability does not touch.
+
+Pause and failure events carry the node where the run stopped, so the network counts a failure against that step's
+first touch.
+
+Tasks carry their person as well as their function: `services/assignment.py` picks the member who already follows
+the case, or leaves the task in the department's queue, or distributes it when the station's `assignment` in
+`office.yaml` says so. A manager can reassign it, and a member who loses access gives their tasks back.
 
 ## Not done yet
 

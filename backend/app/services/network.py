@@ -60,12 +60,15 @@ def _decider(decided: list[FlowTask], left: NodeActivation, entered: NodeActivat
     return max(tasks, key=lambda t: t.decided_at) if tasks else None
 
 
-def office_network(db: Session, principal: Principal, project: Project, days: int, now: datetime) -> dict[str, Any]:
-    """The project's desks, with their agent and people, and the hand-offs between them in the last `days` days."""
+def office_network(db: Session, principal: Principal, project: Project, days: int, now: datetime,
+                   run_ids: list[int] | None = None) -> dict[str, Any]:
+    """The project's desks, with their agent and people, and the hand-offs between them in the last `days` days:
+    of every run the person may see, or of `run_ids` alone (one case followed, roadmap RA4)."""
     layout = desks.layout(project)
     desk_of = _desk_of_node(layout)
     since = now - timedelta(days=days)
-    run_ids = list(db.scalars(visible_runs(principal).where(FlowRun.project_id == project.id).with_only_columns(FlowRun.id)))
+    if run_ids is None:
+        run_ids = list(db.scalars(visible_runs(principal).where(FlowRun.project_id == project.id).with_only_columns(FlowRun.id)))
     decided = _decided(db, run_ids)
     counts: Counter[tuple[str, str]] = Counter()
     approved: set[tuple[str, str]] = set()

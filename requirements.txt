@@ -34,6 +34,9 @@ pydantic-ai-slim==2.53.0
 mcp==2.2.0
 # Text of each PDF page, to find the excerpt the model cites in the original (FC5). Pure Python, no dependencies.
 pypdf==7.4.2
+# The office's numbers as spreadsheets (roadmap MR3, D-MR9): XLSX exports and the monthly report. Writes only.
+openpyxl==3.1.5
+et-xmlfile==2.0.0
 
 # Google Workspace
 google-api-python-client==2.198.0

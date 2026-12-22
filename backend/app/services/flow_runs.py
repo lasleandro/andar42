@@ -19,8 +19,9 @@ from ..core.crypto.tokens import content_digest
 from ..flows.definition import DefinitionError, FlowDefinition, parse_definition
 from ..flows.registry import project_catalog, project_connections
 from ..flows.validator import Problem, validate
-from ..models import Carteira, Entry, FlowRun, FlowVersion, FlowWakeup
+from ..models import Carteira, Entry, FlowRun, FlowVersion, FlowWakeup, Project
 from .audit import record_event
+from .event_vocabulary import problems as vocabulary_problems
 
 
 class FlowRefused(Exception):
@@ -43,9 +44,14 @@ def publish(db: Session, principal: Principal, project_id: int, text: str) -> Fl
         definition = parse_definition(text)
     except DefinitionError as refused:
         raise FlowRefused(error_codes.FLOW_INVALID, [{"rule": "schema", "node": None, "detail": p} for p in refused.problems])
-    problems = validate(definition, project_catalog(db, project_id), project_connections(db, project_id))
+    catalog = project_catalog(db, project_id)
+    problems = [_problem(p) for p in validate(definition, catalog, project_connections(db, project_id))]
+    project = db.get(Project, project_id)
+    # The template's words for the flow's events must name what the flow has (roadmap EV0 step 3).
+    problems += [{"rule": "vocabulary", "node": None, "detail": detail}
+                 for detail in vocabulary_problems(project.template_key if project else None, definition, catalog.capabilities)]
     if problems:
-        raise FlowRefused(error_codes.FLOW_INVALID, [_problem(p) for p in problems])
+        raise FlowRefused(error_codes.FLOW_INVALID, problems)
     latest = db.query(func.max(FlowVersion.version)).filter(
         FlowVersion.tenant_id == principal.tenant_id, FlowVersion.project_id == project_id,
         FlowVersion.flow_key == definition.id).scalar() or 0

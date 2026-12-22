@@ -10,6 +10,8 @@ import panelPT from './panel.pt-BR.json'
 import panelEN from './panel.en-US.json'
 import avatarPT from './avatar.pt-BR.json'
 import avatarEN from './avatar.en-US.json'
+import reportsPT from './reports.pt-BR.json'
+import reportsEN from './reports.en-US.json'
 
-export const ptBR = { ...sharedPT, ...homePT, ...authPT, ...adminPT, ...panelPT, ...avatarPT }
-export const enUS: Record<keyof typeof ptBR, string> = { ...sharedEN, ...homeEN, ...authEN, ...adminEN, ...panelEN, ...avatarEN }
+export const ptBR = { ...sharedPT, ...homePT, ...authPT, ...adminPT, ...panelPT, ...avatarPT, ...reportsPT }
+export const enUS: Record<keyof typeof ptBR, string> = { ...sharedEN, ...homeEN, ...authEN, ...adminEN, ...panelEN, ...avatarEN, ...reportsEN }

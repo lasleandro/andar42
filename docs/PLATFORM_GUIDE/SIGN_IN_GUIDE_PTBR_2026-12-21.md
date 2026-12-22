@@ -11,7 +11,8 @@ escritório, a mesma do Gmail e do Drive de trabalho. Não há senha do Andar 42
    funciona.
 4. Você volta ao Andar 42 já dentro do escritório. O nome do escritório aparece no topo, ao lado do logotipo. No canto
    superior direito fica o botão de menu (três linhas): ele abre o seu e-mail e avatar, o idioma da interface e **Sair**. Quem trabalha no escritório vai direto para ele; o gestor de configuração vai para
-   a configuração; o administrador do escritório escolhe entre **Configuração** e **Escritório**.
+   a configuração; o administrador do escritório escolhe entre **Configuração do escritório** e **Escritório**. Quem
+   configura o escritório também a encontra ao clicar no nome do escritório, no topo.
 
 Na primeira vez, o Andar 42 só aceita a entrada se um administrador do escritório tiver convidado o seu e-mail. Depois
 disso, basta clicar em **Entrar com Google**.

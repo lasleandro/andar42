@@ -13,6 +13,8 @@ export type ProjectHealth = {
   runs: (Problem & { run_id: number; status: 'failed' | 'suspended'; simulation: boolean; error: string | null })[]
   alerts: (Problem & { id: number; case_code: string | null; kind: string; channel: string | null; attempts: number })[]
   effects: (Problem & { id: number; run_id: number; node: string; capability: string; created_at: string | null })[]
+  /** The office's summaries by e-mail of the last week that no try delivered; `period` is `daily:` or `weekly:` and a day. */
+  summaries: (Problem & { id: number; period: string; attempts: number })[]
   problems: number
 }
 

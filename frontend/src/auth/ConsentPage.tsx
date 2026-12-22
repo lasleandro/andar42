@@ -1,17 +1,27 @@
 import { Button } from '../components/ui/button'
+import { NativeSelect } from '../components/ui/native-select'
 import { useEffect, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
 import { readData, writeJson } from '../services/api'
 import { getSession, SIGN_IN_URL } from '../services/session'
+import { useTenants, useTenantSwitch } from './TenantSwitcher'
 
 type ConsentRequest = { client_name: string; scopes: string[]; tenant: string; allowed: boolean }
 
-/** Where a person allows the office's AI assistant to read their work (MCP), in the tenant they are signed in to. */
+/** The sign-in that comes back to this request (`return_to`, roadmap MR5): only this page's own address. */
+export function signInHere(requestId: string): string {
+  return `${SIGN_IN_URL}?${new URLSearchParams({ return_to: `/oauth/consent?request_id=${requestId}` })}`
+}
+
+/** Where a person allows the office's AI assistant to read their work (MCP), in the tenant they are signed in to. A
+ * member of several offices picks one first (the session moves to it and the page reloads, on the same request). */
 export default function ConsentPage() {
   const { locale } = useLocale()
   const requestId = new URLSearchParams(window.location.search).get('request_id') ?? ''
+  const tenants = useTenants()
+  const { switching, switchTo } = useTenantSwitch()
   const [request, setRequest] = useState<ConsentRequest | 'signedOut' | 'missing' | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -31,7 +41,7 @@ export default function ConsentPage() {
   if (request === null) return null
   if (request === 'signedOut') return <section className="flex max-w-xl flex-col gap-4">
     <p className="text-ink">{message(locale, 'auth.consent.signIn')}</p>
-    <a className="session-button is-primary self-start" href={SIGN_IN_URL}>{message(locale, 'auth.signIn')}</a>
+    <a className="session-button is-primary self-start" href={signInHere(requestId)}>{message(locale, 'auth.signIn')}</a>
   </section>
   if (request === 'missing') return <p role="alert" className="text-ink-muted">{message(locale, 'auth.consent.missing')}</p>
   return <section className="flex max-w-xl flex-col gap-5 rounded-panel border border-line bg-surface p-6 shadow-sm">
@@ -40,6 +50,13 @@ export default function ConsentPage() {
       {message(locale, 'auth.consent.title', { client: request.client_name })}
     </h1>
     <p className="text-ink">{message(locale, 'auth.consent.tenant', { tenant: request.tenant })}</p>
+    {tenants.length > 1 && <label className="flex flex-col gap-1 text-sm font-bold text-ink">
+      {message(locale, 'auth.consent.pickTenant')}
+      <NativeSelect value={String(tenants.find(t => t.current)?.id ?? '')} disabled={switching}
+        onChange={event => void switchTo(Number(event.target.value))}>
+        {tenants.map(tenant => <option key={tenant.id} value={tenant.id}>{tenant.display_name}</option>)}
+      </NativeSelect>
+    </label>}
     <ul className="flex list-disc flex-col gap-1 pl-5 text-ink">
       <li>{message(locale, 'auth.consent.reads')}</li>
       <li>{message(locale, 'auth.consent.noDecisions')}</li>

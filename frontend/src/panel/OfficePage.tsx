@@ -1,22 +1,33 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, CircleCheck, HeartPulse, Hourglass, LayoutGrid, ListTodo, Map as MapIcon, Share2, Stamp, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { ArrowLeft, HeartPulse, LayoutGrid, ListTodo, Map as MapIcon, PanelRightClose, PanelRightOpen, Share2 } from 'lucide-react'
 import { AvatarHead, RobotFace } from '../avatars/AvatarHead'
-import PixelRoom from '../avatars/PixelRoom'
+import MemberLine from '../avatars/MemberLine'
+import MoveDialog, { type SeatMove } from '../avatars/MoveDialog'
+import PixelRoom, { agentState } from '../avatars/PixelRoom'
+import { GRASS } from '../avatars/roomArt'
+import SeatCard from '../avatars/SeatCard'
 import TeamDialog from '../avatars/TeamDialog'
 import { useSession } from '../auth/SessionContext'
 import { seesHealth } from '../auth/roles'
 import { OtherOffices } from '../auth/TenantSwitcher'
+import { useInbox } from '../inbox/InboxContext'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardHeader, CardTitle } from '../components/ui/card'
 import { cn } from '../lib/utils'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { getOffice, getOfficeProjects, getTeam, type Desk, type DeskState, type Office, type OfficeItem, type OfficeProject, type TeamDesk } from '../services/panel'
+import { getOffice, getOfficeProjects, getStations, getTeam, memberKey, type Desk, type Office, type OfficeItem, type OfficeProject,
+  type Station, type StationMember, type TeamDesk } from '../services/panel'
+import { openPage } from '../services/router'
 import { SIGN_IN_URL } from '../services/session'
+import { STATES } from './deskStates'
 import { formatDateTime } from './labels'
 import { QueueItem, REFRESH_MS } from './PanelPage'
-import { OfficeNetwork } from './NetworkView'
+import ActorNetwork from './ActorNetwork'
+import StationWorkDialog from './StationWorkDialog'
+import ScopeSwitch, { useWorkScope } from './ScopeSwitch'
+import TaskAssignCard from './TaskAssignCard'
 import TaskReview from './TaskReview'
 import ViewToggle, { numberParam, setParams } from './ViewToggle'
 import { NativeSelect } from '../components/ui/native-select'
@@ -28,14 +39,6 @@ const LOOK_KEY = 'andar42.office.look'
 
 const NEXT_SHOWN = 3
 const MINE_SHOWN = 5
-
-// A desk's state: the colour of its edge, its badge and its icon.
-const STATES: Record<DeskState, { edge: string; badge: string; Icon: LucideIcon }> = {
-  failure: { edge: 'border-l-danger', badge: 'border border-danger bg-surface text-danger', Icon: TriangleAlert },
-  awaiting_approval: { edge: 'border-l-accent-secondary', badge: 'bg-sky text-accent-secondary', Icon: Stamp },
-  awaiting_data: { edge: 'border-l-warning', badge: 'bg-peach text-warning', Icon: Hourglass },
-  free: { edge: 'border-l-mint', badge: 'bg-surface-raised text-success', Icon: CircleCheck },
-}
 
 /** Where each run was last seen. A run with no open task (its automatic steps running) keeps its last desk. */
 function runDesks(office: Office): Map<number, string> {
@@ -104,11 +107,12 @@ function Stat({ label, value, alarm }: { label: string; value: number; alarm?: b
   </div>
 }
 
-/** Beside the desks: the day in numbers, and the person's next tasks wherever they are. */
+/** Beside the desks: the day in numbers, and the person's next tasks wherever they are. In a manager's whole-team
+ *  scope (roadmap MR0) the numbers are the team's, said so under them; the next tasks stay the ones they decide. */
 function SideColumn({ office, showHealth, onOpen }: { office: Office; showHealth: boolean; onOpen: (item: OfficeItem) => void }) {
   const { locale } = useLocale()
   const late = office.desks.reduce((sum, desk) => sum + desk.late, 0)
-  const mine = [...office.items].sort(byDue).slice(0, MINE_SHOWN)
+  const mine = office.items.filter(item => item.decidable).sort(byDue).slice(0, MINE_SHOWN)
   return <aside className="flex flex-col gap-6">
     <Card className="gap-3 p-5">
       <CardHeader><CardTitle className="text-base">{message(locale, 'panel.office.today')}</CardTitle></CardHeader>
@@ -117,6 +121,7 @@ function SideColumn({ office, showHealth, onOpen }: { office: Office; showHealth
         <Stat label={message(locale, 'panel.office.stat.late')} value={late} alarm />
         <Stat label={message(locale, 'panel.office.stat.stalled')} value={office.stalled.length} alarm />
       </div>
+      <p className="text-xs text-ink-muted">{message(locale, office.scope === 'office' ? 'panel.scope.countingOffice' : 'panel.scope.countingMine')}</p>
       {showHealth && <Button asChild variant="link" className="w-fit px-0">
         <a href="/project-health"><HeartPulse size={16} aria-hidden="true" />{message(locale, 'panel.office.health')}</a></Button>}
     </Card>
@@ -185,10 +190,11 @@ function DeskPanel({ desk, team, items, office, task, onTask, onClose }: {
 }
 
 /** Room, cards or network: the same desks, drawn as a pixel room, as cards, or as who passes cases to whom. The
- * choice is kept in this browser. */
-function LookSwitch({ look, onChange }: { look: Look; onChange: (look: Look) => void }) {
+ * choice is kept in this browser. Without `room` (a narrow screen), the room is not offered. */
+function LookSwitch({ look, room, onChange }: { look: Look; room: boolean; onChange: (look: Look) => void }) {
   const { locale } = useLocale()
-  const looks = [{ key: 'room', Icon: MapIcon }, { key: 'cards', Icon: LayoutGrid }, { key: 'network', Icon: Share2 }] as const
+  const looks = ([{ key: 'room', Icon: MapIcon }, { key: 'cards', Icon: LayoutGrid }, { key: 'network', Icon: Share2 }] as const)
+    .filter(({ key }) => room || key !== 'room')
   return <div role="group" aria-label={message(locale, 'panel.office.look.label')} className="inline-flex gap-1 rounded-full border border-line bg-surface p-1">
     {looks.map(({ key, Icon }) => <button key={key} type="button" aria-pressed={look === key} onClick={() => onChange(key)}
       className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold text-ink-muted outline-none focus-visible:ring-2 focus-visible:ring-focus aria-pressed:bg-navy aria-pressed:text-surface">
@@ -196,55 +202,126 @@ function LookSwitch({ look, onChange }: { look: Look; onChange: (look: Look) => 
   </div>
 }
 
-/** The project's office: a desk per step of the work, from the same projection as the panel's queue. */
+const WIDE = '(min-width: 768px)'
+
+/** Whether the screen is wide enough for the room (OR0); narrower, the office opens on the cards. */
+function useWide(): boolean {
+  const [wide, setWide] = useState(() => typeof window.matchMedia !== 'function' || window.matchMedia(WIDE).matches)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia(WIDE)
+    const changed = () => setWide(query.matches)
+    query.addEventListener('change', changed)
+    return () => query.removeEventListener('change', changed)
+  }, [])
+  return wide
+}
+
+/** Where the global header ends, so the room fills the screen below it. */
+function useHeaderBottom(active: boolean): number {
+  const [bottom, setBottom] = useState(0)
+  useLayoutEffect(() => {
+    const header = active ? document.querySelector('header') : null
+    if (!header) return
+    const measure = () => setBottom(header.getBoundingClientRect().bottom)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [active])
+  return bottom
+}
+
+/** The stations as cards, people and agents together (OR4), below the steps' cards. */
+function StationCards({ stations }: { stations: Station[] }) {
+  const { locale } = useLocale()
+  return <section aria-labelledby="office-stations" className="flex flex-col gap-3">
+    <h2 id="office-stations" className="text-lg font-bold text-navy">{message(locale, 'panel.office.stations')}</h2>
+    <div className="grid gap-4 sm:grid-cols-2">
+      {stations.map(station => <Card key={station.key} className="gap-3 p-5">
+        <CardHeader><CardTitle className="text-base">{station.title}</CardTitle></CardHeader>
+        <ul aria-label={message(locale, 'panel.office.team.at', { desk: station.title })} className="flex flex-col gap-2">
+          {station.members.map(member => <li key={memberKey(member)}><MemberLine member={member} size={32} /></li>)}
+        </ul>
+      </Card>)}
+    </div>
+  </section>
+}
+
+/** The project's office: the room where the team sits by station and the cases pass over the flow's steps, or the
+ * same as cards, or as a network. */
 export default function OfficePage() {
   const { locale } = useLocale()
   const { session } = useSession()
-  const [projects, setProjects] = useState<OfficeProject[] | 'failed'>([])
+  const [projects, setProjects] = useState<OfficeProject[] | 'failed' | null>(null)
   const [projectId, setProjectId] = useState<number | null>(() => numberParam('project'))
   const [office, setOffice] = useState<Office | 'failed' | null>(null)
   const [desk, setDesk] = useState<string | null>(() => new URLSearchParams(window.location.search).get('desk'))
   const [task, setTask] = useState<number | null>(() => numberParam('task'))
   const [handoffs, setHandoffs] = useState<Handoff[]>([])
   const [team, setTeam] = useState<TeamDesk[]>([])
+  const [stations, setStations] = useState<Station[]>([])
+  const [seat, setSeat] = useState<{ member: StationMember; station: Station } | null>(null)
+  const [area, setArea] = useState<Station | null>(null)
+  const [move, setMove] = useState<SeatMove | null>(null)
+  const [moved, setMoved] = useState('')
+  const [scope, setScope] = useWorkScope(session?.roles ?? [])
+  const [sideOpen, setSideOpen] = useState(true)
+  // Over the network the side column starts folded, leaving the drawing whole.
+  const [networkSideOpen, setNetworkSideOpen] = useState(false)
   const [look, setLook] = useState<Look>(() => { const kept = window.localStorage.getItem(LOOK_KEY); return kept === 'cards' || kept === 'network' ? kept : 'room' })
   const seen = useRef(new Map<number, string>())
+  const wide = useWide()
+  const { messages: inbox, compose } = useInbox()
   const signedIn = Boolean(session)
 
   useEffect(() => {
     if (signedIn) getOfficeProjects().then(setProjects, () => setProjects('failed'))
   }, [signedIn])
 
-  const project = projects === 'failed' ? null : projects.find(p => p.id === projectId) ?? projects[0] ?? null
+  const project = projects === 'failed' || projects === null ? null : projects.find(p => p.id === projectId) ?? projects[0] ?? null
   const refresh = useCallback(() => {
     if (!project) return
-    getOffice(project.id).then(next => {
+    getOffice(project.id, scope).then(next => {
       const current = runDesks(next)
       setHandoffs(handoffsBetween(seen.current, current))
       seen.current = new Map([...seen.current, ...current])
       setOffice(next)
     }, () => setOffice('failed'))
+  }, [project, scope])
+  const loadTeam = useCallback(() => {
+    if (!project) return
+    getTeam(project.id).then(setTeam, () => setTeam([]))
+    getStations(project.id).then(setStations, () => setStations([]))
   }, [project])
   useEffect(() => { refresh() }, [refresh])
-  useEffect(() => {
-    if (project) getTeam(project.id).then(setTeam, () => setTeam([]))
-  }, [project])
+  useEffect(() => { loadTeam() }, [loadTeam])
   useEffect(() => {
     if (!project) return
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') refresh() }, REFRESH_MS)
     return () => window.clearInterval(timer)
   }, [project, refresh])
 
+  const loaded = office && office !== 'failed' ? office : null
+  const shownLook: Look = look === 'room' && !wide ? 'cards' : look
+  const inRoom = loaded !== null && shownLook === 'room'
+  // Still reading the office that has a project: the room's ground holds the screen, so the page does not blink.
+  const roomLoading = shownLook === 'room' && office === null && projects !== 'failed' && (projects === null || projects.length > 0)
+  const headerBottom = useHeaderBottom(inRoom || roomLoading)
+
   // A task carried over from the panel opens on its own desk.
-  const taskDesk = office && office !== 'failed' && task !== null ? office.items.find(item => item.id === task)?.desk ?? null : null
+  const taskDesk = loaded && task !== null ? loaded.items.find(item => item.id === task)?.desk ?? null : null
   const shownDesk = desk ?? taskDesk
 
   if (session === undefined) return null
   if (session === null) return <Button asChild className="w-fit"><a href={SIGN_IN_URL}>{message(locale, 'auth.signIn')}</a></Button>
+  const canMove = session.roles.includes('tenant_admin')
 
   function chooseProject(id: number) {
     setProjectId(id)
     setOffice(null)
+    setStations([])
     seen.current = new Map()
     chooseDesk(null)
     setParams({ project: id })
@@ -252,6 +329,7 @@ export default function OfficePage() {
 
   function chooseDesk(key: string | null) {
     setDesk(key)
+    setSeat(null)
     chooseTask(null)
     setParams({ desk: key })
   }
@@ -266,6 +344,37 @@ export default function OfficePage() {
     chooseTask(item.id)
   }
 
+  function chooseSeat(member: StationMember, station: Station) {
+    chooseDesk(null)
+    setSeat({ member, station })
+  }
+
+  function leaveMessage(member: StationMember, station: Station) {
+    if (!loaded) return
+    compose({ projectId: loaded.project.id, to: member.kind === 'person' ? { user_id: member.user_id } : { desk: member.desk },
+      name: member.name, station: station.title })
+  }
+
+  /** A task chosen in an area's table: in the person's queue it opens to decide; otherwise its case, or its desk. */
+  function openFromArea(item: OfficeItem) {
+    setArea(null)
+    if (loaded?.items.some(mine => mine.id === item.id)) openTask(item)
+    else if (item.case) openPage(`/cases/${item.case.id}`)
+    else chooseDesk(item.desk)
+  }
+
+  function askMove(member: StationMember, from: Station, to: Station) {
+    if (member.kind === 'person') setMove({ person: member, from, to })
+  }
+
+  function didMove(done: SeatMove) {
+    setMove(null)
+    setSeat(null)
+    setMoved(message(locale, 'panel.office.move.done', { name: done.person.name, to: done.to.title }))
+    loadTeam()
+    refresh()
+  }
+
   function chooseLook(next: Look) {
     setLook(next)
     window.localStorage.setItem(LOOK_KEY, next)
@@ -276,53 +385,113 @@ export default function OfficePage() {
     refresh()
   }
 
-  const loaded = office && office !== 'failed' ? office : null
+  // Where unread messages wait in this project's room (EN1): at the person's own seat, at an agent's desk.
+  const waiting = inbox.filter(item => !item.read_at && item.project.id === loaded?.project.id)
+  const mail = { own: waiting.some(item => item.to.kind === 'person'),
+    desks: new Set(waiting.flatMap(item => item.to.kind === 'desk' ? [item.to.desk] : [])) }
   const titleOf = (key: string) => loaded?.desks.find(d => d.key === key)?.title ?? key
   const itemsAt = (key: string) => loaded ? loaded.items.filter(item => item.desk === key) : []
   const openDesk = loaded && shownDesk ? loaded.desks.find(d => d.key === shownDesk) ?? null : null
 
-  return <section className="flex flex-col gap-6">
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="text-sm font-bold text-accent">{loaded?.project.name ?? session.tenant.display_name}</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">{message(locale, 'panel.office.title')}</h1>
-        <p className="mt-2 text-ink-muted">{message(locale, 'panel.office.lead')}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {projects !== 'failed' && projects.length > 1 && <label className="flex items-center gap-2 text-sm font-bold text-navy">
-          {message(locale, 'panel.office.project')}
-          <NativeSelect value={project?.id ?? ''} onChange={event => chooseProject(Number(event.target.value))} className="font-normal">
-            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </NativeSelect>
-        </label>}
-        {loaded && <LookSwitch look={look} onChange={chooseLook} />}
-        {loaded && <TeamDialog team={team} />}
-        <ViewToggle current="office" taskId={task} projectId={project?.id ?? null} />
-      </div>
-    </div>
-    {(projects === 'failed' || office === 'failed') && <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>}
-    {projects !== 'failed' && projects.length === 0 && <Card className="text-ink-muted">
-      <p>{message(locale, 'panel.office.noProject')}</p><OtherOffices /></Card>}
+  // The office's toolbar: the same row in every look, so Sala, Cartões and Rede do not move when the person switches.
+  const heading = <h1 className="sr-only">{message(locale, 'panel.office.title')}{project ? `: ${project.name}` : ''}</h1>
+  const toolbar = <div className="flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
+    {project && <span aria-hidden="true" className="rounded-full border border-line bg-surface/95 px-3 py-1.5 text-sm font-extrabold text-navy shadow-sm">
+      {project.name} <span className="font-bold text-accent">· {message(locale, 'panel.office.title')}</span></span>}
+    {projects !== 'failed' && projects !== null && projects.length > 1 && <label className="flex items-center gap-2 text-sm font-bold text-navy">
+      {message(locale, 'panel.office.project')}
+      <NativeSelect value={project?.id ?? ''} onChange={event => chooseProject(Number(event.target.value))} className="bg-surface font-normal">
+        {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </NativeSelect>
+    </label>}
+    {project && <LookSwitch look={shownLook} room={wide} onChange={chooseLook} />}
+    {loaded && <TeamDialog stations={stations} />}
+    <ScopeSwitch roles={session.roles} scope={scope} onChange={setScope} />
+    <ViewToggle current="office" taskId={task} projectId={project?.id ?? null} />
+  </div>
+  // Over the room, the toolbar sits where the page's column starts (`.shell-main`), clear of the side column.
+  const roomToolbar = <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-[5vw] pt-7">
+    <div className="mx-auto max-w-[1320px]"><div className="max-w-[calc(100%-23rem)]">{toolbar}</div></div>
+  </div>
+  const announcements = <>
     <p aria-live="polite" className="sr-only">
-      {handoffs.map(move => message(locale, 'panel.office.handoff', { from: titleOf(move.from), to: titleOf(move.to) })).join(' ')}
+      {handoffs.map(m => message(locale, 'panel.office.handoff', { from: titleOf(m.from), to: titleOf(m.to) })).join(' ')}
     </p>
-    {loaded && <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-      <div className="min-w-0">
-        {look === 'network' && <OfficeNetwork projectId={loaded.project.id} columns={loaded.columns} />}
-        {look === 'room' && <PixelRoom office={loaded} team={team} selected={shownDesk} handoffs={handoffs} onSelect={chooseDesk} />}
-        {look === 'cards' && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(var(--office-columns),minmax(0,1fr))]"
+    <p aria-live="polite" className="sr-only">{moved}</p>
+    {move && loaded && <MoveDialog move={move} stations={stations} project={loaded.project.name} onClose={() => setMove(null)} onMoved={didMove} />}
+    {area && loaded && <StationWorkDialog station={area} office={loaded} userId={session.user.id} onOpen={openFromArea}
+      onAgent={agent => { setArea(null); chooseSeat(agent, area) }} onClose={() => setArea(null)} />}
+  </>
+  const deskPanel = openDesk && loaded && <DeskPanel desk={openDesk} team={team.find(t => t.key === openDesk.key)} items={itemsAt(openDesk.key)}
+    office={loaded} task={task} onTask={chooseTask} onClose={() => chooseDesk(null)} />
+  const taskItem = loaded && task !== null ? loaded.items.find(item => item.id === task) : undefined
+  const review = loaded && task !== null && <Card className="min-w-0">{taskItem && !taskItem.decidable
+    ? <div className="p-6"><TaskAssignCard item={taskItem} onAssigned={refresh} onClose={() => chooseTask(null)} /></div>
+    : <TaskReview taskId={task} onDecided={decided} />}</Card>
+  /** The side column over the room or the network, folded into one button with "Recolher". */
+  const foldableSide = (open: boolean, setOpen: (open: boolean) => void) => loaded && (open
+    ? <div className="flex flex-col gap-2">
+      <Button variant="outline" size="sm" className="w-fit self-end bg-surface" onClick={() => setOpen(false)} aria-expanded>
+        <PanelRightClose size={16} aria-hidden="true" />{message(locale, 'panel.office.side.fold')}</Button>
+      <SideColumn office={loaded} showHealth={seesHealth(session.roles)} onOpen={openTask} />
+    </div>
+    : <Button variant="outline" className="w-fit self-end bg-surface shadow-md" onClick={() => setOpen(true)} aria-expanded={false}>
+      <PanelRightOpen size={16} aria-hidden="true" />{message(locale, 'panel.office.today')}</Button>)
+
+  // The room (OR0): it fills the screen below the header, with the controls and the open desk or seat over it.
+  if (inRoom && loaded) {
+    const seatCard = seat && <SeatCard member={seat.member} station={seat.station} stations={stations} office={loaded} state={agentState(loaded, seat.member)}
+      canMove={canMove} onMove={to => askMove(seat.member, seat.station, to)} onDesk={chooseDesk} onClose={() => setSeat(null)} />
+    const side = seatCard || deskPanel || foldableSide(sideOpen, setSideOpen)
+    // `maxWidth`: the page's column width (`.shell-main > *`) does not apply to the room, which spans the screen.
+    return <section className="office-room fixed inset-x-0 bottom-0 z-30" style={{ top: headerBottom, maxWidth: 'none' }}>
+      {heading}
+      <PixelRoom office={loaded} stations={stations} selected={shownDesk} handoffs={handoffs} storageKey={`andar42.office.room.${loaded.project.id}`}
+        onSelectDesk={chooseDesk} onSeat={chooseSeat} onOwnSeat={() => openPage('/panel')} onMessage={leaveMessage} mail={mail} onStation={setArea} canMove={canMove} onMove={askMove}
+        controls={<>
+          {roomToolbar}
+          <div className={cn('pointer-events-none absolute top-3 right-3 bottom-4 z-10 flex max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto [scrollbar-width:none] [&>*]:pointer-events-auto',
+            task !== null ? 'w-[32rem]' : 'w-[22rem]')}>
+            {side}
+            {review}
+          </div>
+        </>} />
+      {announcements}
+    </section>
+  }
+
+  if (roomLoading) {
+    return <section aria-busy="true" className="office-room fixed inset-x-0 bottom-0 z-30" style={{ top: headerBottom, maxWidth: 'none', backgroundColor: GRASS }}>
+      {heading}
+      {roomToolbar}
+    </section>
+  }
+
+  // The network spans the page's width, as the room does, with the side column over it.
+  const network = shownLook === 'network'
+  return <section className="flex flex-col gap-6" style={network ? { maxWidth: 'none' } : undefined}>
+    {heading}
+    {toolbar}
+    <p className="-mt-2 text-ink-muted">{message(locale, 'panel.office.lead')}</p>
+    {(projects === 'failed' || office === 'failed') && <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>}
+    {projects !== null && projects !== 'failed' && projects.length === 0 && <Card className="text-ink-muted">
+      <p>{message(locale, 'panel.office.noProject')}</p><OtherOffices /></Card>}
+    {announcements}
+    {loaded && network && <ActorNetwork projectId={loaded.project.id} showHealth={seesHealth(session.roles)}
+      aside={deskPanel || foldableSide(networkSideOpen, setNetworkSideOpen)} />}
+    {loaded && !network && <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="flex min-w-0 flex-col gap-6">
+        {shownLook === 'cards' && <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(var(--office-columns),minmax(0,1fr))]"
             style={{ '--office-columns': loaded.columns } as CSSProperties} role="group" aria-label={message(locale, 'panel.office.desks')}>
             {loaded.desks.map(d => <DeskCard key={d.key} desk={d} items={itemsAt(d.key)} selected={d.key === shownDesk}
-              receiving={handoffs.some(move => move.to === d.key)} onSelect={() => chooseDesk(d.key)} />)}
-          </div>}
+              receiving={handoffs.some(m => m.to === d.key)} onSelect={() => chooseDesk(d.key)} />)}
+          </div>
+          {stations.length > 0 && <StationCards stations={stations} />}
+        </>}
       </div>
-      {openDesk
-        ? <DeskPanel desk={openDesk} team={team.find(t => t.key === openDesk.key)} items={itemsAt(openDesk.key)} office={loaded}
-          task={task} onTask={chooseTask} onClose={() => chooseDesk(null)} />
-        : <SideColumn office={loaded} showHealth={seesHealth(session.roles)} onOpen={openTask} />}
+      {deskPanel || <SideColumn office={loaded} showHealth={seesHealth(session.roles)} onOpen={openTask} />}
     </div>}
-    {loaded && task !== null && <Card className="min-w-0">
-      <TaskReview taskId={task} onDecided={decided} />
-    </Card>}
+    {review}
   </section>
 }

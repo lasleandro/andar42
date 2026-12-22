@@ -2,7 +2,7 @@
 
 OAuth 2.1 and RFC 8414/9728 fix these paths (`/authorize`, `/token`, `/.well-known/...`), so they cannot live under
 `/api`. The SDK builds the routes; this module adds the provider and a per-address rate limit on each, since they are
-reachable without a session. No registration endpoint (clients are pre-registered) and no revocation endpoint (the SDK's
+reachable without a session, and on `/token` the check of an office's own client's secret (`token_guard`). No registration endpoint (clients are pre-registered) and no revocation endpoint (the SDK's
 needs a client secret; a tenant admin revokes by no longer allowing the client).
 """
 
@@ -20,6 +20,7 @@ from ..services.oauth_server import OAUTH_SCOPES, Sessions
 from ..services.rate_limit import check_rate_limit
 from ..services.request_context import resolve_client_address
 from .oauth_provider import Andar42OAuthProvider, mcp_resource
+from .token_guard import TokenGuard
 
 REQUESTS_PER_MINUTE = 60
 _BUCKETS: dict = {}
@@ -52,4 +53,6 @@ def build_oauth_routes(settings: Settings, sessions: Sessions) -> list[Route]:
     for address in (resource, resource.rstrip("/")):
         routes += create_protected_resource_routes(AnyHttpUrl(address), [issuer], scopes_supported=list(OAUTH_SCOPES),
                                                    resource_name="Andar 42")
-    return [Route(route.path, endpoint=_RateLimited(route.app), methods=sorted(route.methods or [])) for route in routes]
+    return [Route(route.path, methods=sorted(route.methods or []),
+                  endpoint=_RateLimited(TokenGuard(route.app, sessions) if route.path == "/token" else route.app))
+            for route in routes]

@@ -11,14 +11,14 @@ const ENTRY = { id: 9, source: 'sheet', sender: null, subject: 'L1', received_at
   case: null as { id: number; code: string } | null }
 const TRIAGE = { id: 40, run_id: 4, node: 'triage', title: 'Triagem da entrada', role: 'controladoria',
   decisions: ['existing', 'new', 'discard'], bound_digest: 'a'.repeat(64), due_at: '2026-12-21T20:00:00+00:00', risk: 'late',
-  status: 'open', decision: null, simulation: false, entry: ENTRY }
+  status: 'open', decision: null, simulation: false, entry: ENTRY, assignee_user_id: null, assignment_reason: null, assignee: null, mine: true, decidable: true }
 const CONFLICT = { ...TRIAGE, id: 41, node: 'conflict', title: 'Verificação de conflito', decisions: ['cleared', 'blocked'], risk: 'on_time' }
 const DETAIL = { ...TRIAGE, bound: {}, entry: { ...ENTRY, text: '', fields: { party_name: 'Maria Silva', reference: '' }, documents: [],
   proposed_link: 'doubtful' }, candidates: [
   { id: 7, code: 'OF-2025-0001', reference: '0000001-01.2025.8.26.0100', title: 'Cível', status: 'open', simulated: false,
     folder_id: null, opened_at: null, parties: [{ name: 'Maria Silva', document: '111.111.111-11' }] }] }
 const CASE_SENDS: unknown[] = []
-const CASE = { id: 7, code: 'OF-2025-0001', reference: '0000001-01.2025.8.26.0100', title: 'Cível', status: 'open', simulated: false,
+const CASE = { id: 7, project_id: 2, code: 'OF-2025-0001', reference: '0000001-01.2025.8.26.0100', title: 'Cível', status: 'open', simulated: false,
   folder_id: 'drive-1', opened_at: null, parties: [{ name: 'Maria Silva', document: '111.111.111-11' }],
   deadlines: [{ id: 3, kind: 'protocolo', due_at: '2026-12-15T23:59:00-03:00', status: 'active', revision: 2, previous_id: 1, reason: null, basis: {} }],
   drafts: [], sends: CASE_SENDS,
@@ -26,12 +26,25 @@ const CASE = { id: 7, code: 'OF-2025-0001', reference: '0000001-01.2025.8.26.010
     { key: 'secretaria', title: 'Secretaria', state: 'ahead', agent: null }],
   next: [{ task_id: 31, title: 'Confirmar prazos', role: 'controladoria', due_at: '2026-12-15T23:59:00-03:00', risk: 'late', desk: 'controladoria',
     desk_title: 'Controladoria', people: [{ user_id: 4, name: 'Ana Lima', you: false,
-      avatar: { body: 'female', skin: 'bronze', hair: 'bob', hair_color: 'black', shirt: 'teal', pants: 'navy', shoes: 'brown' } }] }],
+      avatar: { body: 'female', skin: 'bronze', hair: 'bob', hair_color: 'black', shirt: 'teal', pants: 'navy', shoes: 'brown' } }],
+    assignee: null, assignment_reason: null }],
+  can_assign: false,
   entries: [{ ...ENTRY, documents: [{ id: 2, filename: 'oficio.pdf', mime_type: 'application/pdf', size: 10, url: 'https://drive.google.com/file/d/f1/view' }] }],
   handoffs: [{ from: 'recepcao', from_title: 'Recepção', to: 'controladoria', to_title: 'Controladoria', at: '2026-12-21T12:01:00+00:00',
     approval: true, by: { user_id: 4, name: 'Bia Souza', avatar: { body: 'female', skin: 'bronze', hair: 'bob', hair_color: 'black', shirt: 'teal', pants: 'navy', shoes: 'brown' } } }],
-  timeline: [{ id: 1, at: '2026-12-21T12:00:00+00:00', action: 'flow.effect_executed', actor: null, details: { capability: 'drive.file_case' } },
-    { id: 2, at: '2026-12-21T12:01:00+00:00', action: 'task.decided', actor: 'bia@escritorio.test', details: { decision: 'existing' } }] }
+}
+const AGENT = { kind: 'agent', key: 'arquivo', name: 'Rita', agent_kind: 'rules' }
+const BIA = { kind: 'member', user_id: 4, name: 'Bia Souza', avatar: CASE.handoffs[0].by.avatar }
+const event = (id: number, at: string, fields: Record<string, unknown>) => ({ id, at, object_id: null, outcome: null, simulation: false,
+  term: null, phrase: null, task_title: null, to: null, desk: null, case: { id: 7, code: 'OF-2025-0001' }, object_type: 'task', ...fields })
+const CASE_EVENTS = [
+  event(3, '2026-12-21T12:02:00+00:00', { verb: 'stored', object_type: 'document', actor: AGENT, term: 'o ofício',
+    phrase: 'arquivou o ofício na pasta do caso', desk: { key: 'arquivo', title: 'Arquivo' } }),
+  event(2, '2026-12-21T12:01:00+00:00', { verb: 'decided', actor: BIA, outcome: 'existing', phrase: 'vinculou a entrada a um caso existente',
+    task_title: 'Triagem da entrada' }),
+  event(1, '2026-12-21T12:00:00+00:00', { verb: 'received', object_type: 'entry', actor: { kind: 'external', name: 'vara@tribunal.test' },
+    term: 'um e-mail' }),
+]
 
 const CONFIRM = { ...CONFLICT, node: 'confirm_deadlines', title: 'Confirmar prazos', decisions: ['confirmed'], bound: {},
   entry: { ...DETAIL.entry, case: { id: 7, code: 'OF-2025-0001' } }, candidates: [], deadlines: [
@@ -58,7 +71,7 @@ const ALERT = { id: 12, case_id: 7, case_code: 'OF-2025-0001', kind: 'milestone'
 
 type Call = { method: string; path: string; body: unknown; headers: Headers }
 
-function stubServer(writes: Record<string, () => Response> & { queue?: () => Response } = {}) {
+function stubServer(writes: Record<string, () => Response> & { queue?: () => Response } = {}, reads: Record<string, unknown> = {}) {
   const calls: Call[] = []
   let detail = DETAIL
   let alerts = [ALERT]
@@ -70,12 +83,17 @@ function stubServer(writes: Record<string, () => Response> & { queue?: () => Res
     if (method === 'POST' && path === '/api/v1/tasks/40/case') detail = { ...DETAIL, entry: { ...DETAIL.entry, case: { id: 7, code: 'OF-2025-0001' } } }
     if (method === 'POST' && path === '/api/v1/alerts/12/acknowledgements') alerts = []
     if (method !== 'GET') return writes[`${method} ${path}`]?.() ?? json(201, { data: {} })
+    if (path in reads) return json(200, { data: reads[path] })
     if (path === '/api/v1/auth/session') return json(200, SESSION)
     if (path === '/api/v1/auth/tenants') return json(200, { data: [] })
     if (path === '/api/v1/tasks/queue') return json(200, { data: queue, next: null })
     if (path === '/api/v1/tasks/40') return json(200, { data: detail })
     if (path === '/api/v1/tasks/41') return json(200, { data: CONFIRM })
     if (path === '/api/v1/cases/7') return json(200, { data: CASE })
+    if (path.startsWith('/api/v1/cases/7/events?')) return json(200, { data: CASE_EVENTS, next_cursor: null })
+    if (path.startsWith('/api/v1/office/2/network?') && path.includes('case_id=7')) return json(200, { data: { days: 7, since: '',
+      desks: [], total: 0, edges: [], actions: 1, case_id: 7, case_code: 'OF-2025-0001', people: [], tasks: [], touchpoints: [], arrivals: [],
+      systems: [], agents: [{ key: 'arquivo', title: 'Arquivo', agent: { name: 'Rita', kind: 'rules', does: '' }, queue: 0 }] } })
     if (path === '/api/v1/tasks/43') return json(200, { data: REVIEW })
     if (path === '/api/v1/alerts') return json(200, { data: alerts })
     return json(404, {})
@@ -103,6 +121,16 @@ describe('panel', () => {
     expect(rows).toEqual([expect.stringContaining('Triagem da entrada'), expect.stringContaining('Verificação de conflito')])
     expect(rows[0]).toContain('Atrasada')
     expect(rows[1]).toContain('No prazo')
+  })
+
+  it('does not say the list is empty before the queue is read', async () => {
+    stubServer()
+    const served = vi.mocked(fetch)
+    vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => path === '/api/v1/tasks/queue' ? new Promise(() => undefined) : served(path, init)))
+    renderAt('/panel')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Painel' })).toBeTruthy()
+    expect(screen.queryByText(/Nenhuma tarefa aberta/)).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Fila de tarefas' })).toBeNull()
   })
 
   it('filters by a quick filter and by text, sorts by a column, and keeps a view the person saves', async () => {
@@ -196,7 +224,7 @@ describe('deadlines', () => {
 })
 
 describe('case page', () => {
-  it('shows the parties, the documents and the history in words', async () => {
+  it('shows the parties, the documents and the history in the office\'s words', async () => {
     stubServer()
     renderAt('/cases/7')
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('OF-2025-0001')
@@ -205,18 +233,21 @@ describe('case page', () => {
     expect((await screen.findByRole('link', { name: 'Abrir oficio.pdf no Drive' })).getAttribute('rel')).toBe('noopener noreferrer')
     open(/Trilha|Histórico/)
     expect(await screen.findByRole('tabpanel')).toBeTruthy()
-    expect(within(screen.getByRole('tabpanel')).getByText('Ação executada: arquivar no Drive')).toBeTruthy()
-    expect(within(screen.getByRole('tabpanel')).getByText('Tarefa decidida: Caso existente')).toBeTruthy()
+    const sentences = [...within(screen.getByRole('tabpanel')).getAllByRole('listitem')].map(item => item.querySelector('p')?.textContent)
+    // Newest first, the entry's arrival (before the case existed) at the end (roadmap EV5).
+    expect(sentences).toEqual(['Rita arquivou o ofício na pasta do caso', 'Bia Souza vinculou a entrada a um caso existente',
+      'Um e-mail de vara@tribunal.test chegou'])
     open(/Prazos/)
     expect(await screen.findByText('Revisão 2')).toBeTruthy()
   })
 
-  it('shows the case\'s network with its hand-offs in order and who passed it on (FC6b step 7)', async () => {
+  it('shows the actor network following the case, with its hand-offs in order and who passed it on (RA4)', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
     stubServer()
     renderAt('/cases/7')
     fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Rede' }), { button: 0 })
-    expect(await screen.findByRole('img', { name: 'Rede do caso: as mesas por onde passou, em ordem' })).toBeTruthy()
+    const net = within(await screen.findByRole('group', { name: 'Rede do escritório: pessoas, agentes e sistemas' }))
+    expect(await net.findByRole('button', { name: 'Rita, Arquivo' })).toBeTruthy()
     const list = screen.getByRole('list', { name: 'As passagens do caso, em ordem' })
     expect(list.textContent).toContain('Recepção → Controladoria')
     expect(list.textContent).toContain('por Bia Souza')
@@ -265,5 +296,99 @@ describe('case page', () => {
     for (const text of ['oficio_intake v1 · send · resposta_oficio', 'ana@escritorio.test', 'rev-3', 'rui@escritorio.test',
       'conteúdo igual ao aprovado', 'gmail-msg-1', 'retorno_oficio']) expect(sends.textContent).toContain(text)
     CASE_SENDS.pop()
+  })
+})
+
+describe('assignment (roadmap EV2)', () => {
+  const ANA = CASE.next[0].people[0]
+
+  it('shows who has each task, and "Minhas" and "Do departamento" split the queue', async () => {
+    stubServer({}, { '/api/v1/tasks/queue': [{ ...TRIAGE, assignee_user_id: 1, assignment_reason: 'continuity',
+      assignee: { user_id: 1, name: 'Bia', avatar: ANA.avatar } }, CONFLICT] })
+    renderAt('/panel')
+    const table = await screen.findByRole('table', { name: 'Fila de tarefas' })
+    const rows = () => within(table).getAllByRole('row').slice(1).map(row => row.textContent)
+    await waitFor(() => expect(rows()[0]).toContain('Bia'))
+    expect(rows()[1]).toContain('Fila')
+    const quick = within(screen.getByRole('group', { name: 'Filtros rápidos' }))
+    fireEvent.click(quick.getByRole('button', { name: /Minhas/ }))
+    expect(rows()).toEqual([expect.stringContaining('Triagem da entrada')])
+    fireEvent.click(quick.getByRole('button', { name: /Do departamento/ }))
+    expect(rows()).toEqual([expect.stringContaining('Verificação de conflito')])
+  })
+
+  it('lets the person take a task waiting in the department\'s queue', async () => {
+    const calls = stubServer()
+    renderAt('/panel?task=40')
+    expect(await screen.findByText('Na fila do departamento')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Assumir' }))
+    await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true))
+    const take = calls.find(call => call.method === 'PUT')!
+    expect([take.path, take.body]).toEqual(['/api/v1/tasks/40/assignee', { user_id: 1 }])
+  })
+
+  it('shows a task that is with someone else without its decisions', async () => {
+    stubServer({}, { '/api/v1/tasks/40': { ...DETAIL, assignee_user_id: 4, assignment_reason: 'manager', assignee: ANA, mine: false } })
+    renderAt('/panel?task=40')
+    expect(await screen.findByText('Esta tarefa está com Ana Lima. Só essa pessoa pode decidi-la.')).toBeTruthy()
+    expect(screen.getByText('Com Ana Lima')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Descartar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Assumir' })).toBeNull()
+  })
+
+  it('lets a manager assign the case\'s next task to an eligible member', async () => {
+    const calls = stubServer({}, { '/api/v1/cases/7': { ...CASE, can_assign: true },
+      '/api/v1/tasks/31/eligible': [{ user_id: 4, name: 'Ana Lima', avatar: ANA.avatar }] })
+    renderAt('/cases/7')
+    const select = await screen.findByRole('combobox', { name: /Atribuir a/ })
+    await within(select).findByRole('option', { name: 'Ana Lima' })
+    fireEvent.change(select, { target: { value: '4' } })
+    await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true))
+    const assign = calls.find(call => call.method === 'PUT')!
+    expect([assign.path, assign.body]).toEqual(['/api/v1/tasks/31/assignee', { user_id: 4 }])
+  })
+
+  it('offers no assignment to a member who is not a manager', async () => {
+    stubServer()
+    renderAt('/cases/7')
+    expect(await screen.findByText(/Ana Lima/)).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: /Atribuir a/ })).toBeNull()
+  })
+})
+
+describe('the whole team\'s queue (roadmap MR0)', () => {
+  function stubManager() {
+    const paths: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      paths.push(path)
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+      if (path === '/api/v1/auth/session') return json({ ...SESSION, roles: ['project_admin'] })
+      if (path === '/api/v1/auth/tenants') return json({ data: [] })
+      if (path === '/api/v1/tasks/queue') return json({ data: [], next: null })
+      if (path === '/api/v1/tasks/queue?scope=office') return json({ data: [{ ...TRIAGE, decidable: false }], next: null })
+      if (path === '/api/v1/tasks/40/eligible') return json({ data: [{ user_id: 4, name: 'Ana Lima', avatar: null }] })
+      return json({ data: [] })
+    }))
+    return paths
+  }
+
+  it('lets a manager switch to the whole team and assign a task they cannot decide', async () => {
+    const paths = stubManager()
+    renderAt('/panel')
+    const scope = within(await screen.findByRole('group', { name: 'Tarefas de quem' }))
+    fireEvent.click(scope.getByRole('button', { name: 'Toda a equipe' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
+    expect(await screen.findByText(/você não a decide, mas pode atribuí-la/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Assumir' })).toBeNull()
+    expect(await screen.findByRole('option', { name: 'Ana Lima' })).toBeTruthy()
+    expect(paths).toContain('/api/v1/tasks/queue?scope=office')
+    expect(window.localStorage.getItem('andar42.work.scope')).toBe('office')
+  })
+
+  it('offers no switch to someone who does not manage', async () => {
+    stubServer()
+    renderAt('/panel')
+    await screen.findByRole('table', { name: 'Fila de tarefas' })
+    expect(screen.queryByRole('group', { name: 'Tarefas de quem' })).toBeNull()
   })
 })

@@ -171,6 +171,7 @@ class Deadline(Base):
         Index("uq_deadlines_proposed", "case_id", "kind", unique=True, postgresql_where=text("status = 'proposed'")),
         Index("uq_deadlines_current", "case_id", "kind", unique=True,
               postgresql_where=text("status IN ('active', 'not_applicable')")),
+        Index("ix_deadlines_due", "tenant_id", "kind", "due_at"),
     )
 
     id = Column(Integer, primary_key=True)

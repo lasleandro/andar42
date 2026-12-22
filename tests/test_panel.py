@@ -53,7 +53,8 @@ def test_panel_triage_of_a_homonym_is_completed_from_the_panel(office, api_clien
 
     page = api_client.get(f"/api/v1/cases/{civel}", headers=office.headers).json()["data"]
     assert [e["status"] for e in page["entries"]] == ["linked"] and page["folder_id"] in office.case_folders()
-    assert {"entry.case_chosen", "task.decided", "entry.linked"} <= {e["action"] for e in page["timeline"]}
+    history = api_client.get(f"/api/v1/cases/{civel}/events", headers=office.headers).json()["data"]
+    assert {("decided", "existing"), ("linked", "ok")} <= {(e["verb"], e["outcome"]) for e in history}
     # Its way through the office (FC6b step 3): triaged, filed, and now at the controladoria for its deadlines.
     states = {d["key"]: d["state"] for d in page["path"]}
     assert (states["recepcao"], states["arquivo"], states["controladoria"], states["secretaria"]) == (

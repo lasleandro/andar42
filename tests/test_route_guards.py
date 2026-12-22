@@ -63,6 +63,11 @@ def test_route_guards_settings_admin_reaches_the_settings_routes_only():
         ("GET", "/api/v1/projects/{project_id}/mappings"), ("PUT", "/api/v1/projects/{project_id}/mappings"),
         ("GET", "/api/v1/model-credential"), ("PUT", "/api/v1/model-credential"), ("DELETE", "/api/v1/model-credential"),
         ("POST", "/api/v1/model-credential/checks"),
-        ("GET", "/api/v1/ai-clients"), ("PUT", "/api/v1/ai-clients/{client_id}"),
+        ("GET", "/api/v1/ai-clients"), ("PUT", "/api/v1/ai-client-policy"), ("PUT", "/api/v1/ai-clients/{key}"),
+        ("PUT", "/api/v1/ai-clients/{key}/tools/{tool}"), ("DELETE", "/api/v1/ai-clients/{key}/people/{user_id}"),
+        ("POST", "/api/v1/ai-clients/{key}/office-clients"), ("POST", "/api/v1/office-clients/{client_id}/secret"),
+        ("DELETE", "/api/v1/office-clients/{client_id}"),  # the office's AI assistants (roadmap MR5)
         ("GET", "/api/v1/roles"),  # what each role does (FC6b step 9)
+        ("GET", "/api/v1/team-profile"), ("PUT", "/api/v1/team-profile"), ("PUT", "/api/v1/members/{membership_id}/profile"),
+        ("PUT", "/api/v1/projects/{project_id}/agents/{desk_key}/profile"),  # the team's profiles (`team_profile.manage`)
     }

@@ -1,4 +1,5 @@
-import { LogIn, LogOut, Menu } from 'lucide-react'
+import { useState } from 'react'
+import { BarChart3, Bot, LogIn, LogOut, Menu, Server } from 'lucide-react'
 import { AvatarHead } from '../avatars/AvatarHead'
 import { Button } from '../components/ui/button'
 import {
@@ -10,14 +11,18 @@ import { useLocale, type Locale } from '../localeContext'
 import { message } from '../messages'
 import { signOut, SIGN_IN_URL } from '../services/session'
 import { useToast } from '../ui/ToastContext'
+import ConnectedAppsDialog from './ConnectedAppsDialog'
+import { seesWork } from './roles'
 import { useSession } from './SessionContext'
 
-/** The header's right side. Signed in: one menu with the person (to their avatar), the language and sign-out.
+/** The header's right side. Signed in: one menu with the person (to their avatar), the platform's settings for
+ * Kognita's operators, the assistants connected under their name, the language and sign-out.
  * Signed out: the language and the way in. Only the language while the session loads. */
 export default function SessionMenu() {
   const { locale, setLocale } = useLocale()
   const toast = useToast()
   const { session, setSession } = useSession()
+  const [connected, setConnected] = useState(false)
 
   async function handleSignOut() {
     if (await signOut()) setSession(null)
@@ -31,7 +36,7 @@ export default function SessionMenu() {
     </div>
   }
   const email = session.user.email
-  return <DropdownMenu>
+  return <>{connected && <ConnectedAppsDialog onClose={() => setConnected(false)} />}<DropdownMenu>
     <DropdownMenuTrigger asChild>
       <Button variant="outline" size="icon" aria-label={message(locale, 'auth.menu.label')} title={message(locale, 'auth.menu.label')}>
         <Menu size={18} aria-hidden="true" />
@@ -50,6 +55,18 @@ export default function SessionMenu() {
           </span>
         </a>
       </DropdownMenuItem>
+      {seesWork(session.roles) && <DropdownMenuItem asChild>
+        <a href="/indicators?tab=mine"><BarChart3 size={16} aria-hidden="true" />{message(locale, 'reports.tab.mine')}</a>
+      </DropdownMenuItem>}
+      <DropdownMenuItem onSelect={() => setConnected(true)}>
+        <Bot size={16} aria-hidden="true" />{message(locale, 'auth.connected.title')}
+      </DropdownMenuItem>
+      {session.user.platform_operator && <>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href="/platform"><Server size={16} aria-hidden="true" />{message(locale, 'admin.platform.nav')}</a>
+        </DropdownMenuItem>
+      </>}
       <DropdownMenuSeparator />
       <DropdownMenuLabel>{message(locale, 'shared.language.group')}</DropdownMenuLabel>
       <DropdownMenuRadioGroup value={locale} onValueChange={value => setLocale(value as Locale)}>
@@ -61,5 +78,5 @@ export default function SessionMenu() {
         <LogOut size={16} aria-hidden="true" />{message(locale, 'auth.signOut')}
       </DropdownMenuItem>
     </DropdownMenuContent>
-  </DropdownMenu>
+  </DropdownMenu></>
 }

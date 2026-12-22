@@ -7,24 +7,41 @@ import { ToastProvider } from '../ui/ToastContext'
 
 const SESSION = { user: { id: 1, email: 'ana@escritorio.test' }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles: ['tenant_admin'] }
 
+const SETUP = { mcp_url: 'https://api.test/mcp/', authorization_url: 'https://api.test/authorize', token_url: 'https://api.test/token', scopes: 'andar42:read' }
+const TOOLS = [{ name: 'list_my_tasks', description: 'Your open tasks.', enabled: true }, { name: 'get_case', description: 'One case.', enabled: true }]
+
 function stubServer(allowed: boolean) {
-  const writes: { path: string; body: unknown }[] = []
-  let clients = [{ client_id: 'gemini-cli', client_name: 'Gemini CLI', allowed }]
+  const writes: { path: string; method: string; body: unknown }[] = []
+  let assistants = [
+    { key: 'claude-ai', name: 'Claude', kind: 'platform', allowed, tools: TOOLS, people: [{ user_id: 9, name: 'Bruno', connected_at: '2026-12-20T10:00:00+00:00' }], open_url: 'https://claude.ai/settings/connectors' },
+    { key: 'gemini-enterprise', name: 'Gemini Enterprise', kind: 'office', allowed: false, tools: TOOLS, people: [], open_url: 'https://docs.test/gemini', office_clients: [] },
+  ]
+  let apps = [{ tenant_id: 3, tenant: 'Escritório Modelo', connection_id: 'f'.repeat(32), client_name: 'Claude', connected_at: '2026-12-20T10:00:00+00:00' }]
+  const screenOf = () => ({ policy: { mode: 'allowlist', egress_acknowledged_at: null }, assistants, setup: SETUP })
   vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit = {}) => {
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-    if ((init.method ?? 'GET') !== 'GET') {
-      const body = JSON.parse(init.body as string)
-      writes.push({ path, body })
+    const method = init.method ?? 'GET'
+    if (method !== 'GET') {
+      const body = init.body ? JSON.parse(init.body as string) : null
+      writes.push({ path, method, body })
+      if (path.startsWith('/api/v1/oauth/connected-apps/')) { apps = []; return new Response(null, { status: 204 }) }
+      if (path.includes('/tools/')) {
+        assistants = assistants.map(a => a.key === 'chatgpt' || !path.includes(a.key) ? a
+          : { ...a, tools: a.tools.map(t => path.endsWith(t.name) ? { ...t, enabled: body.enabled } : t) })
+        return json({ data: screenOf() })
+      }
       if (path.startsWith('/api/v1/ai-clients/')) {
-        clients = clients.map(c => ({ ...c, allowed: body.allowed }))
-        return json({ data: clients })
+        assistants = assistants.map(a => path.endsWith(a.key) ? { ...a, allowed: body.allowed } : a)
+        return json({ data: screenOf() })
       }
       return json({ data: { redirect_to: 'http://127.0.0.1:7777/cb?code=c1&state=s1' } })
     }
     if (path === '/api/v1/auth/session') return json(SESSION)
     if (path === '/api/v1/auth/tenants') return json({ data: [] })
     if (path === '/api/v1/oauth/requests/r1') return json({ data: { client_name: 'Gemini CLI', scopes: ['andar42:read'], tenant: 'Escritório Modelo', allowed } })
-    if (path === '/api/v1/ai-clients') return json({ data: clients })
+    if (path === '/api/v1/ai-clients') return json({ data: screenOf() })
+    if (path === '/api/v1/oauth/connected-apps') return json({ data: apps })
+    if (path === '/api/v1/oauth/chat-clients') return json({ data: { mcp_url: SETUP.mcp_url, clients: [{ client_id: 'claude-ai', client_name: 'Claude', kind: 'platform', open_url: 'https://claude.ai' }] } })
     if (path === '/api/v1/projects') return json({ data: [] })
     if (path === '/api/v1/members') return json({ data: [] })
     return json({}, 404)
@@ -50,7 +67,7 @@ describe('AI assistant', () => {
     expect(await screen.findByRole('heading', { name: 'Permitir que Gemini CLI leia o seu trabalho?' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Permitir' }))
     await waitFor(() => expect(assign).toHaveBeenCalledWith('http://127.0.0.1:7777/cb?code=c1&state=s1'))
-    expect(writes).toEqual([{ path: '/api/v1/oauth/requests/r1/decision', body: { approve: true } }])
+    expect(writes).toEqual([{ path: '/api/v1/oauth/requests/r1/decision', method: 'POST', body: { approve: true } }])
   })
 
   it('offers only to deny an assistant the office does not allow', async () => {
@@ -62,12 +79,46 @@ describe('AI assistant', () => {
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeTruthy()
   })
 
-  it('lets the tenant admin allow an assistant', async () => {
+  it('lets the tenant admin allow an assistant once the egress is acknowledged', async () => {
     const writes = stubServer(false)
     renderAt('/settings/assistants')
-    fireEvent.click(await screen.findByRole('tab', { name: 'Assistentes de IA' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Permitir' }))
-    await waitFor(() => expect(writes).toEqual([{ path: '/api/v1/ai-clients/gemini-cli', body: { allowed: true } }]))
-    expect(await screen.findByRole('button', { name: 'Retirar a permissão' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('switch', { name: 'Permitir Claude neste escritório' }))
+    const confirm = await screen.findByRole('button', { name: 'Permitir' })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(confirm)
+    await waitFor(() => expect(writes).toEqual([{ path: '/api/v1/ai-clients/claude-ai', method: 'PUT', body: { allowed: true, acknowledge_egress: true } }]))
+    expect((await screen.findByRole('switch', { name: 'Permitir Claude neste escritório' })).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('switches one tool off for one assistant in its panel', async () => {
+    const writes = stubServer(true)
+    renderAt('/settings/assistants')
+    fireEvent.click((await screen.findAllByRole('button', { name: /Ferramentas e configuração/ }))[0])
+    expect(await screen.findByText('Bruno')).toBeTruthy()
+    expect(screen.getByText('https://api.test/mcp/')).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Ferramenta get_case' }))
+    await waitFor(() => expect(writes).toEqual([{ path: '/api/v1/ai-clients/claude-ai/tools/get_case', method: 'PUT', body: { enabled: false } }]))
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Ferramenta get_case' }).getAttribute('aria-checked')).toBe('false'))
+  })
+
+  it('signs a signed-out person in and back to the same request', async () => {
+    stubServer(true)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({}), { status: 401 })))
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, search: '?request_id=r1', pathname: '/oauth/consent' })
+    renderAt('/oauth/consent?request_id=r1')
+    const links = await screen.findAllByRole('link', { name: 'Entrar com Google' })
+    expect(links.map(link => link.getAttribute('href'))).toContain('/api/v1/auth/google/start?return_to=%2Foauth%2Fconsent%3Frequest_id%3Dr1')
+  })
+
+  it('lists the assistants connected under the person and disconnects one', async () => {
+    const writes = stubServer(true)
+    renderAt('/panel')
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Menu da conta' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Assistentes conectados' }))
+    expect(await screen.findByText('Escritório Modelo · desde 20/12/2026')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Desconectar' }))
+    await waitFor(() => expect(writes).toEqual([{ path: `/api/v1/oauth/connected-apps/3/${'f'.repeat(32)}`, method: 'DELETE', body: null }]))
+    expect(await screen.findByText('Nenhum assistente conectado com a sua conta.')).toBeTruthy()
   })
 })

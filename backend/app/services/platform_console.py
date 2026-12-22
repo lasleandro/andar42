@@ -1,4 +1,5 @@
-"""The platform console (roadmap FC7 step 0): Kognita's operators list, create, suspend and resume tenants.
+"""The platform console (roadmap FC7 step 0): Kognita's operators list, create, suspend and resume tenants, and grant
+the platform role to one another (roadmap TP2).
 
 It shows no tenant's data: no cases, tasks or trail entries, only what identifies a tenant. Every change goes to the
 console's own trail (`PlatformEvent`), stamped with who, when and from where. Creating a tenant also writes the
@@ -94,6 +95,12 @@ def set_status(db: Session, tenant: Tenant, status: str, actor_user_id: int) -> 
     record(db, "tenant.suspended" if status == "suspended" else "tenant.resumed", actor_user_id, tenant.id,
            {"from": tenant.status})
     tenant.status = status
+
+
+def list_operators(db: Session) -> list[dict[str, Any]]:
+    """The people holding the platform role, by e-mail."""
+    return [{"user_id": user.id, "email": user.email}
+            for user in db.query(User).filter(User.platform_operator.is_(True)).order_by(User.email)]
 
 
 def set_operator(db: Session, email: str, operator: bool, actor_user_id: int | None = None) -> User:

@@ -12,7 +12,7 @@ vi.mock('../services/navigation', () => ({ reloadPage: vi.fn() }))
 const SESSION = { user: { id: 1, email: 'bia@escritorio.test' }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles: [] }
 const TRIAGE = { id: 40, run_id: 4, node: 'triage', title: 'Triagem da entrada', role: 'controladoria', decisions: ['existing', 'new'],
   bound_digest: 'a'.repeat(64), due_at: '2026-12-21T20:00:00+00:00', risk: 'late', status: 'open', decision: null, simulation: false,
-  entry: null, project_id: 2, desk: 'recepcao', case: null, approval: false }
+  entry: null, project_id: 2, desk: 'recepcao', case: null, approval: false, decidable: true }
 const CONFLICT = { ...TRIAGE, id: 41, run_id: 5, node: 'conflict', title: 'Verificação de conflito', risk: 'on_time', desk: 'cadastro' }
 const DESKS = [
   { key: 'recepcao', title: 'Recepção', state: 'awaiting_data', tasks: 1, late: 1, stalled: 0 },
@@ -33,24 +33,54 @@ const TEAM = [
   { key: 'cadastro', title: 'Cadastro', agent: { ...RULES, name: 'Cadastrador' }, people: [] },
   { key: 'arquivo', title: 'Arquivo', agent: { name: 'Leitor', kind: 'ai', does: 'Lê o ofício com o modelo.' }, people: [] },
 ]
+const LEITOR = { name: 'Leitor', kind: 'ai', does: 'Lê o ofício com o modelo.' }
+const BIA = { kind: 'person', user_id: 1, name: 'Bia', avatar: AVATAR, you: true, carteira_id: null, profession: 'Advogada', seniority: 'Sênior' }
+// The room's stations (OR1): Bia sits at Controladoria with two agents, and at Aprovação; Redação has nobody yet.
+const STATIONS = [
+  { key: 'controladoria', title: 'Controladoria', roles: ['controladoria'], separate_from: [], members: [
+    { ...BIA, grant_id: 7, role: 'controladoria' },
+    { kind: 'agent', key: 'arquivo', name: 'Leitor', agent: LEITOR, desk: 'arquivo', desk_title: 'Arquivo', profession: 'Paralegal', seniority: null },
+    { kind: 'agent', key: 'recepcao', name: 'Triador', agent: RULES, desk: 'recepcao', desk_title: 'Recepção' }] },
+  { key: 'redacao', title: 'Redação', roles: ['redacao'], separate_from: ['aprovacao'], members: [] },
+  { key: 'aprovacao', title: 'Aprovação', roles: ['external_approver'], separate_from: ['redacao'], members: [
+    { ...BIA, grant_id: 8, role: 'external_approver' }] },
+]
 
-function stubServer(offices = [OFFICE]) {
+const NO_MESSAGES = { data: [], next_cursor: null, unread: 0 }
+// The Controladoria's open work (EN3): the triage, with Bia; the counts are of every row the reader sees.
+const AREA_WORK = { data: [{ ...TRIAGE, assignee_user_id: 1, assignee: { user_id: 1, name: 'Bia', avatar: AVATAR } }], next: null,
+  counts: { open: 1, late: 1, soon: 0, unassigned: 0 } }
+const ROUTED = { id: 3, at: new Date().toISOString(), verb: 'routed', object_type: 'task', object_id: null, outcome: null, simulation: false,
+  actor: { kind: 'agent', key: 'recepcao', name: 'Triador', agent_kind: 'rules' }, term: null, phrase: null, task_title: 'Verificação de conflito',
+  to: { role: 'conflitos', label: 'Conflitos', person: null }, desk: { key: 'recepcao', title: 'Recepção' }, case: null }
+
+function stubServer(offices = [OFFICE], session: unknown = SESSION, stations: unknown = STATIONS, inbox: unknown = NO_MESSAGES) {
   let reads = 0
-  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
-    if (path === '/api/v1/auth/session') return json(SESSION)
+    if (path === '/api/v1/access-grants/7/function' && init?.method === 'PUT') return json({ data: { id: 7 } })
+    if (path === '/api/v1/auth/session') return json(session)
     if (path === '/api/v1/auth/tenants') return json({ data: [] })
     if (path === '/api/v1/office') return json({ data: [{ id: 2, name: 'Ofícios', template_key: 'juridico_oficios' }] })
     if (path === '/api/v1/office/2') return json({ data: offices[Math.min(reads++, offices.length - 1)] })
     if (path === '/api/v1/office/2/team') return json({ data: TEAM })
-    if (path.startsWith('/api/v1/office/2/network')) return json({ data: { days: Number(path.split('days=')[1]), since: '2026-12-14T12:00:00+00:00',
-      desks: TEAM, total: path.endsWith('days=1') ? 0 : 5, edges: path.endsWith('days=1') ? [] : [
-        { from: 'recepcao', to: 'cadastro', count: 3, approval: true }, { from: 'cadastro', to: 'arquivo', count: 2, approval: false }] } })
+    if (path === '/api/v1/office/2/stations') return json({ data: stations })
+    if (path.startsWith('/api/v1/office/2/network?')) return json({ data: { days: 7, since: '2026-12-14T12:00:00+00:00', desks: TEAM,
+      total: 0, edges: [], case_id: null, case_code: null, people: [], tasks: [], touchpoints: [], arrivals: [], systems: [],
+      agents: [{ key: 'recepcao', title: 'Recepção', agent: { name: 'Triador', kind: 'rules', does: '' }, queue: 0 }],
+      actions: path.includes('days=1') ? 0 : 4 } })
     if (path === '/api/v1/tasks/queue') return json({ data: [TRIAGE, CONFLICT], next: null, revision: 'r1', total: 2 })
     if (path === '/api/v1/tasks/40') return json({ data: { ...TRIAGE, bound: {}, candidates: [] } })
     if (path === '/api/v1/alerts') return json({ data: [] })
+    if (path.startsWith('/api/v1/messages?')) return json(inbox)
+    if (path === '/api/v1/office/2/stations/controladoria/tasks') return json(AREA_WORK)
+    if (path.startsWith('/api/v1/office/2/events?')) return json({ data: path.includes('agent=recepcao') ? [ROUTED] : [], next_cursor: null })
+    if (path === '/api/v1/office/2/messages' && init?.method === 'POST') return new Response(JSON.stringify({ data: { id: 9 } }), { status: 201 })
+    if (/^\/api\/v1\/messages\/\d+\/read$/.test(path) && init?.method === 'POST') return new Response(null, { status: 204 })
     return new Response('{}', { status: 404 })
-  }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
 
 function renderAt(path: string) {
@@ -59,6 +89,7 @@ function renderAt(path: string) {
 }
 
 const desks = () => within(screen.getByRole('group', { name: 'Mesas do escritório' }))
+const room = () => screen.findByRole('group', { name: /^Sala do escritório\./ })
 const toggle = () => within(screen.getByRole('navigation', { name: 'Ver o trabalho como' }))
 
 beforeEach(() => { window.localStorage.clear() })
@@ -86,7 +117,8 @@ describe('office', () => {
   it('previews each desk\'s next tasks and opens one of the person\'s tasks on its desk', async () => {
     stubServer()
     renderAt('/office')
-    fireEvent.click(await screen.findByRole('button', { name: 'Cartões' }))
+    await room()
+    fireEvent.click(screen.getByRole('button', { name: 'Cartões' }))
     const group = await screen.findByRole('group', { name: 'Mesas do escritório' })
     expect(group.textContent).toContain('Verificação de conflito')
     expect(window.localStorage.getItem('andar42.office.look')).toBe('cards')
@@ -101,46 +133,78 @@ describe('office', () => {
   it('opens on the room, and a desk shows who works there and its agent', async () => {
     stubServer()
     renderAt('/office')
-    expect((await screen.findByRole('button', { name: 'Sala' })).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('img', { name: /Sala do escritório em pixel art/ })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: /Desenho da sala/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sala' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('heading', { level: 1, name: 'Escritório: Ofícios' })).toBeTruthy()
 
     fireEvent.click(desks().getByRole('button', { name: /Recepção/ }))
-    expect(await screen.findByRole('heading', { name: 'Recepção' })).toBeTruthy()
-    expect(await screen.findByText('Bia')).toBeTruthy()
-    expect(screen.getByText('Triador')).toBeTruthy()
-    expect(screen.getByText('Automação')).toBeTruthy()
+    const open = within((await screen.findByRole('heading', { name: 'Recepção' })).closest('aside') as HTMLElement)
+    expect(open.getByText('Bia')).toBeTruthy()
+    expect(open.getByText('Triador')).toBeTruthy()
+    expect(open.getByText('Automação')).toBeTruthy()
   })
 
-  it('draws who passed cases to whom, with the same hand-offs in words, for the period chosen (FC6b step 7)', async () => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  it('opens the actor network from the office and keeps the choice (roadmap RA2)', async () => {
     stubServer()
     renderAt('/office')
-    fireEvent.click(await screen.findByRole('button', { name: 'Rede' }))
-    expect(await screen.findByRole('img', { name: 'Rede do escritório: quem passa casos para quem' })).toBeTruthy()
-    const words = (await screen.findByRole('heading', { name: 'As passagens em texto' })).closest('section') as HTMLElement
-    expect([...words.querySelectorAll('li')].map(li => li.textContent)).toEqual([
-      'Recepção → Cadastro: 3 caso(s), com decisão de uma pessoa', 'Cadastro → Arquivo: 2 caso(s)'])
+    await room()
+    fireEvent.click(screen.getByRole('button', { name: 'Rede' }))
+    const net = within(await screen.findByRole('group', { name: 'Rede do escritório: pessoas, agentes e sistemas' }))
+    expect(await net.findByRole('button', { name: 'Triador, Recepção' })).toBeTruthy()
+    expect(screen.getByText('4 ação(ões) no período, do que você pode ver')).toBeTruthy()
     expect(window.localStorage.getItem('andar42.office.look')).toBe('network')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hoje' }))
-    expect(await screen.findByText('Nenhuma passagem neste período.')).toBeTruthy()
-    expect(screen.getByText('0 passagem(ns) no período')).toBeTruthy()
+    // The side column floats over the network, folded at first.
+    const unfold = screen.getByRole('button', { name: 'Hoje no escritório', expanded: false })
+    fireEvent.click(unfold)
+    fireEvent.click(await screen.findByRole('button', { name: 'Recolher', expanded: true }))
+    expect(screen.getByRole('button', { name: 'Hoje no escritório', expanded: false })).toBeTruthy()
   })
 
-  it('shows the team, people and agents side by side by desk, in a dialog', async () => {
+  it('shows the team, people and agents together station by station, in a dialog (OR4)', async () => {
     stubServer()
     renderAt('/office')
     fireEvent.click(await screen.findByRole('button', { name: 'Equipe' }))
     const dialog = await screen.findByRole('dialog', { name: 'A equipe do escritório' })
-    const recepcao = within(within(dialog).getByRole('list', { name: 'Quem trabalha em Recepção' }))
-    expect(recepcao.getByText('Bia')).toBeTruthy()
-    expect(recepcao.getByText('Triador')).toBeTruthy()
-    const arquivo = within(within(dialog).getByRole('list', { name: 'Quem trabalha em Arquivo' }))
-    expect(arquivo.getByText('Agente de IA')).toBeTruthy()
-    expect(arquivo.getByText('Ninguém do escritório nesta mesa ainda.')).toBeTruthy()
+    const controladoria = within(await within(dialog).findByRole('list', { name: 'Quem trabalha em Controladoria' }))
+    expect(controladoria.getAllByRole('listitem').map(li => li.textContent?.split(/Você|Equipe|Agente|Automação/)[0])).toEqual(['Bia', 'Leitor', 'Triador'])
+    expect(controladoria.getByText('Agente de IA')).toBeTruthy()
+    expect(within(dialog).getByRole('list', { name: 'Quem trabalha em Aprovação' }).textContent).toContain('Bia')
+    expect(controladoria.getAllByText('Advogada')).toHaveLength(1)
+
+    fireEvent.change(within(dialog).getByLabelText('Profissão'), { target: { value: 'Paralegal' } })  // TP5
+    expect(controladoria.getAllByRole('listitem').map(li => li.textContent?.split(/Agente/)[0])).toEqual(['Leitor'])
+    expect(within(dialog).getAllByText('Ninguém com este perfil nesta estação.')).toHaveLength(1)  // Aprovação; Redação is empty
 
     fireEvent.keyDown(dialog, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('switches between the panel and the office from the header, in the same page', async () => {
+    stubServer()
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)  // jsdom has no scrolling
+    renderAt('/panel')
+    fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
+    const header = screen.getByRole('banner')
+    const switcher = within(header).getByRole('navigation', { name: 'Ver o trabalho como' })
+    fireEvent.click(within(switcher).getByRole('link', { name: 'Escritório' }))
+
+    expect(window.location.pathname + window.location.search).toBe('/office?task=40')
+    expect(await screen.findByRole('heading', { name: 'Triagem da entrada' })).toBeTruthy()
+    expect(header.isConnected).toBe(true)
+    const office = within(within(header).getByRole('navigation', { name: 'Ver o trabalho como' }))
+    expect(office.getByRole('link', { name: 'Escritório', current: 'page' })).toBeTruthy()
+  })
+
+  it('holds the room\'s ground while the office is read, without the page\'s title and lead', async () => {
+    const served = stubServer()
+    vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => path === '/api/v1/office/2' ? new Promise(() => undefined) : served(path, init)))
+    renderAt('/office')
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/v1/office/2')).toBe(true))
+    expect(within(screen.getByRole('banner')).getByRole('navigation', { name: 'Ver o trabalho como' })).toBeTruthy()
+    expect(document.querySelector('section[aria-busy="true"]')).not.toBeNull()
+    expect(await screen.findByRole('button', { name: 'Sala' })).toBeTruthy()  // the toolbar holds its place while the room loads
+    expect(screen.queryByText(/Cada mesa é uma etapa do trabalho/)).toBeNull()
   })
 
   it('keeps the selected task when the person switches between the panel and the office (H15)', async () => {
@@ -168,10 +232,281 @@ describe('office', () => {
     await screen.findByRole('button', { name: /Cadastro/ })
     vi.advanceTimersByTime(REFRESH_MS)
 
-    await waitFor(() => expect(document.querySelector('[aria-live="polite"]')?.textContent)
-      .toBe('Um caso passou de Recepção para Cadastro.'))
+    expect(await screen.findByText('Um caso passou de Recepção para Cadastro.')).toBeTruthy()
     expect(desks().getByRole('button', { name: /Cadastro/ }).className).toContain('is-receiving')
     expect(desks().getByRole('button', { name: /Recepção/ }).className).not.toContain('is-receiving')
+  })
+
+  it('opens an agent\'s seat like a person\'s, and says why an agent is not moved (OR1, D-OR4)', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    stubServer()
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: 'Leitor, Agente de IA, Controladoria' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Ver o que está fazendo' }))
+    expect(await screen.findByText('Estação Controladoria')).toBeTruthy()
+    expect(screen.getByText('Lê o ofício com o modelo.')).toBeTruthy()
+    expect(screen.getByText('Paralegal')).toBeTruthy()  // its profession, as a person's (TP5)
+    expect(screen.getByText('Parado')).toBeTruthy()  // a run is suspended at its desk
+    expect(screen.getByText(/Mudar o seu lugar é mudar o fluxo/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mover para…' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir a etapa Arquivo' }))
+    expect((await screen.findByRole('status')).textContent).toContain('Execução 6 suspensa')
+  })
+
+  it('zooms the room in whole steps, keeps the view the person chose, and fits it back (OR0)', async () => {
+    stubServer()
+    renderAt('/office')
+    const floor = await room()
+    await screen.findByRole('button', { name: 'Bia, Controladoria' })
+    expect(window.localStorage.getItem('andar42.office.room.2.view')).toBeNull()  // the fitted view is not kept
+
+    const scale = () => JSON.parse(window.localStorage.getItem('andar42.office.room.2.view') as string).scale
+    fireEvent.click(screen.getByRole('button', { name: 'Aproximar' }))  // the building fits this window under 1x
+    await waitFor(() => expect(scale()).toBe(1))
+    fireEvent.keyDown(floor, { key: '+' })
+    await waitFor(() => expect(scale()).toBe(2))
+    fireEvent.keyDown(floor, { key: '-' })
+    await waitFor(() => expect(scale()).toBe(1))
+    fireEvent.contextMenu(floor)  // the right button pans: the browser's menu stays closed over the floor
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver a sala inteira' }))
+    await waitFor(() => expect(window.localStorage.getItem('andar42.office.room.2.view')).toBeNull())
+  })
+
+  it('zooms in and out with the mouse wheel at the pointer, and pans with Shift and the wheel (OR0)', async () => {
+    stubServer()
+    renderAt('/office')
+    const floor = await room()
+    await screen.findByRole('button', { name: 'Bia, Controladoria' })
+    const view = () => JSON.parse(window.localStorage.getItem('andar42.office.room.2.view') as string)
+
+    fireEvent.wheel(floor, { deltaY: -100, clientX: 200, clientY: 200 })
+    await waitFor(() => expect(window.localStorage.getItem('andar42.office.room.2.view')).not.toBeNull())
+    const closer = view()
+    fireEvent.wheel(floor, { deltaY: 300, clientX: 200, clientY: 200 })
+    await waitFor(() => expect(view().scale).toBeLessThan(closer.scale))
+
+    const before = view()
+    fireEvent.wheel(floor, { deltaY: 40, shiftKey: true })
+    await waitFor(() => expect(view().x).toBe(before.x - 40))
+    expect(view().scale).toBe(before.scale)
+  })
+
+  it('opens on the cards on a narrow screen, where the room cannot be read (OR0)', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+    stubServer()
+    renderAt('/office')
+    expect((await screen.findByRole('button', { name: 'Cartões' })).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('button', { name: 'Sala' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Equipes' })).toBeTruthy()
+    expect(screen.queryByRole('group', { name: /^Sala do escritório\./ })).toBeNull()
+  })
+
+  it('walks the person\'s avatar with the arrows, blocked by the desks, without asking the server (OR2)', async () => {
+    const fetchMock = stubServer()
+    renderAt('/office')
+    const floor = await room()
+    await screen.findByRole('button', { name: 'Bia, Controladoria' })
+    await waitFor(() => expect(window.localStorage.getItem('andar42.office.room.2.walker')).not.toBeNull())
+    const start = JSON.parse(window.localStorage.getItem('andar42.office.room.2.walker') as string)
+    const calls = fetchMock.mock.calls.length
+
+    fireEvent.keyDown(floor, { key: 'ArrowUp' })
+    fireEvent.keyDown(floor, { key: 'ArrowUp' })  // the desk is in the way
+    expect(await screen.findByText('Na sua mesa. Enter abre a sua fila no painel.')).toBeTruthy()
+    const walked = JSON.parse(window.localStorage.getItem('andar42.office.room.2.walker') as string)
+    expect([walked.x, walked.y, walked.facing]).toEqual([start.x, start.y - 16, 'up'])
+    expect(fetchMock.mock.calls.length).toBe(calls)
+  })
+
+  it('walks the avatar with a game controller\'s d-pad as with the arrows', async () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), {
+      getGamepads: () => [{ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons }],
+    }))
+    stubServer()
+    renderAt('/office')
+    await room()
+    await screen.findByRole('button', { name: 'Bia, Controladoria' })
+    await waitFor(() => expect(window.localStorage.getItem('andar42.office.room.2.walker')).not.toBeNull())
+    const start = JSON.parse(window.localStorage.getItem('andar42.office.room.2.walker') as string)
+
+    buttons[12].pressed = true  // d-pad up, held: one step, then the desk is in the way
+    expect(await screen.findByText('Na sua mesa. Enter abre a sua fila no painel.')).toBeTruthy()
+    buttons[12].pressed = false
+    const walked = JSON.parse(window.localStorage.getItem('andar42.office.room.2.walker') as string)
+    expect([walked.x, walked.y, walked.facing]).toEqual([start.x, start.y - 16, 'up'])
+  })
+
+  it('opens the action balloon on walking up to a colleague, closes it with one press, and reopens it only after leaving (EN0)', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    stubServer()
+    renderAt('/office')
+    const floor = await room()
+    await screen.findByRole('button', { name: 'Bia, Controladoria' })
+    await waitFor(() => expect(window.localStorage.getItem('andar42.office.room.2.walker')).not.toBeNull())
+    floor.focus()
+    fireEvent.keyDown(floor, { key: 'ArrowUp' })  // next to her own seat: no balloon
+    expect(screen.queryByRole('menu')).toBeNull()
+    for (let step = 0; step < 3; step++) fireEvent.keyDown(floor, { key: 'ArrowRight' })
+
+    const balloon = await screen.findByRole('menu', { name: 'Ações com Leitor' })
+    expect(within(balloon).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Nada', 'Deixar recado', 'Ver o que está fazendo'])
+    expect(document.activeElement?.textContent).toBe('Nada')
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(floor))
+
+    fireEvent.keyDown(floor, { key: 'ArrowUp' })  // the desk is in the way: still next to Leitor, the balloon stays closed
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.keyDown(floor, { key: 'ArrowLeft' })
+    fireEvent.keyDown(floor, { key: 'ArrowRight' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Ver o que está fazendo' }))
+    expect(await screen.findByText('Estação Controladoria')).toBeTruthy()
+  })
+
+  it('opens the balloon over a colleague clicked, with Google Chat shown but not offered yet (EN0, EN4)', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    const caio = { kind: 'person', user_id: 2, name: 'Caio', avatar: AVATAR, you: false, carteira_id: null, grant_id: 9, role: 'redacao' }
+    stubServer([OFFICE], SESSION, [STATIONS[0], { ...STATIONS[1], members: [caio] }, STATIONS[2]])
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: 'Caio, Redação' }))
+    const balloon = within(await screen.findByRole('menu', { name: 'Ações com Caio' }))
+    const chat = balloon.getByRole('menuitem', { name: /Conversar no Google Chat/ })
+    expect(chat.getAttribute('aria-disabled')).toBe('true')
+    expect(screen.queryByText('Estação Redação')).toBeNull()  // a click on a colleague opens the balloon, not the card
+  })
+
+  it('moves through the balloon with a game controller: down, A to choose, B to close (EN0)', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), {
+      getGamepads: () => [{ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons }],
+    }))
+    stubServer()
+    renderAt('/office')
+    await waitFor(() => expect(window.localStorage.getItem('andar42.office.room.2.walker')).not.toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'Triador, Automação, Controladoria' }))
+    await screen.findByRole('menu', { name: 'Ações com Triador' })
+    buttons[13].pressed = true  // d-pad down
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Deixar recado'))
+    buttons[13].pressed = false
+    buttons[1].pressed = true  // B
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    buttons[1].pressed = false
+  })
+
+  it('leaves a message at an agent\'s desk from the balloon, once, for the people of its station (EN1)', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    const fetchMock = stubServer()
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: 'Triador, Automação, Controladoria' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Deixar recado' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Deixar recado para Triador' }))
+    expect(dialog.getByText(/para as pessoas de Controladoria. O agente não o lê./)).toBeTruthy()
+    expect((dialog.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Recado' }), { target: { value: '  O caso 12 foi para a etapa errada.  ' } })
+    expect(dialog.getByText('38 de 1000')).toBeTruthy()
+    fireEvent.click(dialog.getByRole('button', { name: 'Enviar' }))
+
+    expect(await screen.findByText('Recado deixado para Triador.')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Deixar recado para Triador' })).toBeNull())
+    const [, init] = fetchMock.mock.calls.find(([path, i]) => path === '/api/v1/office/2/messages' && i?.method === 'POST') as unknown as [string, RequestInit]
+    expect(init.body).toBe(JSON.stringify({ to: { desk: 'recepcao' }, body: 'O caso 12 foi para a etapa errada.' }))
+    expect(new Headers(init.headers).get('Idempotency-Key')).toBeTruthy()
+  })
+
+  it('counts the messages in the header, marks where they wait in the room, reads and answers them (EN1)', async () => {
+    const caio = { user_id: 2, name: 'Caio', avatar: AVATAR }
+    const inbox = { next_cursor: null, unread: 2, data: [
+      { id: 5, project: { id: 2, name: 'Ofícios' }, sender: caio, to: { kind: 'person', user_id: 1, name: 'Bia', avatar: AVATAR },
+        body: 'Pode revisar o ofício de hoje?', created_at: '2026-12-21T12:00:00+00:00', read_at: null },
+      { id: 6, project: { id: 2, name: 'Ofícios' }, sender: caio, to: { kind: 'desk', desk: 'recepcao', agent_name: 'Triador' },
+        body: 'O Triador marcou o caso errado.', created_at: '2026-12-21T11:00:00+00:00', read_at: null }] }
+    const fetchMock = stubServer([OFFICE], SESSION, STATIONS, inbox)
+    renderAt('/office')
+    const triador = await screen.findByRole('button', { name: 'Triador, Automação, Controladoria' })
+    await waitFor(() => expect(within(triador).getByTitle('Há recados esperando aqui')).toBeTruthy())
+    expect(within(screen.getByRole('button', { name: 'Leitor, Agente de IA, Controladoria' })).queryByTitle('Há recados esperando aqui')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Recados, 2 não lidos' }))
+    const list = within(await screen.findByRole('dialog', { name: 'Recados' }))
+    expect(list.getByText('Pode revisar o ofício de hoje?')).toBeTruthy()
+    expect(list.getByText('Na mesa do Triador')).toBeTruthy()
+    fireEvent.click(list.getAllByRole('button', { name: 'Marcar como lido' })[0])
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path, i]) => path === '/api/v1/messages/5/read' && i?.method === 'POST')).toBe(true))
+
+    fireEvent.click(list.getAllByRole('button', { name: 'Responder' })[0])
+    expect(await screen.findByRole('dialog', { name: 'Deixar recado para Caio' })).toBeTruthy()
+  })
+
+  it('shows what an agent is doing: its step now and its events today, with the way to all of them (EN2)', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    const fetchMock = stubServer()
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: 'Triador, Automação, Controladoria' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Ver o que está fazendo' }))
+    const activity = within((await screen.findByRole('heading', { name: 'O que está fazendo' })).closest('section') as HTMLElement)
+    expect(await activity.findByText('Triador encaminhou “Verificação de conflito” para Conflitos')).toBeTruthy()
+    expect(activity.getByText('Etapa Recepção: 1 tarefas, 0 paradas')).toBeTruthy()
+    expect(activity.getByRole('link', { name: 'Ver tudo no Eventos' }).getAttribute('href')).toBe('/events?project=2&who=agent:recepcao')
+    const asked = fetchMock.mock.calls.map(([path]) => String(path)).find(path => path.startsWith('/api/v1/office/2/events?')) as string
+    expect(new URLSearchParams(asked.split('?')[1]).get('since')).toBeTruthy()
+  })
+
+  it('shows what a person is doing: the tasks with them at the station, and nothing today (EN2)', async () => {
+    stubServer()
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: 'Bia, Controladoria' }))
+    const activity = within((await screen.findByRole('heading', { name: 'O que está fazendo' })).closest('section') as HTMLElement)
+    expect(await activity.findByText('Triagem da entrada')).toBeTruthy()
+    expect(activity.getByText('Nada hoje até agora.')).toBeTruthy()
+    expect(activity.getByRole('link', { name: 'Ver tudo no Eventos' }).getAttribute('href')).toBe('/events?project=2&who=member:1')
+  })
+
+  it('opens an area\'s open work from its name, with its counts, its table and its agents, and opens a task of the person\'s (EN3)', async () => {
+    stubServer()
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: /^Controladoria · 3/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Controladoria' }))
+    const counts = within(dialog.getByRole('list', { name: 'Resumo da área' }))
+    expect(counts.getAllByRole('listitem').map(item => item.textContent)).toEqual(['1em aberto', '1atrasadas', '0vencem em breve', '0na fila'])
+    expect(await dialog.findByRole('button', { name: 'Triagem da entrada' })).toBeTruthy()
+    expect(dialog.getByText('Leitor')).toBeTruthy()
+    fireEvent.click(dialog.getByRole('button', { name: 'Triagem da entrada' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Controladoria' })).toBeNull())
+    expect(await screen.findByRole('heading', { name: 'Recepção' })).toBeTruthy()  // the task, on its desk
+  })
+
+  it('lets the administrator move a person to another station, after a confirmation with its warnings (OR3)', async () => {
+    const fetchMock = stubServer([OFFICE], { ...SESSION, roles: ['tenant_admin'] })
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: 'Bia, Controladoria' }))
+    const moveTo = await screen.findByRole('button', { name: 'Mover para…' })
+    fireEvent.keyDown(moveTo, { key: 'Enter' })
+    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Redação'])  // she sits at Aprovação already
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Redação' }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Mudar de estação' }))
+    expect(dialog.getByText('Bia deixa a função Controladoria e passa para Redação, no projeto Ofícios.')).toBeTruthy()
+    expect(dialog.getByRole('list', { name: 'Atenção' }).textContent).toContain('Bia também está em Aprovação')
+    expect(dialog.getByText('Controladoria fica sem nenhuma pessoa.')).toBeTruthy()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Mover' }))
+    expect(await screen.findByText('Bia agora está em Redação.')).toBeTruthy()
+    const [, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'PUT') as unknown as [string, RequestInit]
+    expect(init.body).toBe(JSON.stringify({ to: 'redacao' }))
+    expect(new Headers(init.headers).get('Idempotency-Key')).toBeTruthy()
+  })
+
+  it('shows no way to move people to anyone but the administrator (D-OR5)', async () => {
+    stubServer()
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: 'Bia, Controladoria' }))
+    expect(await screen.findByText('Estação Controladoria')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mover para…' })).toBeNull()
   })
 
   it('offers the person\'s other offices when this one has no project', async () => {

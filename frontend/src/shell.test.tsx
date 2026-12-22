@@ -8,11 +8,12 @@ import { ToastProvider } from './ui/ToastContext'
 
 vi.mock('./services/navigation', () => ({ reloadPage: vi.fn(), replacePage: vi.fn() }))
 
-const session = (roles: string[]) => ({ user: { id: 1, email: 'ana@escritorio.test' }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles })
+const session = (roles: string[], operator: boolean) => ({
+  user: { id: 1, email: 'ana@escritorio.test', platform_operator: operator }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles })
 
-function renderAs(roles: string[], path = '/', projects: unknown[] = []) {
+function renderAs(roles: string[], path = '/', projects: unknown[] = [], operator = false) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url === '/api/v1/auth/session') return new Response(JSON.stringify(session(roles)), { status: 200 })
+    if (url === '/api/v1/auth/session') return new Response(JSON.stringify(session(roles, operator)), { status: 200 })
     if (url === '/api/v1/office') return new Response(JSON.stringify({ data: projects }), { status: 200 })
     if (url.startsWith('/api/v1/cases?search=')) return new Response(JSON.stringify({ data: url.includes('maria')
       ? [{ id: 7, code: 'OF-2025-0001', reference: '0000001-01.2025.8.26.0100', title: 'Cível', status: 'open', simulated: false,
@@ -31,9 +32,23 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.mocked(replacePage).mockC
 describe('where a person starts (FC6b step 1)', () => {
   it('offers the office administrator the settings and the office', async () => {
     renderAs(['tenant_admin'])
-    const settings = await screen.findByRole('link', { name: /Configuração Pessoas, papéis/ })
+    const settings = await screen.findByRole('link', { name: /Configuração do escritório Pessoas, papéis/ })
     expect(settings.getAttribute('href')).toBe('/settings')
     expect(screen.getByRole('link', { name: /Escritório As mesas/ }).getAttribute('href')).toBe('/office')
+    expect(screen.queryByRole('link', { name: /Configuração da plataforma/ })).toBeNull()
+    expect(replacePage).not.toHaveBeenCalled()
+  })
+
+  it('offers a platform operator the platform\'s settings too', async () => {
+    renderAs(['tenant_admin'], '/', [], true)
+    expect((await screen.findByRole('link', { name: /Configuração da plataforma Os escritórios clientes/ })).getAttribute('href')).toBe('/platform')
+    expect(screen.getByRole('link', { name: /Configuração do escritório Pessoas, papéis/ })).toBeTruthy()
+  })
+
+  it('offers a platform operator who only configures the office both settings', async () => {
+    renderAs(['settings_admin'], '/', [], true)
+    expect(await screen.findByRole('link', { name: /Configuração da plataforma/ })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Escritório As mesas/ })).toBeNull()
     expect(replacePage).not.toHaveBeenCalled()
   })
 
@@ -54,17 +69,30 @@ describe('where a person starts (FC6b step 1)', () => {
 })
 
 describe('the header areas', () => {
-  it('shows the gestor de configuração no area of the office\'s work', async () => {
+  it('shows the gestor de configuração no area of the office\'s work, and the settings in the office\'s menu', async () => {
     renderAs(['settings_admin'], '/settings')
     await screen.findByRole('navigation', { name: 'Áreas' })
-    expect(areas()).toEqual(['Início', 'Saúde', 'Configuração'])
-    expect(screen.getByRole('link', { name: 'Configuração' }).getAttribute('aria-current')).toBe('page')
+    expect(areas()).toEqual(['Início'])
+    fireEvent.keyDown(within(screen.getByRole('banner')).getByRole('button', { name: 'Escritório Modelo' }), { key: 'Enter' })
+    expect(screen.getByRole('menuitem', { name: 'Configuração do escritório' }).getAttribute('href')).toBe('/settings')
   })
 
-  it('shows an operator the office and the tasks, not the settings', async () => {
+  it('shows an operator the start and the office, not the settings', async () => {
     renderAs(['operator'], '/office')
     await screen.findByRole('navigation', { name: 'Áreas' })
-    expect(areas()).toEqual(['Início', 'Escritório', 'Painel'])
+    expect(areas()).toEqual(['Início', 'Escritório'])
+  })
+
+  it('keeps the office current on the Painel and opens the view used last', async () => {
+    renderAs(['operator'], '/panel')
+    const office = within(await screen.findByRole('navigation', { name: 'Áreas' })).getByRole('link', { name: 'Escritório' })
+    expect(office.getAttribute('aria-current')).toBe('page')
+    expect(office.getAttribute('href')).toBe('/panel')
+    cleanup()
+    renderAs(['operator'], '/avatar')
+    const again = within(await screen.findByRole('navigation', { name: 'Áreas' })).getByRole('link', { name: 'Escritório' })
+    expect(again.getAttribute('aria-current')).toBeNull()
+    expect(again.getAttribute('href')).toBe('/panel')
   })
 })
 

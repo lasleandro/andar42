@@ -68,3 +68,25 @@ def test_projection_member_without_grants_sees_no_office(office, api_client, mak
     assert api_client.get(f"/api/v1/office/{office.project}/network?days=2", headers=office.headers).status_code == 400
     queue = api_client.get("/api/v1/tasks/queue", headers=stranger).json()
     assert (queue["data"], queue["total"]) == ([], 0)
+
+
+@pytest.mark.postgres
+def test_projection_office_scope_shows_a_manager_the_team_tasks_they_cannot_decide(office, api_client):
+    """MR0: a project administrator with no operator grant sees the team's open tasks in the office's scope, each
+    marked not decidable, and the same counts on the desks; an operator asking for that scope is refused."""
+    office.release("new_matter")
+    office.release("homonym")
+    office.settle()
+    _, manager, _ = office.member("project_admin")
+
+    mine = api_client.get(f"/api/v1/tasks/queue?project_id={office.project}", headers=manager).json()
+    team = api_client.get(f"/api/v1/tasks/queue?project_id={office.project}&scope=office", headers=manager).json()
+    room = api_client.get(f"/api/v1/office/{office.project}?scope=office", headers=manager).json()["data"]
+
+    assert mine["total"] == 0 and team["total"] == 2 and team["scope"] == "office"
+    assert all(not item["decidable"] for item in team["data"])
+    assert room["revision"] == team["revision"] and sum(d["tasks"] for d in room["desks"]) + room["unplaced"] == 2
+    operator = api_client.get("/api/v1/tasks/queue?scope=office", headers=office.headers)
+    assert (operator.status_code, operator.json()["detail"]["code"]) == (403, "ACCESS_DENIED")
+    own = api_client.get(f"/api/v1/tasks/queue?project_id={office.project}", headers=office.headers).json()
+    assert own["scope"] == "mine" and all(item["decidable"] for item in own["data"])

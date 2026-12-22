@@ -1,10 +1,12 @@
 import { Button } from '../components/ui/button'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ExternalLink, FolderOpen, Link2, Search } from 'lucide-react'
+import { ExternalLink, FolderOpen, Hand, Link2, Search } from 'lucide-react'
+import { AvatarHead } from '../avatars/AvatarHead'
+import { useSession } from '../auth/SessionContext'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
 import { newIdempotencyKey } from '../services/api'
-import { chooseCase, decideTask, getTask, searchCases, type CaseSummary, type Party, type TaskDetail } from '../services/panel'
+import { assignTask, chooseCase, decideTask, getTask, searchCases, type CaseSummary, type Party, type TaskDetail } from '../services/panel'
 import { Field } from '../ui/controls'
 import { useToast } from '../ui/ToastContext'
 import { DeadlineEditor, DeadlineList } from './Deadlines'
@@ -15,7 +17,7 @@ import { Badge } from '../components/ui/badge'
 
 /** The decision that says an entry is about a case already open: it needs the case chosen first. */
 const EXISTING = 'existing'
-const PANEL_ERRORS = ['TASK_STALE', 'TASK_NOT_OPEN', 'TASK_SEPARATION_OF_DUTIES', 'CONFLICT'] as const
+const PANEL_ERRORS = ['TASK_STALE', 'TASK_NOT_OPEN', 'TASK_SEPARATION_OF_DUTIES', 'TASK_ASSIGNED_TO_OTHER', 'CONFLICT'] as const
 
 function useErrorText() {
   const { locale } = useLocale()
@@ -105,6 +107,32 @@ function CaseChooser({ task, onChosen }: { task: TaskDetail; onChosen: () => voi
   </section>
 }
 
+/** Who has the task (roadmap EV2): its person and why, or the department's queue with "Assumir". */
+function Assignee({ task, onTaken }: { task: TaskDetail; onTaken: () => void }) {
+  const { locale } = useLocale()
+  const { session } = useSession()
+  const toast = useToast()
+  const errorText = useErrorText()
+  if (task.assignee) return <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+    <AvatarHead avatar={task.assignee.avatar} size={24} />
+    <strong className="text-ink">{message(locale, 'panel.assign.with', { name: task.assignee.name })}</strong>
+    {task.assignment_reason && <span>({message(locale, `panel.assign.reason.${task.assignment_reason}`)})</span>}
+  </p>
+  if (task.status !== 'open' || !session) return null
+
+  async function take() {
+    const outcome = await assignTask(task.id, session!.user.id)
+    if (outcome.ok) return onTaken()
+    toast.error(outcome.code === 'TASK_ALREADY_ASSIGNED' ? message(locale, 'panel.assign.alreadyTaken') : errorText(outcome.code))
+    onTaken()
+  }
+
+  return <p className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
+    {message(locale, 'panel.assign.unassigned')}
+    <Button type="button" variant="outline" size="sm" onClick={() => void take()}><Hand size={14} aria-hidden="true" />{message(locale, 'panel.assign.take')}</Button>
+  </p>
+}
+
 /** A task with the entry it is about, and its decisions. A decision on a task that changed meanwhile reloads it. */
 export default function TaskReview({ taskId, onDecided }: { taskId: number; onDecided: () => void }) {
   const { locale } = useLocale()
@@ -145,6 +173,7 @@ export default function TaskReview({ taskId, onDecided }: { taskId: number; onDe
         <span>{message(locale, 'panel.queue.due', { date: formatDateTime(locale, task.due_at) })}</span>
         {task.simulation && <SimulationChip locale={locale} />}
       </div>
+      <Assignee task={task} onTaken={load} />
     </header>
     <Entry task={task} />
     {link && <p className="flex items-center gap-2 rounded-control border border-line p-3 text-sm">
@@ -156,7 +185,9 @@ export default function TaskReview({ taskId, onDecided }: { taskId: number; onDe
       ? <DeadlineEditor key={task.deadlines.map(item => item.id).join()} task={task} onSaved={load} />
       : task.deadlines && task.deadlines.length > 0 && <DeadlineList deadlines={task.deadlines} />}
     <DraftPanel task={task} onSaved={load} />
-    {task.status === 'open' && <section aria-labelledby="decide-title" className="flex flex-col gap-2">
+    {task.status === 'open' && !task.mine && task.assignee && <p className="rounded-control border border-line bg-surface-raised p-3 text-sm text-ink-muted">
+      {message(locale, 'panel.assign.otherPerson', { name: task.assignee.name })}</p>}
+    {task.status === 'open' && task.mine && <section aria-labelledby="decide-title" className="flex flex-col gap-2">
       <h3 id="decide-title" className="font-bold text-ink">{message(locale, 'panel.decide.title')}</h3>
       {needsCase && <p className="text-sm text-ink-muted">{message(locale, 'panel.decide.needsCase')}</p>}
       <div className="flex flex-wrap gap-2">{task.decisions.map(decision =>

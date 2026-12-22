@@ -1,12 +1,10 @@
 """The customer's AI assistant through MCP (roadmap FC6 step 4): H13, H12 through the assistant, and an approval
-attempt refused. The whole way a real client goes: `/authorize`, the consent page's API, `/token`, then `/mcp/`."""
+attempt refused. The whole way a real client goes (`mcp_session`): `/authorize`, the consent page's API, `/token`,
+then `/mcp/`."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
-import secrets
 import uuid
 from urllib.parse import parse_qs, urlsplit
 
@@ -15,15 +13,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from backend.app import main
-from backend.app.api import guards
-from backend.app.config import Settings
-from backend.app.core.database import get_db
-from backend.app.models import AuditEvent, FlowRun, FlowTask, OAuthClient
+from backend.app.models import AccessGrant, AuditEvent, Carteira, FlowRun, FlowTask, OAuthClient, TenantMembership
+from mcp_session import REDIRECT, allow, call, connect, mcp_app
 from oficios_office import Office
-
-BASE = "http://localhost"
-REDIRECT = "http://127.0.0.1:8765/callback"
 
 
 @pytest.fixture
@@ -42,53 +34,21 @@ def client_id(pg_engine):
 
 @pytest.fixture
 def mcp_client(pg_engine, auth_settings):
-    factory = sessionmaker(bind=pg_engine)
-
-    def test_db():
-        with factory() as db:
-            yield db
-
-    app = main.create_app(Settings(_env_file=None, pg_local_user="u", pg_local_password="p", mcp_enabled=True,
-                                   public_base_url=BASE, frontend_url=BASE, frontend_dist="/nonexistent-andar42-bundle"),
-                          sessions=factory)
-    app.dependency_overrides[get_db] = test_db
-    guards._ADMIN_WRITE_BUCKETS.clear()
-    guards._MEMBER_WRITE_BUCKETS.clear()
-    with TestClient(app, base_url=BASE) as client:
+    with mcp_app(pg_engine) as client:
         yield client
 
 
 def _connect(client: TestClient, client_id: str, headers: dict) -> str:
-    """The assistant's sign-in: authorize, the person approves, the code is traded for an access token."""
-    verifier = secrets.token_urlsafe(48)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    sent = client.get("/authorize", follow_redirects=False, params={
-        "response_type": "code", "client_id": client_id, "redirect_uri": REDIRECT, "code_challenge": challenge,
-        "code_challenge_method": "S256", "state": "s1", "scope": "andar42:read", "resource": f"{BASE}/mcp/"})
-    assert sent.status_code == 302
-    request_id = parse_qs(urlsplit(sent.headers["location"]).query)["request_id"][0]
-    decided = client.post(f"/api/v1/oauth/requests/{request_id}/decision", json={"approve": True}, headers=headers)
-    assert decided.status_code == 200, decided.text
-    back = parse_qs(urlsplit(decided.json()["data"]["redirect_to"]).query)
-    assert back["state"] == ["s1"]
-    token = client.post("/token", data={"grant_type": "authorization_code", "code": back["code"][0],
-                                         "redirect_uri": REDIRECT, "client_id": client_id, "code_verifier": verifier})
-    assert token.status_code == 200, token.text
-    return token.json()["access_token"]
+    return connect(client, client_id, headers)
 
 
 def _call(client: TestClient, token: str, tool: str, arguments: dict | None = None) -> dict:
-    answer = client.post("/mcp/", headers={"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"},
-                         json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                               "params": {"name": tool, "arguments": arguments or {}}})
-    assert answer.status_code == 200, answer.text
-    return answer.json()["result"]
+    return call(client, token, tool, arguments)
 
 
 def _allow(client: TestClient, office: Office, make_member, client_id: str) -> None:
     _, _, admin = make_member(("tenant_admin",), tenant_id=office.tenant)
-    allowed = client.put(f"/api/v1/ai-clients/{client_id}", json={"allowed": True}, headers=admin)
-    assert allowed.status_code == 200 and {c["client_id"]: c["allowed"] for c in allowed.json()["data"]}[client_id]
+    allow(client, admin, client_id)
 
 
 @pytest.mark.postgres
@@ -101,7 +61,7 @@ def test_mcp_assistant_reads_the_persons_tasks_and_runs_and_every_call_is_in_the
     _allow(mcp_client, office, make_member, client_id)
     token = _connect(mcp_client, client_id, office.headers)
 
-    [task] = json.loads(_call(mcp_client, token, "list_my_tasks")["content"][0]["text"])
+    [task] = json.loads(_call(mcp_client, token, "list_my_tasks")["content"][0]["text"])["items"]
     assert (task["title"], task["desk"]) == ("Verificação de conflito", "cadastro")
     status = json.loads(_call(mcp_client, token, "get_run_status", {"run_id": task["run_id"]})["content"][0]["text"])
     assert status["waiting_for"][0]["task_id"] == task["task_id"]
@@ -125,18 +85,31 @@ def test_mcp_another_carteira_sees_nothing_and_an_approval_is_refused(office, mc
     _allow(mcp_client, office, make_member, client_id)
     with office.db() as db:
         run_id = db.scalar(select(FlowRun.id))
-    _, _, outsider = make_member((), tenant_id=office.tenant)
+    _, outsider_id, outsider = make_member((), tenant_id=office.tenant)
+    with office.db() as db:  # Conflitos, on a carteira the run is not in
+        carteira = Carteira(tenant_id=office.tenant, project_id=office.project, name="Outra")
+        db.add(carteira)
+        db.flush()
+        membership = db.scalar(select(TenantMembership.id).where(TenantMembership.user_id == outsider_id))
+        db.add(AccessGrant(tenant_id=office.tenant, membership_id=membership, role="operator", project_id=office.project,
+                           carteira_id=carteira.id, function_key="conflitos"))
+        db.commit()
     token = _connect(mcp_client, client_id, outsider)
 
-    assert json.loads(_call(mcp_client, token, "list_my_tasks")["content"][0]["text"]) == []
-    assert _call(mcp_client, token, "get_run_status", {"run_id": run_id})["isError"] is True
+    assert json.loads(_call(mcp_client, token, "list_my_tasks")["content"][0]["text"])["items"] == []
+    hidden = _call(mcp_client, token, "get_run_status", {"run_id": run_id})
+    assert hidden["isError"] is True and json.loads(hidden["content"][0]["text"])["status"] == "not_found"
+    _, _, no_role = make_member((), tenant_id=office.tenant)
+    assert _call(mcp_client, _connect(mcp_client, client_id, no_role), "list_my_tasks")["isError"] is True
 
     insider = _connect(mcp_client, client_id, office.headers)
     refused = _call(mcp_client, insider, "decide_task", {"task_id": 1, "decision": "cleared"})
     assert refused["isError"] is True
     with office.db() as db:
         assert db.scalar(select(FlowTask.status)) == "open"
-        assert db.scalar(select(AuditEvent.resource_id).where(AuditEvent.action == "mcp.tool_refused")) == "decide_task"
+        refusals = db.scalars(select(AuditEvent.resource_id).where(AuditEvent.action == "mcp.tool_refused")
+                              .order_by(AuditEvent.id)).all()
+        assert refusals == ["list_my_tasks", "decide_task"]  # a member without a role of the work, then an approval
 
 
 @pytest.mark.postgres

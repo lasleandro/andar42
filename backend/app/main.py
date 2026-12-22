@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from . import error_codes
-from .api import alerts, audit, auth, cases, connections, flows, health, hooks, invitations, me, members, model_credential, oauth, office, platform, projects, roles, tasks
+from .api import alerts, audit, auth, cases, connections, flows, health, hooks, indicators, invitations, me, members, messages, model_credential, oauth, office, platform, projects, roles, tasks, team_profile
 from .config import Settings, get_settings
 from .core.access import public
 from .error_responses import error_body
@@ -154,11 +154,14 @@ def create_app(settings: Settings | None = None, sessions: Callable[[], Session]
     app.include_router(hooks.router)
     app.include_router(alerts.router)
     app.include_router(office.router)
+    app.include_router(indicators.router)
+    app.include_router(messages.router)
     app.include_router(me.router)
     app.include_router(platform.router)
     app.include_router(health.router)
     app.include_router(oauth.router)
     app.include_router(roles.router)
+    app.include_router(team_profile.router)
     if mcp_app is not None:
         from .mcp_adapter.oauth_routes import build_oauth_routes
 

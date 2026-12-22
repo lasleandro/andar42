@@ -13,6 +13,9 @@ from .base import Base
 
 RUN_STATUSES = ("running", "suspended", "done", "failed")
 TASK_STATUSES = ("open", "decided", "cancelled")
+#: How a task's person was chosen (roadmap EV2): continuity with the case, automatic distribution, taken from the
+#: department's queue, or set by a manager.
+ASSIGNMENT_REASONS = ("continuity", "distribution", "taken", "manager")
 WAKEUP_REASONS = ("start", "decision", "timer", "recovery")
 WAKEUP_STATUSES = ("pending", "done", "failed")
 EFFECT_STATUSES = ("intended", "done", "denied", "unknown")
@@ -100,8 +103,9 @@ class NodeActivation(Base):
 
 
 class FlowTask(Base):
-    """A task for whoever holds `role` in the run's project (and carteira). Decided once: the decision is written by
-    a conditional update on an open task, so a second decision finds it decided.
+    """A task for whoever holds `role` in the run's project (and carteira), and, once assigned, for one of them
+    (roadmap EV2). Decided once: the decision is written by a conditional update on an open task, so a second
+    decision finds it decided.
 
     `bound` holds the values the decision is about; `bound_digest` is what the person saw when deciding, so a decision
     on a task whose values changed is refused as stale."""
@@ -114,6 +118,11 @@ class FlowTask(Base):
         CheckConstraint("(status = 'decided') = (decision IS NOT NULL)", name="ck_flow_tasks_decision"),
         _run_reference("flow_tasks"),
         Index("ix_flow_tasks_open", "tenant_id", "status", "due_at"),
+        CheckConstraint(_in("assignment_reason", ASSIGNMENT_REASONS), name="ck_flow_tasks_assignment_reason"),
+        CheckConstraint("(assignee_user_id IS NULL) = (assignment_reason IS NULL)", name="ck_flow_tasks_assignment"),
+        Index("ix_flow_tasks_assignee", "tenant_id", "assignee_user_id", "status"),
+        Index("ix_flow_tasks_created", "tenant_id", "status", "created_at"),
+        Index("ix_flow_tasks_decider", "tenant_id", "decided_by", "decided_at"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -136,6 +145,12 @@ class FlowTask(Base):
     decided_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     decided_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
+    #: The person the task is assigned to, beside its function (`role`); NULL while it waits in the department's queue.
+    assignee_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assigned_at = Column(DateTime(timezone=True), nullable=True)
+    #: Who assigned it; NULL when a rule did (continuity, distribution).
+    assigned_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assignment_reason = Column(String(20), nullable=True)
 
 
 class FlowWakeup(Base):

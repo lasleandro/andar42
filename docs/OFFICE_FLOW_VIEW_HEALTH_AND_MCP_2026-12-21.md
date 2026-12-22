@@ -64,12 +64,16 @@ day's counts and the person's next five tasks, as links that open the task on it
   one of the desk's nodes, the desk's specialist first. Each desk's agent (name, `ai` or `rules`, what it does) is in
   the template's `office.yaml`. Sprites are composed in the browser from seven stored choices
   (`services/avatars.py`, `src/avatars/sprites.ts`).
-- The network is the third look (FC6b step 7, `src/panel/NetworkView.tsx`, `services/network.py`). A hand-off is two
+- The network is the third look (FC6b step 7, `services/network.py`; redrawn as a network of actors by the
+  [actor network roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_ACTOR_NETWORK_2026-12-22.md)). A hand-off is two
   consecutive node activations of a run at nodes of different desks, so the network reads only what the runtime
   already stores. `GET /api/v1/office/{id}/network?days=1|7|30` counts them per pair of desks over the visible runs.
   A hand-off counts as a person's when a task was decided at the desk the run left, before it left; otherwise the
   desk's agent passed it on. The case page gets the same hand-offs in order (`handoffs` in `GET /api/v1/cases/{id}`).
-  Both are drawn with React Flow, and each has its text equivalent as an ordered list.
+  The same endpoint adds the actor network (`services/actor_network.py`): the people, agents, tasks and the systems
+  each step touches, counted over the events the reader may see, for one case with `case_id`. It is drawn in plain HTML
+  and SVG (`src/panel/ActorNetwork.tsx`, layout in `actorLayout.ts`), with its text equivalent below; the case page
+  shows it following its case, above the hand-offs in order (`src/panel/NetworkView.tsx`).
 - `contrast.test.ts` reads the palette from `index.css` and checks every text and state colour pair the office uses
   against WCAG 2.2 AA (4.5:1 for text, 3:1 for the state stripes and the focus ring). The free desk's mint stripe is
   decoration: its state is also written on the desk.

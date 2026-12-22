@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 
 // The families the filter offers; the gestor de configuração reads only the setup ones (`SETUP_FAMILIES` in the API).
 const SETUP = ['auth', 'membership', 'invitation', 'access_grant', 'project', 'connection', 'model', 'oauth', 'secret', 'user']
-const WORK = ['entry', 'case', 'task', 'deadline', 'draft', 'alert', 'flow', 'mcp']
+const WORK = ['entry', 'case', 'task', 'deadline', 'draft', 'alert', 'flow', 'mcp', 'message']
 
 function actionText(locale: Parameters<typeof labelOr>[0], event: TrailEvent): string {
   const { action } = event

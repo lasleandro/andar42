@@ -124,8 +124,10 @@ def test_task_decided_wakes_the_run_and_is_audited(api_client, pg_engine, make_m
     assert (response.json()["data"]["status"], response.json()["data"]["decision"]) == ("decided", "approved")
     assert _wakeups(pg_engine, task_setup) == ["decision"]
     with _session(pg_engine, task_setup["tenant"]) as db:
-        events = db.scalars(select(AuditEvent).where(AuditEvent.tenant_id == task_setup["tenant"])).all()
-        assert [(e.action, e.cause) for e in events] == [("task.decided", f"run:{task_setup['run']}")]
+        events = db.scalars(select(AuditEvent).where(AuditEvent.tenant_id == task_setup["tenant"]).order_by(AuditEvent.id)).all()
+        # deciding an unassigned task takes it first, in the same transaction (roadmap EV2, D-EV3)
+        assert [(e.action, e.cause) for e in events] == [("task.assigned", f"run:{task_setup['run']}"),
+                                                         ("task.decided", f"run:{task_setup['run']}")]
     assert api_client.get(URL, headers=operator).json()["data"] == []
 
 

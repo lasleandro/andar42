@@ -7,9 +7,10 @@ app with `?signin=<reason>` on failure. The reason is one of a fixed set; the de
 from __future__ import annotations
 
 import logging
+import re
 
 import httpx
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -46,18 +47,28 @@ def _limit(request: Request, buckets: dict, max_requests: int) -> None:
     check_rate_limit(buckets, address, max_requests=max_requests, window_seconds=60)
 
 
-def _back_to_app(reason: str | None = None) -> RedirectResponse:
+#: The one page sign-in may return to other than the home page: an assistant's consent request (roadmap MR5). A fixed
+#: shape, so the parameter cannot send the browser anywhere else.
+RETURN_TO = re.compile(r"^/oauth/consent\?request_id=[0-9a-f]{32}$")
+
+
+def _back_to_app(reason: str | None = None, return_to: str | None = None) -> RedirectResponse:
     base = get_settings().frontend_url.rstrip("/")
-    return RedirectResponse(f"{base}/" if reason is None else f"{base}/?signin={reason}", status_code=status.HTTP_303_SEE_OTHER)
+    page = return_to if return_to and RETURN_TO.fullmatch(return_to) else "/"
+    return RedirectResponse(f"{base}{page}" if reason is None else f"{base}/?signin={reason}",
+                            status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/google/start", dependencies=[Depends(public)])
-def google_start(request: Request) -> RedirectResponse:
-    """Send the browser to Google with fresh flow material sealed into a short-lived cookie."""
+def google_start(request: Request, return_to: str | None = Query(None, max_length=64)) -> RedirectResponse:
+    """Send the browser to Google with fresh flow material sealed into a short-lived cookie. `return_to`: an
+    assistant's consent page to come back to (`RETURN_TO`); anything else returns to the home page."""
     _limit(request, _SIGNIN_BUCKETS, SIGNIN_REQUESTS_PER_MINUTE)
     if not google_signin.configured():
         return _back_to_app("unavailable")
     flow, url = google_signin.start_flow()
+    if return_to and RETURN_TO.fullmatch(return_to):
+        flow["return_to"] = return_to
     response = RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(google_signin.FLOW_COOKIE, google_signin.seal_flow(flow), httponly=True,
                         secure=get_settings().cookie_secure, samesite="lax", path=google_signin.FLOW_COOKIE_PATH,
@@ -87,7 +98,7 @@ def google_callback(request: Request, code: str | None = None, state: str | None
         record_refusal(db, refusal)
         db.commit()
         return _without_flow(_back_to_app(refusal.reason))
-    response = _without_flow(_back_to_app())
+    response = _without_flow(_back_to_app(return_to=flow.get("return_to")))
     sessions.set_session_cookies(response, signed_in.user_id, signed_in.tenant_id, signed_in.session_version)
     return response
 

@@ -17,7 +17,7 @@ from ..core.access import Principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Carteira, Project
-from ..services import desks
+from ..services import desks, team_profile
 from ..services.audit import record_event
 from ..services.idempotency import run_once
 from ..services.templates import TEMPLATES
@@ -135,8 +135,12 @@ def _desk_body(desk: dict) -> dict:
 
 @router.get("/{project_id}/desks")
 def list_desks(project_id: int, principal: Principal = Depends(settings_admin), db: Session = Depends(get_db)) -> dict:
-    """The project's desks with their current and template names. No counts: those are the office's."""
-    return {"data": [_desk_body(desk) for desk in desks.layout(_project(db, principal, project_id))["desks"]]}
+    """The project's desks with their current and template names, and each one's agent with its profile (roadmap TP4).
+    No counts: those are the office's."""
+    project = _project(db, principal, project_id)
+    return {"data": [_desk_body(desk) | {"agent": desk.get("agent") and {"name": desk["agent"]["name"],
+                                                                         **team_profile.agent_profile(project, desk["key"])}}
+                     for desk in desks.layout(project)["desks"]]}
 
 
 @router.put("/{project_id}/desks/{desk_key}")

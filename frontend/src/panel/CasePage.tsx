@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, CircleDot, ExternalLink, FolderOpen, Hourglass, TriangleAlert } from 'lucide-react'
 import { AvatarHead } from '../avatars/AvatarHead'
 import { Badge, badgeVariants } from '../components/ui/badge'
@@ -8,22 +8,30 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { cn } from '../lib/utils'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { DRIVE_FOLDER_URL, getCase, type CasePage as CaseData, type PathDesk, type TimelineEvent } from '../services/panel'
+import { DRIVE_FOLDER_URL, getCase, getCaseEvents, type CasePage as CaseData, type OfficeEvent, type PathDesk } from '../services/panel'
 import { DeadlineList } from './Deadlines'
 import { DraftSummary } from './DraftPanel'
-import { CaseNetwork } from './NetworkView'
+import ActorNetwork from './ActorNetwork'
+import { CaseHandoffs } from './NetworkView'
 import Sends from './Sends'
-import { eventText, formatDateTime, labelOr, RiskChip, SimulationChip, SourceIcon } from './labels'
-import { Timeline as TimelineList, TimelineItem } from '../components/ui/timeline'
+import { formatDateTime, labelOr, RiskChip, SimulationChip, SourceIcon } from './labels'
+import { EventList } from './EventFeed'
+import AssignControl from './AssignControl'
 
 const RECENT = 6
 
-function Timeline({ events }: { events: TimelineEvent[] }) {
+type CaseEvents = { events: OfficeEvent[]; next: number | null } | 'failed' | null
+
+/** The case's history (roadmap EV5): the same events and sentences as the Eventos view, its entries' arrival included. */
+function CaseHistory({ history, onMore }: { history: CaseEvents; onMore: () => void }) {
   const { locale } = useLocale()
-  return <TimelineList>{events.map(event => <TimelineItem key={event.id}>
-    <span className="font-semibold text-ink">{eventText(locale, event)}</span>
-    <span className="text-xs text-ink-muted">{formatDateTime(locale, event.at)} · {event.actor ?? message(locale, 'panel.case.system')}</span>
-  </TimelineItem>)}</TimelineList>
+  if (history === null) return <div aria-busy="true" className="min-h-24" />
+  if (history === 'failed') return <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>
+  if (history.events.length === 0) return <p className="text-ink-muted">{message(locale, 'panel.events.empty')}</p>
+  return <div className="flex flex-col gap-3">
+    <EventList events={history.events} showCase={false} headingLevel="h3" />
+    {history.next !== null && <Button variant="ghost" className="w-fit self-center" onClick={onMore}>{message(locale, 'panel.events.more')}</Button>}
+  </div>
 }
 
 const STAGE: Record<PathDesk['state'], { Icon: typeof Check; className: string }> = {
@@ -56,17 +64,24 @@ function Highlight({ label, children }: { label: string; children: ReactNode }) 
 }
 
 /** The first open task of the case, where it waits and who can decide it, with a way to open it. */
-function NextStepBanner({ step }: { step: CaseData['next'][number] }) {
+function NextStepBanner({ step, canAssign, onAssigned }: { step: CaseData['next'][number]; canAssign: boolean; onAssigned: () => void }) {
   const { locale } = useLocale()
   return <div className="flex flex-wrap items-center gap-4 rounded-control border border-warning/40 bg-peach/60 p-4">
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <strong className="text-navy">{message(locale, 'panel.case.nextStep', { task: step.title, desk: step.desk_title ?? '' })}</strong>
       <span className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
         {message(locale, 'panel.case.whoActs')}
-        {step.people.length === 0 && <span>{labelOr(locale, `panel.function.${step.role}`, step.role)}</span>}
-        {step.people.map(person => <span key={person.user_id} className="flex items-center gap-1 font-bold text-ink">
-          <AvatarHead avatar={person.avatar} size={22} />{person.name}</span>)}
+        {step.assignee ? <span className="flex items-center gap-1 font-bold text-ink">
+          <AvatarHead avatar={step.assignee.avatar} size={22} />{step.assignee.name}
+          {step.assignment_reason && <span className="font-normal text-ink-muted">({message(locale, `panel.assign.reason.${step.assignment_reason}`)})</span>}
+        </span> : <>
+          {step.people.length === 0 && <span>{labelOr(locale, `panel.function.${step.role}`, step.role)}</span>}
+          {step.people.map(person => <span key={person.user_id} className="flex items-center gap-1 font-bold text-ink">
+            <AvatarHead avatar={person.avatar} size={22} />{person.name}</span>)}
+          <span>· {message(locale, 'panel.assign.unassigned')}</span>
+        </>}
       </span>
+      {canAssign && <AssignControl taskId={step.task_id} assigneeId={step.assignee?.user_id ?? null} onAssigned={onAssigned} />}
     </div>
     <RiskChip risk={step.risk} locale={locale} />
     <Button asChild><a href={`/panel?task=${step.task_id}`}>{message(locale, 'panel.case.openTask')}<ArrowRight size={16} aria-hidden="true" /></a></Button>
@@ -77,8 +92,19 @@ function NextStepBanner({ step }: { step: CaseData['next'][number] }) {
 export default function CasePage({ caseId }: { caseId: number }) {
   const { locale } = useLocale()
   const [data, setData] = useState<CaseData | null | 'failed'>(null)
+  const [history, setHistory] = useState<CaseEvents>(null)
 
-  useEffect(() => { getCase(caseId).then(setData, () => setData('failed')) }, [caseId])
+  const load = useCallback(() => {
+    getCase(caseId).then(setData, () => setData('failed'))
+    getCaseEvents(caseId, { locale }).then(page => setHistory({ events: page.data, next: page.next_cursor }), () => setHistory('failed'))
+  }, [caseId, locale])
+  useEffect(() => { load() }, [load])
+
+  function loadEarlier() {
+    if (!history || history === 'failed' || history.next === null) return
+    getCaseEvents(caseId, { locale, before: history.next }).then(
+      page => setHistory({ events: [...history.events, ...page.data], next: page.next_cursor }), () => setHistory('failed'))
+  }
 
   const back = <Button asChild variant="ghost" className="w-fit"><a href="/panel"><ArrowLeft size={16} aria-hidden="true" />{message(locale, 'panel.case.back')}</a></Button>
   if (data === null) return null
@@ -114,7 +140,7 @@ export default function CasePage({ caseId }: { caseId: number }) {
         <Highlight label={message(locale, 'panel.case.where')}>{where.join(', ') || message(locale, 'panel.case.nowhere')}</Highlight>
       </div>
       {data.path.length > 0 && <StagePath path={data.path} />}
-      {data.next[0] && <NextStepBanner step={data.next[0]} />}
+      {data.next[0] && <NextStepBanner step={data.next[0]} canAssign={data.can_assign} onAssigned={load} />}
     </Card>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Card className="min-w-0">
@@ -160,14 +186,20 @@ export default function CasePage({ caseId }: { caseId: number }) {
                 : <Badge variant="outline">{doc.filename}</Badge>}
             </li>)}</ul>
           </TabsContent>
-          <TabsContent value="network"><CaseNetwork handoffs={data.handoffs} path={data.path} /></TabsContent>
-          <TabsContent value="trail"><Timeline events={data.timeline} /></TabsContent>
+          <TabsContent value="network" className="flex flex-col gap-6">
+            <ActorNetwork projectId={data.project_id} caseId={data.id} />
+            <CaseHandoffs handoffs={data.handoffs} path={data.path} />
+          </TabsContent>
+          <TabsContent value="trail"><CaseHistory history={history} onMore={loadEarlier} /></TabsContent>
         </Tabs>
       </Card>
       <aside>
         <Card className="gap-3 p-5">
           <h2 className="font-bold text-navy">{message(locale, 'panel.case.activity')}</h2>
-          <Timeline events={[...data.timeline].reverse().slice(0, RECENT)} />
+          {history && history !== 'failed' && history.events.length > 0
+            && <EventList events={history.events.slice(0, RECENT)} showCase={false} headingLevel="h3" />}
+          {history && (history === 'failed' || history.events.length === 0)
+            && <p className="text-sm text-ink-muted">{message(locale, history === 'failed' ? 'panel.loadFailed' : 'panel.events.empty')}</p>}
         </Card>
       </aside>
     </div>

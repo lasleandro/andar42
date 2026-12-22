@@ -31,6 +31,7 @@ from ..connectors.chat import Card
 from ..connectors.workspace import OutgoingMail
 from ..models import AccessGrant, Alert, Case, Connection, Deadline, GoogleIdentity, Project, TenantMembership, User
 from .audit import record_event
+from .office_events import SYSTEM, record_office_event
 from .connections import ConnectionRefused, service_account_key
 from .templates import template_settings
 
@@ -132,8 +133,12 @@ def _escalate(db: Session, alert: Alert, now: datetime) -> None:
                      escalation_of=alert.id))
     alert.status, alert.escalated_at = "escalated", now
     db.flush()
-    record_event(db, tenant_id=alert.tenant_id, actor_user_id=None, action="alert.escalated", resource_type="alert",
-                 resource_id=alert.id, case_id=alert.case_id, details={"substitutes": len(substitutes)})
+    audit = record_event(db, tenant_id=alert.tenant_id, actor_user_id=None, action="alert.escalated",
+                         resource_type="alert", resource_id=alert.id, case_id=alert.case_id,
+                         details={"substitutes": len(substitutes)})
+    record_office_event(db, tenant_id=alert.tenant_id, project_id=case.project_id, carteira_id=case.carteira_id,
+                        case_id=case.id, actor=SYSTEM, verb="escalated", object_type="alert", object_id=alert.id,
+                        to_role=role, outcome=alert.kind, audit_event=audit)
 
 
 def acknowledge(db: Session, user_id: int, alert_id: int, now: datetime) -> Alert | None:

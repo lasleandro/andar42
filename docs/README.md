@@ -17,6 +17,79 @@ into phases, from project setup (FC0) to the staged activation at the law office
 that shows it is done. Its §4 is the plan for porting code from Kirya, and its §4.4 and §4.5 cover post-quantum
 cryptography and the workers and timers that run on App Service.
 
+The [office room roadmap](ROADMAPS/ROADMAP_OFFICE_ROOM_2026-12-21.md) takes the virtual office further, apart from
+the pilot: a full-screen room that pans and zooms, stations by team where people and the platform's agents sit
+alike, walking with the keyboard, and changing a person's function by moving them, with a confirmation and a trail
+record. OR0 to OR4 are built; colleagues' presence in the room (OR5) waits on a privacy decision.
+
+The [office events and assignment roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_EVENTS_AND_ASSIGNMENT_2026-12-21.md) gives the
+office a record of what happened, told in its own words to the people who do the work ("Ana Julia aprovou a
+continuidade"), apart from the administrators' audit trail. It sets the contract every template follows: the platform
+owns the verbs, the template brings its nouns. It also attaches every decision to a person: a task belongs to a
+department and to a member, chosen by continuity with the case, taken from the queue, or set by a manager. It is
+built: the office's third view, **Eventos**, and each case's history read the same events.
+
+The [office actor network roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_ACTOR_NETWORK_2026-12-22.md) turns the office's **Rede**
+from boxes per desk into a network of actors: the people who decide, each with their pixel face, the agents who
+execute, and the systems where each action happens ("Drive · pasta do caso"), with every line saying what was done,
+how often and whether it failed. It adds one piece to the platform's contract: each capability declares the systems
+it touches and whether it reads or writes, and the template names the place in its own words. It is built: clicking
+an actor opens what they did in the period, and one case can be followed through the network, as on the case page.
+
+The [access map roadmap](ROADMAPS/ROADMAP_ACCESS_MAP_2026-12-22.md) takes the same contract down to what an office's IT
+asks before it grants the delegation: as which account Andar 42 acts in each system (Gmail as the mailbox, Drive and
+the spreadsheets as the operator), which of the office's mailboxes, spreadsheets, folders and documents each agent
+reads or writes, what can reach the model, and, case by case, every file, row and message actually touched. The
+template declares the resources it needs, the platform closes how each system is reached, a ledger records each
+touch, and the settings get a "Mapa de acessos" with an exportable access manifest. Proposed, not built.
+
+The [office encounters roadmap](ROADMAPS/ROADMAP_OFFICE_ENCOUNTERS_2026-12-21.md) makes walking in the room lead
+somewhere: coming up to a colleague, person or agent, or clicking them, opens a small menu to walk on, leave a
+message ("recado") that waits for them in Andar 42, or see what they are doing today. Clicking a room's name opens
+that area's open work as a table. Messages are notes, not chat, and only their recipients read them; a chat unified
+with the office's Google Chat, drawn by Andar 42 over the Chat API since Google Chat cannot be embedded, is kept as a
+later phase (the menu already shows it, not yet offered). What a colleague is doing and an area's table read within
+the same case visibility as the rest of the office, so they show nothing the reader could not already see. EN0 to EN3
+are built.
+
+The [team profile and navigation roadmap](FINISHED_ROADMAPS/ROADMAP_TEAM_PROFILE_AND_NAV_2026-12-21.md) separates the two kinds
+of role, platform roles held by the person and office roles held through a membership, and lets operators manage
+the platform role in the console. It adds each office's lists of professions and seniorities, and a profile for every
+member and agent that only describes and never authorizes. It also makes the Painel a view of the office.
+
+The [office manager reports roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_MANAGER_REPORTS_2026-12-22.md) gives the person who
+runs the office the numbers over a period that the live views do not: deadlines met, time to triage, where cases
+wait, open load by age, rework, and each team member's work. Each indicator is defined once in a catalogue owned by
+the platform, so it serves any template: a template only binds which of its deadline kinds have a met rate and which
+two events bound a duration, as it brings its own words to the office's events. The same numbers reach the Painel's
+"Indicadores" page, CSV and XLSX exports, an opt-in summary by e-mail, and manager tools in the MCP server built on
+the rules of Kirya's karp tools (closed filters, bounded and paged answers, one audit row per call). Each tool there
+is a plug-in, a module with its spec, input model and handler, run through one pipeline that checks access, limits,
+validates, answers and records, so a new tool never touches the server and new indicators need no tool. Every
+member, too, can sign in with their Andar 42 account inside Gemini Enterprise, Claude or ChatGPT on the web, over
+the internet, to find a case,
+read where it stands and see their queue, tasks and alerts, read-only and with only the case fields the template
+allows. For that it copies Kirya's "bring your own AI" pieces: Claude and ChatGPT registered in advance, the
+per-office confidential client that Gemini Enterprise's manual setup needs, the consent page that picks the office,
+each person's connected assistants, and the AI clients screen with per-assistant tool switches. It first closes a
+gap: administrators without an operator grant do not yet see the team's tasks. Numbers stay within what the reader
+can see and carry no case content. Per-person numbers, people and agents alike, are seen by the managers of the
+person's projects and by the person themselves, count only work done in Andar 42, and never rank. Finished: its
+Progress section records where the build departs from the plan, what was found on the way, the indicators that take
+over 1 s on a year of data, and the checks with the real assistants that go to the pilot. Cost per case and the
+signed exit export come later. How to use it: the [panel guide](PLATFORM_GUIDE/PANEL_GUIDE_PTBR_2026-12-21.md) (Indicadores, the assistant)
+and the [administration guide](PLATFORM_GUIDE/ADMINISTRATION_GUIDE_PTBR_2026-12-21.md) (AI assistants, Gemini
+Enterprise's setup).
+
+The [Painel board and list roadmap](ROADMAPS/ROADMAP_PAINEL_BOARD_AND_LIST_2026-12-22.md) ends a duplication: the
+Painel's table and the office's **Cartões** look drew the same work, from the same projection, behind two switches
+nested one in the other. It makes them one **Painel** with two layouts over one reading: **Quadro**, a board with a
+column per desk in the flow's order, each headed by the desk's state, agent and counts, with stalled runs on top; and
+**Lista**, the table as it is. The office keeps the Sala and the Rede, and one switch on one level goes between the
+five views. Cards are never dragged: the flow moves a case from desk to desk, and the board only shows where it is.
+It builds on the team's scope of the manager reports roadmap (MR0), so a manager's board shows the whole office.
+Proposed, not started.
+
 ## How a flow runs
 
 The [flow layer reference](FLOW_LAYER_2026-12-21.md) is for whoever writes a flow definition or changes the
@@ -32,6 +105,13 @@ Google Workspace or changes how a case is opened. It explains the Workspace conn
 Drive notifications are checked or quarantined, why every mailbox and spreadsheet is also read on an interval, how an
 entry is linked to a case or opens a new one without ever writing twice, the ofícios template with its labelled
 samples, the panel's API, and what still waits for a test against the real Google.
+
+The conflict task of that flow is decided today with nothing but the entry in front of the person. The
+[SIGO conflict screening analysis](SIGO_CONFLICT_SCREENING_AS_A_NODE_2026-12-22.md) is a proposal, not yet built, for
+whoever adds the search that should precede it: it reads the founder customer's current screening program (SIGO),
+says which of its rules to keep and which defects to leave behind, and maps it onto one read-only capability run by
+the Recepção desk's agent, with the client base as a sheet binding, an OCR step for scans, a parallel run against SIGO
+and the decisions the office still has to take.
 
 ## How a case is dated, answered and sent
 

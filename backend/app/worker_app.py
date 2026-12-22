@@ -19,6 +19,7 @@ from sqlalchemy import create_engine
 
 from .alert_worker import AlertWorker
 from .config import Settings, get_settings
+from .digest_worker import DigestWorker
 from .flow_worker import FlowWorker, heartbeat_logger, open_checkpointer
 from .intake_worker import IntakeWorker
 from .services.intake_actions import product_connectors
@@ -46,7 +47,9 @@ def _work(settings: Settings, stop: threading.Event, state: dict) -> None:
                                 lease_seconds=settings.flow_wakeup_lease_seconds, max_attempts=settings.flow_max_attempts)
             intake = IntakeWorker(engine, settings)
             alerting = AlertWorker(engine, settings)
-            worker.run(stop, settings.flow_worker_poll_seconds, heartbeat_logger(state), jobs=(intake.tick, alerting.tick))
+            summaries = DigestWorker(engine)
+            worker.run(stop, settings.flow_worker_poll_seconds, heartbeat_logger(state),
+                       jobs=(intake.tick, alerting.tick, summaries.tick))
     finally:
         if checkpointer is not None:
             checkpointer.conn.close()

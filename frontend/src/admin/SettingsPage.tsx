@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, BellRing, Bot, Cloud, FolderKanban, HeartPulse, History, LayoutGrid, MailPlus, ShieldCheck, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, BellRing, Bot, Cloud, FolderKanban, HeartPulse, History, IdCard, LayoutGrid, MailPlus, ShieldCheck, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import { useSession } from '../auth/SessionContext'
 import { configures } from '../auth/roles'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { useLocale } from '../localeContext'
 import { message, type MessageKey } from '../messages'
-import { getModelCredential, listAiClients, listConnections, listProjects, type Project } from '../services/admin'
+import { getModelCredential, listConnections, listProjects, type Project } from '../services/admin'
+import { getAiClients } from '../services/aiClients'
 import { SIGN_IN_URL } from '../services/session'
 import AiClientsPanel from './AiClientsPanel'
 import DesksPanel from './DesksPanel'
@@ -15,10 +16,11 @@ import MembersPanel from './MembersPanel'
 import ModelPanel from './ModelPanel'
 import ProjectsPanel from './ProjectsPanel'
 import RolesPanel from './RolesPanel'
+import TeamProfilePanel from './TeamProfilePanel'
 import TrailPanel from './TrailPanel'
 import WorkspacePanel, { connectionState } from './WorkspacePanel'
 
-type Section = 'members' | 'invitations' | 'roles' | 'projects' | 'desks' | 'workspace' | 'model' | 'assistants' | 'trail'
+type Section = 'members' | 'invitations' | 'roles' | 'team-profile' | 'projects' | 'desks' | 'workspace' | 'model' | 'assistants' | 'trail'
 /** A card of the home; `opens` when it opens another card's section (the Chat alerts, on the Workspace page). */
 type Entry = { id: Section | 'health' | 'chat'; label: MessageKey; description: MessageKey; Icon: LucideIcon; opens?: Section }
 type State = { text: string; good: boolean }
@@ -29,6 +31,7 @@ const GROUPS: { label: MessageKey; entries: Entry[] }[] = [
     { id: 'members', label: 'admin.tabs.members', description: 'admin.home.members', Icon: Users },
     { id: 'invitations', label: 'admin.tabs.invitations', description: 'admin.home.invitations', Icon: MailPlus },
     { id: 'roles', label: 'admin.tabs.roles', description: 'admin.home.roles', Icon: ShieldCheck },
+    { id: 'team-profile', label: 'admin.tabs.teamProfile', description: 'admin.home.teamProfile', Icon: IdCard },
   ] },
   { label: 'admin.home.group.office', entries: [
     { id: 'projects', label: 'admin.tabs.projects', description: 'admin.home.projects', Icon: FolderKanban },
@@ -67,8 +70,10 @@ function useConnectorStates(projects: Project[]): Partial<Record<Entry['id'], St
     getModelCredential().then(model => set('model', model.configured
       ? { text: message(locale, `admin.model.state.${model.state ?? 'unchecked'}`), good: model.state === 'ok' }
       : { text: message(locale, 'admin.connectors.notConfigured'), good: false }), () => undefined)
-    listAiClients().then(clients => set('assistants', { good: clients.some(c => c.allowed),
-      text: message(locale, 'admin.connectors.assistants', { count: clients.filter(c => c.allowed).length }) }), () => undefined)
+    getAiClients().then(screen => {
+      const allowed = screen.policy.mode === 'allowlist' ? screen.assistants.filter(a => a.allowed).length : 0
+      set('assistants', { good: allowed > 0, text: message(locale, 'admin.connectors.assistants', { count: allowed }) })
+    }, () => undefined)
     return () => { live = false }
   }, [projects, locale])
   return states
@@ -142,6 +147,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
         {section === 'members' && <MembersPanel projects={projects} />}
         {section === 'invitations' && <InvitationsPanel projects={projects} />}
         {section === 'roles' && <RolesPanel />}
+        {section === 'team-profile' && <TeamProfilePanel />}
         {section === 'projects' && <ProjectsPanel projects={projects} onChanged={loadProjects} />}
         {section === 'desks' && <DesksPanel projects={projects} />}
         {section === 'workspace' && <WorkspacePanel projects={projects} />}

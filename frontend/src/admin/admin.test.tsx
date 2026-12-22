@@ -9,8 +9,10 @@ const ADMIN = { user: { id: 1, email: 'socia@escritorio.test' }, tenant: { id: 3
 const MEMBERS = [
   { id: 10, user_id: 1, email: 'socia@escritorio.test', status: 'active', is_me: true, grants: [
     { id: 100, role: 'tenant_admin', project_id: null, carteira_id: null, function_key: null }] },
-  { id: 11, user_id: 2, email: 'bia@escritorio.test', status: 'active', is_me: false, grants: [] },
+  { id: 11, user_id: 2, email: 'bia@escritorio.test', status: 'active', is_me: false, grants: [], profession: 'advogado', seniority: null },
 ]
+const LISTS = { professions: [{ key: 'advogado', name: 'Advogado' }, { key: 'financeiro', name: 'Financeiro' }],
+  seniorities: [{ key: 'junior', name: 'Júnior' }, { key: 'pleno', name: 'Pleno' }] }
 const PROJECTS = [{ id: 5, project_key: 'oficios', name: 'Ofícios', template_key: 'oficios', carteiras: [{ id: 7, project_id: 5, name: 'Trabalhista' }] }]
 
 const AVATAR = { body: 'female', skin: 'bronze', hair: 'bob', hair_color: 'black', shirt: 'teal', pants: 'navy', shoes: 'brown' }
@@ -23,7 +25,8 @@ const ROLES = {
       { key: 'connections', actions: [{ key: 'model.manage', kind: 'change' }] }], people: [] },
     { key: 'external_approver', areas: [{ key: 'work', actions: [{ key: 'tasks.decide', kind: 'decide' }] }], people: [MARINA] },
   ],
-  projects: [{ id: 5, name: 'Ofícios', functions: [{ key: 'external_approver', access_role: true, people: [MARINA], tasks: [{
+  projects: [{ id: 5, name: 'Ofícios', functions: [{ key: 'external_approver', access_role: true, people: [MARINA],
+    agents: [{ key: 'secretaria', name: 'Mensageiro', kind: 'rules', does: 'Envia.' }], tasks: [{
     node: 'review_send', title: 'Revisar e aprovar o envio',
     desk: { key: 'secretaria', title: 'Secretaria', agent: { name: 'Mensageiro', kind: 'rules', does: 'Envia.' } },
     decisions: [
@@ -59,7 +62,8 @@ function stubServer(session: unknown = ADMIN, writes: Record<string, () => Respo
     if (path === '/api/v1/projects') return json(200, { data: PROJECTS })
     if (path === '/api/v1/projects/5/desks') return json(200, { data: [
       { key: 'recepcao', title: 'Recepção', template_title: 'Recepção' },
-      { key: 'controladoria', title: 'Prazos', template_title: 'Controladoria' }] })
+      { key: 'controladoria', title: 'Prazos', template_title: 'Controladoria', agent: { name: 'Leitor', profession: null, seniority: null } }] })
+    if (path === '/api/v1/team-profile') return json(200, { data: LISTS })
     if (path === '/api/v1/projects/templates') return json(200, { data: [{ key: 'oficios', version: '1', name: 'Ofícios e controladoria' }] })
     if (path === '/api/v1/invitations') return json(200, { data: [{ id: 20, email: 'caio@escritorio.test', status: 'pending',
       expires_at: '2027-01-04T12:00:00+00:00', grants: [{ role: 'operator', project_id: 5, carteira_id: 7, function_key: 'controladoria' }] }] })
@@ -68,7 +72,9 @@ function stubServer(session: unknown = ADMIN, writes: Record<string, () => Respo
     if (path === '/api/v1/projects/5/connections') return json(200, { data: CONNECTIONS })
     if (path === '/api/v1/projects/5/mappings') return json(200, { data: MAPPINGS })
     if (path === '/api/v1/roles') return json(200, { data: ROLES })
-    if (path === '/api/v1/ai-clients') return json(200, { data: [{ client_id: 'c1', client_name: 'Claude', allowed: true }] })
+    if (path === '/api/v1/ai-clients') return json(200, { data: { policy: { mode: 'allowlist', egress_acknowledged_at: null },
+      assistants: [{ key: 'claude-ai', name: 'Claude', kind: 'platform', allowed: true, tools: [], people: [], open_url: null }],
+      setup: { mcp_url: 'https://api.test/mcp/', authorization_url: 'https://api.test/authorize', token_url: 'https://api.test/token', scopes: 'andar42:read' } } })
     if (path.startsWith('/api/v1/audit/events')) return json(200, path.includes('before=')
       ? { data: [TRAIL[1]], next_cursor: null } : { data: [TRAIL[0]], next_cursor: '41' })
     return json(200, { status: 'ready' })
@@ -91,13 +97,14 @@ describe('administration access', () => {
     stubServer({ ...ADMIN, roles: [] })
     renderAdmin()
     expect((await screen.findByRole('alert')).textContent).toBe('Esta página é só para o administrador e o gestor de configuração do escritório.')
-    expect(screen.queryByRole('link', { name: 'Configuração' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Escritório Modelo' })).toBeNull()
   })
 
-  it('links administrators to the page from the header', async () => {
+  it('links administrators to the page from the office\'s menu', async () => {
     stubServer()
     renderAdmin()
-    expect((await screen.findByRole('link', { name: 'Configuração' })).getAttribute('href')).toBe('/settings')
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Escritório Modelo' }), { key: 'Enter' })
+    expect(screen.getByRole('menuitem', { name: 'Configuração do escritório' }).getAttribute('href')).toBe('/settings')
   })
 })
 
@@ -367,11 +374,46 @@ describe('roles page (FC6b step 9)', () => {
     expect(tasks.getByText(/Enviar a resposta aprovada · só com aprovação/)).toBeTruthy()
     expect(tasks.getByText('nada em ferramentas: o caso volta a uma pessoa ou termina.')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Quem tem (1)' })).getByText('Marina Costa')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Quem tem (1)' })).getByText('Mensageiro').closest('li')?.textContent).toBe('MensageiroAutomação')
   })
 
   it('links each role on the members page to its page', async () => {
     stubServer()
     renderAdmin('/settings/members')
     expect((await screen.findByRole('link', { name: 'Administrador do escritório' })).getAttribute('href')).toBe('/settings/roles?role=tenant_admin')
+  })
+})
+
+describe('the team profile (TP3, TP4)', () => {
+  it('sets a member\'s seniority, keeping the profession', async () => {
+    const calls = stubServer()
+    renderAdmin()
+    const seniority = await screen.findByLabelText('Senioridade de bia@escritorio.test') as HTMLSelectElement
+    expect((screen.getByLabelText('Profissão de bia@escritorio.test') as HTMLSelectElement).value).toBe('advogado')
+    fireEvent.change(seniority, { target: { value: 'pleno' } })
+    await waitFor(() => expect(writes(calls)).toEqual([expect.objectContaining({ method: 'PUT', path: '/api/v1/members/11/profile',
+      body: { profession: 'advogado', seniority: 'pleno' } })]))
+  })
+
+  it('sets a desk agent\'s profession, as a person\'s', async () => {
+    const calls = stubServer()
+    renderAdmin('/settings/desks')
+    fireEvent.change(await screen.findByLabelText('Profissão de Leitor'), { target: { value: 'financeiro' } })
+    await waitFor(() => expect(writes(calls)).toEqual([expect.objectContaining({ method: 'PUT',
+      path: '/api/v1/projects/5/agents/controladoria/profile', body: { profession: 'financeiro', seniority: null } })]))
+  })
+
+  it('renames, adds and leaves out entries of the lists, and says when someone holds one left out', async () => {
+    const calls = stubServer(ADMIN, { 'PUT /api/v1/team-profile': () => new Response(JSON.stringify({ detail: { code: 'CONFLICT' } }), { status: 409 }) })
+    renderAdmin('/settings/team-profile')
+    fireEvent.change(await screen.findByLabelText('Profissões: item 1'), { target: { value: ' Advogada ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Financeiro' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Incluir em Senioridades' }))
+    fireEvent.change(screen.getByLabelText('Senioridades: item 3'), { target: { value: 'Sênior' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(writes(calls)).toEqual([expect.objectContaining({ method: 'PUT', path: '/api/v1/team-profile', body: {
+      professions: [{ key: 'advogado', name: 'Advogada' }],
+      seniorities: [{ key: 'junior', name: 'Júnior' }, { key: 'pleno', name: 'Pleno' }, { name: 'Sênior' }] } })]))
+    expect(await screen.findByText(/Alguém da equipe tem um item que saiu da lista/)).toBeTruthy()
   })
 })

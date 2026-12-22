@@ -105,6 +105,10 @@ class TenantMembership(Base):
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     status = Column(String(20), nullable=False, default="active")
+    # Who the person is in this office (roadmap TP4): keys of the office's lists (`services.team_profile`). They
+    # describe the person and never authorize anything (decision D-TP1).
+    profession = Column(String(64), nullable=True)
+    seniority = Column(String(64), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
 
     tenant = relationship("Tenant", back_populates="memberships")

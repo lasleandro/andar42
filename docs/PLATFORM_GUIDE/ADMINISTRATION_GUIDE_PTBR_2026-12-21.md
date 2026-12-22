@@ -3,14 +3,17 @@
 Para o administrador e o gestor de configuração do escritório no Andar 42. Aqui você convida pessoas, decide o que
 cada uma pode fazer, cria os projetos e as carteiras em que o trabalho acontece e dá nome às mesas.
 
-Para abrir, clique em **Configuração**, na barra de áreas abaixo do topo. Ela só aparece para o administrador do
-escritório e para o gestor de configuração. Ao entrar no Andar 42, o administrador escolhe entre **Configuração** e
-**Escritório**; o gestor de configuração vai direto para a configuração.
+Para abrir, clique no nome do escritório, no topo, e escolha **Configuração do escritório**. O item só aparece para
+o administrador do escritório e para o gestor de configuração. Ao entrar no Andar 42, o administrador escolhe entre
+**Configuração do escritório** e **Escritório**; o gestor de configuração vai direto para a configuração.
 
 A configuração abre com cartões agrupados em **Pessoas**, **Escritório**, **Conexões e IA** e **Acompanhamento**. Cada cartão abre a sua
 seção, e o menu ao lado leva às outras.
 
 ## Os papéis
+
+Os papéis desta configuração são **papéis no escritório**: valem só neste escritório. Eles não se confundem com o
+papel na plataforma (o operador da Kognita, que cria e suspende escritórios), que nenhum escritório vê nem dá.
 
 Cada pessoa recebe um ou mais papéis. O administrador do escritório e o gestor de configuração valem para o
 escritório inteiro; os outros papéis valem para um projeto, ou só para uma carteira dele.
@@ -47,15 +50,16 @@ Quem redige uma minuta não pode aprovar o envio dela: dê esses dois papéis a 
 ### A página Papéis
 
 **Papéis**, no grupo Pessoas da configuração, explica o que cada papel permite antes de você dá-lo a alguém. Ela só
-explica: os papéis são os da plataforma e não se criam nem se mudam ali.
+explica: os papéis no escritório vêm do Andar 42 e não se criam nem se mudam ali.
 
-- **Papéis de acesso.** Clique num papel para ver um diagrama com o que ele vê e faz em cada área (pessoas,
+- **Papéis no escritório.** Clique num papel para ver um diagrama com o que ele vê e faz em cada área (pessoas,
   projetos e fluxos, conexões, acompanhamento, trabalho do escritório), cada ação marcada como **Vê**, **Altera**
   ou **Decide**, e quem tem o papel.
 - **Funções de cada projeto.** Clique numa função (controladoria, conflitos, redação, aprovador externo) para ver as
   tarefas que ela decide, em que mesa, e o que o fluxo faz depois de cada decisão e em que ferramenta: Drive,
   Planilhas, Docs, Gmail, o modelo de IA do escritório ou o próprio Andar 42. O envio por Gmail aparece como **só com
-  aprovação**.
+  aprovação**. Em **Quem tem**, ao lado das pessoas, aparecem os agentes que sentam na mesma estação da sala,
+  marcados como agentes.
 
 Abaixo de cada diagrama, a mesma informação vem em texto. Na página **Membros**, clique num papel de uma pessoa para
 abrir a página dele.
@@ -85,6 +89,52 @@ dois convites.
 - O botão **Ativo / Inativo** desativa ou reativa o acesso da pessoa. A desativação vale na hora, em todas as sessões
   dela. Você não pode desativar o seu próprio acesso.
 
+### Profissão e senioridade
+
+Abaixo dos papéis de cada pessoa, escolha a **profissão** e a **senioridade** dela nas listas do escritório. A escolha
+é salva na hora. Esse perfil só descreve a pessoa, na sala e na equipe: não dá nem tira nenhum acesso, e não muda
+quem decide as tarefas. Cada escritório tem o seu: a mesma pessoa pode ser advogada num escritório e consultora em
+outro.
+
+### Mudar uma pessoa de estação na sala
+
+Na sala do escritório, cada pessoa senta na estação da sua função. Como administrador do escritório, você muda a
+função de alguém pela própria sala:
+
+1. Arraste o personagem da pessoa até outra estação; o título da estação de destino se destaca. Ou clique na mesa
+   dela e use **Mover para…**, que lista as estações em que ela ainda não está.
+2. Uma confirmação diz a mudança em palavras, por exemplo "Ana Lima deixa a função Controladoria e passa para
+   Redação, no projeto Ofícios", e o que acontece com as tarefas. Ela avisa quando a pessoa ficaria em duas estações
+   que devem ficar separadas (quem redige a resposta e quem aprova o envio) ou quando a estação de origem ficaria sem
+   ninguém. São avisos: a decisão é sua. Mesmo assim, o fluxo continua recusando, caso a caso, que alguém aprove a
+   própria minuta.
+3. Clique em **Mover**. Nada muda antes disso; **Cancelar** desiste.
+
+A mudança troca o papel da pessoa de uma vez, no mesmo projeto e na mesma carteira, e fica na trilha. As tarefas
+que estavam com ela e que ela não pode mais decidir voltam para a fila do departamento, e cada uma ganha um evento
+dizendo por quê. Só o
+administrador do escritório muda pessoas de estação; o gestor de configuração e os demais não veem como arrastar. Os
+agentes não mudam de estação assim: o lugar deles segue as etapas que executam, e só uma nova versão do fluxo o muda.
+
+### Atribuir e reatribuir tarefas
+
+Cada tarefa tem um departamento (a função que a decide) e uma pessoa. O Andar 42 escolhe a pessoa sozinho: quem já
+acompanha o caso na mesma função, ou, se ninguém acompanha, a tarefa espera na fila do departamento até alguém
+clicar em **Assumir** (veja o [guia do painel](PANEL_GUIDE_PTBR_2026-12-21.md#com-quem-está-cada-tarefa)).
+
+Como administrador do escritório, ou do projeto, você pode passar uma tarefa para outra pessoa, por exemplo nas
+férias ou numa licença de alguém:
+
+1. Abra a página do caso.
+2. No **próximo passo**, escolha a pessoa em **Atribuir a**. A lista traz só quem pode decidir a tarefa: quem tem a
+   função no projeto e na carteira do caso, sem quem redigiu a minuta, quando a tarefa é a aprovação do envio.
+3. A tarefa passa na hora para a pessoa escolhida.
+
+Cada atribuição fica registrada: na trilha de atividades, com quem atribuiu, e na vista **Eventos**, em palavras
+("Bia Souza passou “Revisar e aprovar o envio” para Ana Lima"). Quem não administra o escritório nem o projeto não
+atribui tarefas a outras pessoas; pode só assumir as que esperam na fila de uma função sua. Remover um papel ou
+desativar uma pessoa também devolve as tarefas dela à fila.
+
 ## Projetos e carteiras
 
 Em **Projetos**, escolha o modelo (hoje, **Ofícios e controladoria**), dê um nome e um identificador ao projeto e
@@ -99,6 +149,21 @@ Em **Mesas**, cada mesa do projeto mostra o nome que aparece no escritório. Tro
 lado dele, por exemplo para chamar a Controladoria de "Prazos e controle". Só o nome muda: as tarefas, os papéis e o
 fluxo da mesa continuam os mesmos. Quando o nome é diferente do modelo, o nome do modelo aparece embaixo; salvar o nome
 do modelo de novo volta ao original. O nome tem até 40 caracteres.
+
+Abaixo do nome, cada mesa com agente mostra o **perfil do agente**: profissão e senioridade, nas mesmas listas das
+pessoas. Os agentes aparecem na sala e na equipe com esse perfil, como as pessoas.
+
+## Perfis da equipe
+
+**Perfis da equipe**, no grupo Pessoas, guarda as listas de profissões e de senioridades do escritório. Um escritório
+novo começa com Advogado, Estagiário, Paralegal, Financeiro e Administrativo, e com Júnior, Pleno, Sênior e Sócio.
+
+- Troque o nome de um item no próprio campo: quem já o tem passa a mostrar o nome novo.
+- **Incluir em Profissões** (ou em Senioridades) acrescenta um item no fim da lista.
+- O **x** tira um item da lista. Um item que alguém (pessoa ou agente) tem não pode sair: mude o perfil dessa pessoa
+  ou agente antes.
+- Clique em **Salvar** para guardar as duas listas. Cada lista tem até 30 itens, cada nome até 40 caracteres, sem
+  repetir.
 
 ## As conexões
 
@@ -158,7 +223,7 @@ entram. O documento precisa estar compartilhado com a conta operadora do Andar 4
 
 ## A saúde do projeto
 
-Em **Saúde**, na barra de áreas (ou no cartão da configuração), o administrador do escritório, o gestor de
+No cartão **Saúde** da configuração (ou em **Ver a saúde do projeto**, no escritório), o administrador do escritório, o gestor de
 configuração e o administrador de cada projeto veem o que está parando o trabalho do projeto, por quê e quem pode
 resolver. O gestor de configuração vê os mesmos problemas, sem o código dos casos:
 
@@ -166,7 +231,9 @@ resolver. O gestor de configuração vê os mesmos problemas, sem o código dos 
   notificações expira, a última notificação e a mais antiga ainda pendente.
 - **A chave do modelo de IA:** se foi cadastrada e se funciona.
 - **Trabalho parado:** execuções suspensas (a conexão de que precisam não está disponível) ou com falha, avisos que
-  não foram entregues nem por Chat nem por e-mail, e envios cujo resultado não se sabe.
+  não foram entregues nem por Chat nem por e-mail, envios cujo resultado não se sabe e, por 7 dias, os resumos por
+  e-mail dos **Indicadores** que nenhuma das três tentativas entregou (eles são do escritório, por isso aparecem em
+  todos os projetos).
 
 Cada problema diz **quem age**: o administrador do escritório, o do projeto ou o papel da tarefa que resolve o caso
 (por exemplo, a controladoria confirma um envio incerto). O administrador do escritório vê também, para cada execução
@@ -178,23 +245,63 @@ segue de onde parou. Toda pausa e retomada fica na trilha.
 
 ## Assistentes de IA
 
-As pessoas do escritório podem conectar um assistente de IA (por exemplo, o Gemini) para ler o próprio trabalho no
-Andar 42. Em **Assistentes de IA**, o administrador ou o gestor de configuração escolhe quais assistentes permite. Sem a
-permissão, ninguém do escritório consegue conectá-lo. **Retirar a permissão** corta o acesso do assistente na hora,
-para todos.
+As pessoas do escritório podem conectar o assistente de IA que usam na web (Gemini Enterprise, Claude ou ChatGPT) para
+ler o próprio trabalho no Andar 42. O assistente só lê, com o acesso de quem o conectou: nunca decide, aprova nem envia.
+Em **Assistentes de IA**, o administrador do escritório ou o gestor de configuração decide quais podem conectar.
 
-O assistente só lê, com o acesso de quem o conectou: nunca decide, aprova nem envia. A equipe de implantação cadastra
-na plataforma os assistentes disponíveis.
+**Ligar e permitir.** Primeiro, ligue os assistentes no escritório (**Assistentes ligados neste escritório**).
+Desligados, nenhum conecta nem responde, a partir da próxima pergunta. Ligados, só os que você permitir: cada
+assistente tem o seu botão **Permitir**. Ao permitir, o Andar 42 pede que você confirme que entende que as respostas
+dadas ao assistente saem da plataforma e ficam guardadas pelo provedor dele (Google, Anthropic ou OpenAI), conforme as
+regras desse provedor. A confirmação fica na trilha, com quem confirmou e quando. Retirar a permissão corta o acesso
+do assistente na hora, para todos.
+
+**Ferramentas e configuração.** Cada assistente abre um painel com:
+
+- **Ferramentas:** uma chave por ferramenta. Desligada, ela some da lista daquele assistente e responde como
+  inexistente; os outros assistentes não mudam. Cada pessoa vê, de qualquer forma, só as ferramentas que o papel dela
+  permite.
+- **Pessoas conectadas:** quem conectou o assistente e desde quando, com **Desconectar** para cortar o acesso de uma
+  pessoa. Ela pode conectar de novo se o assistente continuar permitido.
+- **Como conectar:** os valores que cada pessoa cola no assistente, cada um com um botão para copiar.
+
+**Claude e ChatGPT.** Cada pessoa adiciona um conector personalizado com o endereço do servidor MCP e o Client ID que o
+painel mostra, e entra com a própria conta do Andar 42. Não há nada a configurar pelo escritório além de permitir.
+
+**Gemini Enterprise.** O Gemini Enterprise é configurado uma vez pelo administrador do Google do escritório, com um
+cliente que só vale para este escritório:
+
+1. No painel do Gemini Enterprise, **Emitir o cliente do escritório**. O segredo do cliente aparece uma vez: copie-o
+   na hora. Se perder, **Trocar o segredo** emite outro e o anterior deixa de valer.
+2. No app do Gemini Enterprise, em **Connected Data Stores**, crie um **Custom MCP Server** e cole o endereço do
+   servidor MCP, a Authorization URL, a Token URL, o Client ID, o Client Secret e, em Scopes, `andar42:read` (só esse).
+3. Deixe **Enable PKCE Support** e **Use HTTP Basic Authentication** ligados.
+4. Clique em **Verify Auth** e entre com a sua conta do Andar 42; depois, ative as ferramentas. Elas só leem, então o
+   Gemini não pede confirmação a cada uso.
+
+Daí em diante, cada pessoa do escritório usa o Andar 42 no Gemini Enterprise entrando com a própria conta.
+**Revogar o cliente** desliga esse cliente e desconecta todos que o usavam. O painel tem um link para a página de
+configuração do Google.
+
+**O que o assistente lê.** As tarefas e os casos que a pessoa vê, os prazos, o histórico e os números dela; a
+coordenação lê também os números da equipe. Do caso, só os campos que o modelo permite (no de ofícios: a referência,
+o emissor e o número do ofício). Nunca partes, texto de documento, minuta ou e-mail.
 
 ## O que fica registrado
 
-Cada convite, revogação, mudança de papel, desativação, projeto, carteira, nome de mesa, pausa e permissão de
-assistente fica na trilha de auditoria do escritório, com quem fez, quando e de onde. A trilha não guarda senhas nem chaves.
+Cada convite, revogação, mudança de papel (inclusive a mudança de estação na sala), desativação, projeto, carteira, nome de mesa, mudança de perfil (das listas, de uma pessoa ou de um agente), pausa, permissão de
+assistente (com a confirmação de que as respostas saem da plataforma), chave de ferramenta, cliente do Gemini emitido,
+trocado ou revogado, assistente desconectado, exportação e resumo por e-mail escolhido, enviado ou não entregue fica
+na trilha de auditoria do escritório, com quem fez, quando e de onde. A trilha não guarda senhas nem chaves.
 
 Para consultá-la, abra o cartão **Trilha de auditoria**, em Acompanhamento. Cada linha diz quando aconteceu, quem fez
 (com o avatar da pessoa; os passos do próprio Andar 42 aparecem com o robô), o que foi feito, sobre o quê (um evento
 de um caso leva à página do caso) e de onde veio. A lista começa pelo mais recente; filtre pelo tipo de evento ou a
 partir de uma data, e use **Carregar mais** para ver os anteriores.
+
+Os recados que as pessoas deixam na sala aparecem no tipo **Recados**: quem deixou ou leu, para quem (uma pessoa ou a
+mesa de um agente) e quando. O texto do recado nunca vai para a trilha, e quem administra o escritório não lê os
+recados deixados para outras pessoas; só os deixados nas mesas dos agentes, como as pessoas da estação.
 
 O gestor de configuração vê só os eventos de configuração: entradas, pessoas, convites, papéis, projetos, mesas,
 conexões, chaves e assistentes. Nada ligado a um caso aparece para ele.

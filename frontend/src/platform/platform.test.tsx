@@ -14,6 +14,8 @@ const TENANTS = [
 const EVENTS = [{ id: 9, action: 'tenant.created', actor_email: 'op@kognita.test', tenant: 'Escritório Modelo', details: {},
   client_address: '10.0.0.1', created_at: '2026-12-21T12:00:00+00:00' }]
 
+const OPERATORS = [{ user_id: 1, email: 'op@kognita.test' }, { user_id: 2, email: 'ana@kognita.test' }]
+
 type Call = { method: string; path: string; body: unknown }
 
 function stubServer(operator = true) {
@@ -25,6 +27,8 @@ function stubServer(operator = true) {
     if (path === '/api/v1/auth/session') return json(200, session(operator))
     if (path === '/api/v1/platform/tenants' && method === 'GET') return json(200, { data: TENANTS })
     if (path === '/api/v1/platform/events') return json(200, { data: EVENTS, next_cursor: null })
+    if (path === '/api/v1/platform/operators' && method === 'GET') return json(200, { data: OPERATORS })
+    if (path.startsWith('/api/v1/platform/operators/')) return new Response(null, { status: 204 })
     if (method !== 'GET') return json(path.endsWith('/tenants') ? 201 : 200, { data: TENANTS[1] })
     return json(200, { data: [] })
   }))
@@ -57,14 +61,30 @@ describe('platform console (FC7 step 0)', () => {
     await waitFor(() => expect(calls.filter(c => c.method !== 'GET')).toEqual([
       { method: 'PUT', path: '/api/v1/platform/tenants/3/status', body: { status: 'suspended' } },
       { method: 'POST', path: '/api/v1/platform/tenants', body: { key: 'novo', name: 'Novo', domain: 'novo.test', admin_email: 'socia@novo.test' } }]))
-    expect(screen.getByRole('link', { name: 'Plataforma' }).getAttribute('href')).toBe('/platform')
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Menu da conta' }), { key: 'Enter' })
+    expect(screen.getByRole('menuitem', { name: 'Configuração da plataforma' }).getAttribute('href')).toBe('/platform')
+  })
+
+  it('lists the platform roles, adds an operator by e-mail and removes another, never oneself', async () => {
+    const calls = stubServer()
+    renderAt('/platform')
+    const list = within(await screen.findByRole('list', { name: 'Operadores da plataforma' }))
+    expect(await list.findByText('ana@kognita.test')).toBeTruthy()
+    expect(list.queryByRole('button', { name: 'Remover op@kognita.test' })).toBeNull()
+    fireEvent.click(list.getByRole('button', { name: 'Remover ana@kognita.test' }))
+    fireEvent.change(screen.getByLabelText('E-mail de quem já entrou no Andar 42'), { target: { value: 'bia@kognita.test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Incluir operador' }))
+    await waitFor(() => expect(calls.filter(c => c.method !== 'GET')).toEqual([
+      { method: 'DELETE', path: '/api/v1/platform/operators/2', body: undefined },
+      { method: 'PUT', path: '/api/v1/platform/operators', body: { email: 'bia@kognita.test' } }]))
   })
 
   it('is not there for anyone who is not an operator', async () => {
     const calls = stubServer(false)
     renderAt('/platform')
     expect((await screen.findByRole('alert')).textContent).toBe('Página não encontrada.')
-    expect(screen.queryByRole('link', { name: 'Plataforma' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Menu da conta' }), { key: 'Enter' })
+    expect(screen.queryByRole('menuitem', { name: 'Configuração da plataforma' })).toBeNull()
     expect(calls.some(c => c.path.startsWith('/api/v1/platform'))).toBe(false)
   })
 })

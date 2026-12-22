@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Bookmark, Search, X } from 'lucide-react'
 import { createSortedRowModel, rowSortingFeature, sortFn_alphanumeric, sortFn_text, tableFeatures, useTable,
   type ColumnDef, type SortingState } from '@tanstack/react-table'
+import { AvatarHead } from '../avatars/AvatarHead'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
@@ -19,8 +20,8 @@ const features = tableFeatures({
   sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
 })
 
-export type Quick = 'all' | 'late' | 'today' | 'approval'
-const QUICK: Quick[] = ['all', 'late', 'today', 'approval']
+export type Quick = 'all' | 'mine' | 'department' | 'late' | 'today' | 'approval'
+const QUICK: Quick[] = ['all', 'mine', 'department', 'late', 'today', 'approval']
 export type SavedView = { name: string; quick: Quick; search: string; sorting: SortingState }
 const VIEWS_KEY = 'andar42.tasks.views'
 const DEFAULT_SORTING: SortingState = [{ id: 'due', desc: false }]
@@ -31,12 +32,15 @@ function isToday(iso: string): boolean {
   return due.getFullYear() === now.getFullYear() && due.getMonth() === now.getMonth() && due.getDate() === now.getDate()
 }
 
-const QUICK_TEST: Record<Quick, (item: OfficeItem) => boolean> = {
+/** The quick filters; "Minhas" and "Do departamento" (roadmap EV2) read who has each task. */
+const quickTests = (userId: number | null): Record<Quick, (item: OfficeItem) => boolean> => ({
   all: () => true,
+  mine: item => item.assignee_user_id !== null && item.assignee_user_id === userId,
+  department: item => item.assignee_user_id === null,
   late: item => item.risk === 'late',
   today: item => isToday(item.due_at),
   approval: item => item.approval,
-}
+})
 
 function matches(item: OfficeItem, search: string): boolean {
   if (!search) return true
@@ -74,6 +78,10 @@ function columns(locale: Locale, selected: number | null, onSelect: (id: number)
         : <span className="text-xs text-ink-muted">{message(locale, 'panel.list.noCase')}</span> },
     { id: 'desk', accessorFn: item => item.desk_title ?? '', sortFn: 'text', header: () => message(locale, 'panel.list.col.desk') },
     { id: 'function', accessorFn: item => functionLabel(locale, item.role), sortFn: 'text', header: () => message(locale, 'panel.list.col.function') },
+    { id: 'assignee', accessorFn: item => item.assignee?.name ?? '', sortFn: 'text', header: () => message(locale, 'panel.list.col.assignee'),
+      cell: ({ row }) => row.original.assignee
+        ? <span className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold"><AvatarHead avatar={row.original.assignee.avatar} size={22} />{row.original.assignee.name}</span>
+        : <Badge variant="outline">{message(locale, 'panel.list.inQueue')}</Badge> },
     { id: 'due', accessorFn: item => item.due_at, sortFn: 'alphanumeric', header: () => message(locale, 'panel.list.col.due'),
       cell: ({ row }) => <span className="whitespace-nowrap text-sm">{formatDateTime(locale, row.original.due_at)}</span> },
     { id: 'status', accessorFn: item => item.risk, enableSorting: false, header: () => message(locale, 'panel.list.col.status'),
@@ -86,13 +94,15 @@ function columns(locale: Locale, selected: number | null, onSelect: (id: number)
 }
 
 /** The person's open tasks as a table, filtered and sorted, with views they can save in this browser. */
-export default function TaskList({ items, selected, onSelect }: { items: OfficeItem[]; selected: number | null; onSelect: (id: number) => void }) {
+export default function TaskList({ items, selected, onSelect, userId = null }:
+  { items: OfficeItem[]; selected: number | null; onSelect: (id: number) => void; userId?: number | null }) {
   const { locale } = useLocale()
+  const tests = useMemo(() => quickTests(userId), [userId])
   const [quick, setQuick] = useState<Quick>('all')
   const [search, setSearch] = useState('')
   const [views, setViews] = useState<SavedView[]>(readViews)
   const [naming, setNaming] = useState<string | null>(null)
-  const shown = useMemo(() => items.filter(item => QUICK_TEST[quick](item) && matches(item, search)), [items, quick, search])
+  const shown = useMemo(() => items.filter(item => tests[quick](item) && matches(item, search)), [items, quick, search, tests])
   const columnDefs = useMemo(() => columns(locale, selected, onSelect), [locale, selected, onSelect])
   const table = useTable({ features, columns: columnDefs, data: shown, initialState: { sorting: DEFAULT_SORTING } })
 
@@ -114,7 +124,7 @@ export default function TaskList({ items, selected, onSelect }: { items: OfficeI
     table.setSorting(view.sorting)
   }
 
-  const counts = Object.fromEntries(QUICK.map(q => [q, items.filter(QUICK_TEST[q]).length])) as Record<Quick, number>
+  const counts = Object.fromEntries(QUICK.map(q => [q, items.filter(tests[q]).length])) as Record<Quick, number>
   return <div className="flex flex-col gap-4">
     <div className="flex flex-wrap items-center gap-3">
       <div role="group" aria-label={message(locale, 'panel.list.quick')} className="flex flex-wrap gap-2">
@@ -171,7 +181,7 @@ export default function TaskList({ items, selected, onSelect }: { items: OfficeI
           className={cn('align-top', row.original.id === selected ? 'bg-peach/60' : 'bg-surface hover:bg-surface-raised')}>
           {row.getAllCells().map(cell => <TableCell key={cell.id}><table.FlexRender cell={cell} /></TableCell>)}
         </TableRow>)}
-        {shown.length === 0 && <TableRow><TableCell colSpan={6} className="px-3 py-6 text-center text-ink-muted">
+        {shown.length === 0 && <TableRow><TableCell colSpan={7} className="px-3 py-6 text-center text-ink-muted">
           {message(locale, items.length === 0 ? 'panel.queue.empty' : 'panel.list.noMatch')}</TableCell></TableRow>}
       </TableBody>
     </Table>

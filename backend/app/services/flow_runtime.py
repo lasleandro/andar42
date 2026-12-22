@@ -26,8 +26,10 @@ from ..flows.catalog import INTERNAL, Catalog
 from ..flows.definition import ConnectorCall, HumanTask, WaitTimer
 from ..flows.effects import (CallResult, ConnectionSuspended, Connector, EffectUncertain, LookupUnsupported,
                              RecordingConnector)
-from ..models import FlowEffect, FlowRun, FlowTask, FlowTimer, NodeActivation
+from ..models import FlowEffect, FlowRun, FlowTask, FlowTimer, NodeActivation, OfficeEvent
 from .audit import record_event
+from .event_vocabulary import node_term
+from .office_events import SYSTEM, node_actor, record_office_event, run_scope
 from .connections import usable
 from .flow_tasks import open_task, still_holds
 
@@ -97,7 +99,23 @@ class DatabaseRuntime:
                        .on_conflict_do_nothing(constraint="uq_flow_timers_visit"))
             fired = db.scalar(select(FlowTimer.fired_at).where(FlowTimer.run_id == run_id, FlowTimer.node == node,
                                                                FlowTimer.visit == visit))
+            if fired is not None:
+                self._expired_event(db, run_id, node, visit)
             return fired is not None
+
+    def _expired_event(self, db: Session, run_id: int, node: str, visit: int) -> None:
+        """The wait of this visit is over (roadmap EV1 step 4): written once, however often the node runs again."""
+        written = db.scalar(select(OfficeEvent.id).where(OfficeEvent.run_id == run_id, OfficeEvent.node == node,
+                                                         OfficeEvent.verb == "expired",
+                                                         OfficeEvent.details["visit"].as_integer() == visit))
+        if written is not None:
+            return
+        run = db.get(FlowRun, run_id)
+        scope = run_scope(db, run)
+        record_office_event(db, tenant_id=self.tenant_id, **scope.fields(), actor=SYSTEM, verb="expired",
+                            object_type="run", object_id=run_id, node=node,
+                            term_key=node_term(scope.template_key, scope.flow_key, node),
+                            details=scope.details(visit))
 
     # ── Effects ─────────────────────────────────────────────────────────────
 
@@ -190,8 +208,24 @@ class DatabaseRuntime:
                                     approval_task_id=receipt.get("approval_task_id"))
                 db.add(effect)
             effect.status, effect.receipt, effect.completed_at = status, receipt, now
-            record_event(db, tenant_id=self.tenant_id, actor_user_id=None, action=_ACTIONS[status], resource_type="flow_run",
-                         resource_id=run_id, cause=f"run:{run_id}",
-                         details={"node": node, "visit": visit, "capability": spec.capability,
-                                  "refusal": receipt.get("refusal"), "reference": receipt.get("reference")})
+            audit = record_event(db, tenant_id=self.tenant_id, actor_user_id=None, action=_ACTIONS[status],
+                                 resource_type="flow_run", resource_id=run_id, cause=f"run:{run_id}",
+                                 details={"node": node, "visit": visit, "capability": spec.capability,
+                                          "refusal": receipt.get("refusal"), "reference": receipt.get("reference")})
+            self._call_event(db, run_id, node, visit, spec, _OUTCOMES[status], receipt.get("reference"), audit)
         return _OUTCOMES[status], receipt.get("outputs", {})
+
+    def _call_event(self, db: Session, run_id: int, node: str, visit: int, spec: ConnectorCall, outcome: str,
+                    reference: str | None, audit) -> None:
+        """The office's event of a settled call (roadmap EV1 step 2): the node's agent did the capability's verb to
+        its object, with the call's result. A capability that declares no verb writes none."""
+        capability = self.catalog.capabilities[spec.capability]
+        if capability.verb is None:
+            return
+        run = db.get(FlowRun, run_id)
+        scope = run_scope(db, run)
+        object_id = {"case": scope.case_id, "entry": scope.entry_id}.get(capability.object, reference)
+        record_office_event(db, tenant_id=self.tenant_id, **scope.fields(), actor=node_actor(scope.template_key, node),
+                            verb=capability.verb, object_type=capability.object, object_id=object_id,
+                            term_key=node_term(scope.template_key, scope.flow_key, node), outcome=outcome, node=node,
+                            details=scope.details(visit), audit_event=audit)

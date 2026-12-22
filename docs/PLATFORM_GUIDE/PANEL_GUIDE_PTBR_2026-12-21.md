@@ -4,8 +4,9 @@ Para quem faz o trabalho do dia a dia no Andar 42: a controladoria, a verificaç
 respostas e quem aprova o envio. No painel você vê as tarefas e os avisos que esperam por você, entende de onde cada
 um veio e decide.
 
-Para abrir, clique em **Painel**, na barra de áreas abaixo do topo. Ele aparece para todos que trabalham no
-escritório; as tarefas que você vê dependem dos seus papéis (veja a
+O Painel é uma das vistas do escritório. Clique em **Escritório**, na barra abaixo do topo, e escolha **Painel** na
+chave **Painel / Escritório / Eventos**, à direita da mesma barra. A aba **Escritório** abre a vista que você usou por último neste
+navegador, e fica marcada também na página de um caso. O Painel aparece para todos que trabalham no escritório; as tarefas que você vê dependem dos seus papéis (veja a
 [configuração do escritório](ADMINISTRATION_GUIDE_PTBR_2026-12-21.md)).
 
 ## Como o trabalho chega
@@ -25,7 +26,8 @@ Nada é escrito no Drive ou na planilha de registro antes de alguém liberar o c
 
 O **Painel** mostra a sua fila como uma tabela: as tarefas abertas que você pode decidir, de todas as mesas, as que
 vencem primeiro no alto. Cada linha traz a tarefa e a entrada de onde ela veio, o caso e o processo, a mesa, a
-função que a decide, o vencimento e a situação:
+função que a decide, **com quem** ela está (a pessoa, ou **Fila** enquanto ninguém a assumiu), o vencimento e a
+situação:
 
 | Marca | Quer dizer |
 | --- | --- |
@@ -36,7 +38,8 @@ função que a decide, o vencimento e a situação:
 
 Para achar o que importa agora:
 
-- os **filtros rápidos** mostram só as atrasadas, as que vencem hoje ou as que aguardam aprovação, com quantas há
+- os **filtros rápidos** mostram só as **Minhas** (as que estão com você), as **Do departamento** (as que esperam na
+  fila de uma função sua, sem ninguém), as atrasadas, as que vencem hoje ou as que aguardam aprovação, com quantas há
   em cada um;
 - **Buscar nesta lista** procura pelo nome da tarefa, o assunto da entrada, o código do caso, o processo ou a mesa;
 - clique no título de uma coluna para ordenar por ela, e de novo para inverter;
@@ -50,8 +53,8 @@ sua fila.
 
 ## O escritório
 
-O mesmo trabalho da fila também pode ser visto como um escritório. Clique em **Escritório**, na barra de áreas,
-ou use a chave **Painel / Escritório** no alto da página. Cada mesa é uma etapa do trabalho:
+O mesmo trabalho da fila também pode ser visto como um escritório. Clique em **Escritório**, na barra abaixo do
+topo, ou use a chave **Painel / Escritório / Eventos**, à direita dessa barra. Cada mesa é uma etapa do trabalho:
 
 | Mesa | O que passa por ela |
 | --- | --- |
@@ -64,32 +67,142 @@ ou use a chave **Painel / Escritório** no alto da página. Cada mesa é uma eta
 
 Os nomes acima são os do modelo; o escritório pode dar outros nomes às mesas na sua configuração.
 
-O escritório abre como uma **sala**: cada mesa com a pessoa que atende suas tarefas, sentada com o personagem que
-escolheu, e o robô que trabalha ali. O robô verde segue as regras do escritório; o lilás, o **Leitor**, lê o ofício
-com o modelo de IA e sugere; um robô cinza está parado porque uma conexão não está disponível. Sob cada mesa, uma
-placa diz o estado dela, **Com falha** (uma execução parou nela), **Aguardando aprovação**, **Aguardando dados** ou
-**Livre**, quantas tarefas suas estão nela e quantas estão atrasadas. Quando um caso passa de uma mesa para outra,
-uma pasta voa até a mesa que o recebe. Se você pediu ao sistema menos movimento, a sala fica parada.
+O escritório abre como uma **sala**, vista de cima como num mapa: um prédio num jardim, que ocupa a tela toda abaixo
+do cabeçalho. A equipe senta por **estação**, cada uma numa sala com a sua cor: Controladoria, Conflitos, Redação e
+Aprovação, com a porta para o corredor do meio. Em cada estação, cada pessoa e cada agente tem a sua mesa: as pessoas
+com o personagem que escolheram, os agentes como robôs do mesmo tamanho, com o nome sobre a cabeça. O robô verde segue as regras do escritório;
+o lilás, o **Leitor**, lê o ofício com o modelo de IA e sugere; um robô cinza está parado. Quem tem duas funções tem
+mesa nas duas estações.
+
+No saguão, no alto do prédio, cada **etapa** do fluxo é um balcão com uma placa: o ícone do estado dela, **Com
+falha** (uma execução parou nela), **Aguardando aprovação**, **Aguardando dados** ou **Livre** (o nome aparece ao
+passar o mouse), quantas tarefas suas estão nela e quantas estão atrasadas. Quando um caso passa de uma etapa para
+outra, uma pasta voa até o balcão que o recebe. Se você
+pediu ao sistema menos movimento, a sala fica parada.
+
+Para se mover na sala, arraste o chão com o botão esquerdo ou o direito (ou use Shift com a roda do mouse). Como
+num mapa, a roda do mouse aproxima e afasta no ponto onde está o cursor; o gesto de pinça no trackpad também. Os
+botões **+** e **−**, no canto de baixo à esquerda, aproximam e afastam em passos; o terceiro botão volta a mostrar o
+prédio inteiro. Quando a sala está muito afastada, os nomes aparecem só ao
+passar o mouse. O navegador lembra
+onde você deixou a vista. Numa tela estreita, como a de um celular, o escritório abre direto nos cartões.
+
+**Andar pela sala.** O seu personagem fica de pé ao lado da sua mesa. Clique na sala e use as setas para andar; as
+paredes e as mesas estão no caminho, e cada sala se entra pela porta do corredor do meio. Ao lado de uma placa, Enter
+abre as tarefas da etapa; ao chegar ao lado de um colega, abre-se o balão de ações (veja abaixo); ao lado da sua
+própria mesa, Enter abre a sua fila no painel. Shift com as setas move a vista. Um controle de videogame ligado ao
+computador também anda: o direcional ou o analógico esquerdo movem o personagem, o botão de baixo (A, ou X no controle
+de PlayStation) faz o que o Enter faz, e o botão da direita (B, ou bolinha) faz o que o Esc faz. Se o navegador não
+notar o controle, aperte um botão dele com a sala aberta. Só você vê o seu personagem andando: nada disso vai para o
+servidor. Andar nunca é o único caminho: as placas e as mesas também são botões.
+
+**Encontrar um colega.** Quando o seu personagem para ao lado de alguém da equipe, pessoa ou agente, um balão de
+ações aparece sobre a mesa dessa pessoa. Ele tem **Nada** (fecha o balão e você continua andando), **Deixar recado**
+e **Ver o que está fazendo**. Para pessoas, aparece também **Conversar no Google Chat**, marcado "Em breve": a conversa
+pelo Google Chat sem sair do Andar 42 ainda não está disponível. Com o balão aberto, as setas (ou o direcional) sobem
+e descem pelas opções, Enter (ou A) escolhe, e Esc (ou B) fecha. "Nada" já vem escolhido, então passar por um colega
+custa um toque só; o balão não abre de novo para a mesma pessoa até você se afastar dela. Clicar num colega abre o
+mesmo balão, sem andar. Clicar na sua própria mesa abre o seu cartão.
+
+**O que um colega está fazendo.** "Ver o que está fazendo" abre o cartão da pessoa ou do agente, com a parte **O que
+está fazendo**. Para uma pessoa, **Agora** lista as tarefas em aberto com ela naquela estação; para um agente, mostra
+quantas tarefas a etapa dele tem e quantas estão paradas. Embaixo vem o que a pessoa ou o agente fez hoje, como no
+Eventos, e o link **Ver tudo no Eventos** abre a visão Eventos já filtrada por quem você escolheu. Tudo isso mostra só
+os casos que você já pode ver: nada de novo aparece por estar no cartão.
+
+**O trabalho de uma área.** Clique no nome de uma sala (Controladoria, Redação e as outras) para ver o trabalho em
+aberto daquela área: quantas tarefas estão em aberto, atrasadas, vencendo em breve e ainda na fila, e a tabela das
+tarefas, a mesma do Painel, com **Com quem**, prazo e situação, filtros e busca. Embaixo, os agentes da área, cada um
+com o link para o que está fazendo. Clicar numa tarefa que é sua abre a tarefa para decidir; uma tarefa de outra
+pessoa abre o caso. A tabela e as contagens mostram só os casos que você pode ver.
 
 Prefere uma lista? Em **Cartões**, cada mesa é um cartão com o estado, as contagens e as próximas três tarefas, com o
 código do caso e o vencimento. O navegador lembra a sua escolha.
 
-Em **Rede**, o escritório aparece como quem passa casos para quem: cada mesa com o seu agente e as pessoas que a
-atendem, e uma seta para cada passagem de uma mesa para outra, mais grossa quanto mais casos passaram. A seta
-tracejada marca as passagens feitas pela decisão de uma pessoa; a contínua, as feitas pelo agente da mesa. Escolha o
-período: hoje, 7 dias ou 30 dias. Abaixo do desenho, **As passagens em texto** dizem o mesmo em palavras. Você só conta
-os casos que pode ver.
+Em **Rede**, o escritório aparece como uma rede de atores, em três colunas: à esquerda as **Pessoas**, que decidem,
+cada uma com o seu rosto e o nome embaixo; no meio os **Agentes**, que executam, uma linha por mesa; à direita os
+**Sistemas**, onde cada ação acontece, com o lugar nas palavras do escritório ("Drive · pasta do caso", "Gmail · envio
+da resposta"). Cada linha diz o que foi feito e quantas vezes:
 
-Clique na placa (ou no cartão) de uma mesa: ao lado aparecem quem atende, o agente da mesa e o que ele faz, e as
-tarefas da mesa. Clique numa tarefa para decidi-la logo abaixo, como na fila. Sem mesa escolhida, o lado mostra
+- a linha tracejada laranja liga uma pessoa ao agente: a tarefa dela, quantas decidiu e quantas estão abertas;
+- a linha verde, do agente ao sistema, é uma escrita; a azul pontilhada, do sistema ao agente, uma leitura (ou a
+  chegada de uma entrada, como um e-mail);
+- em vermelho, o que não foi concluído no período; o cadeado marca um efeito que só acontece depois da aprovação;
+- a linha cinza entre dois agentes é a passagem do caso para a mesa seguinte.
+
+Um sistema com a conexão pausada ou com falha aparece com o aviso no próprio cartão. Quando uma mesa tem mais de três
+pessoas, elas viram um cartão só, com os rostos e a contagem. Os botões **Pessoas** e **Sistemas** mostram ou escondem
+essas colunas. A rede ocupa a largura da página: a roda do mouse aproxima e afasta, e arrastar com o botão direito
+move o desenho (o esquerdo só escolhe os cartões); os botões no canto inferior esquerdo fazem o mesmo, e **Ver a
+rede inteira** volta ao desenho todo. **Hoje no escritório** e **Minhas tarefas** começam recolhidos num botão no canto
+superior direito, sobre o desenho. Escolha o período: hoje, 7 dias ou 30 dias. Abaixo do desenho, **A rede em texto** diz o mesmo em
+palavras, agente por agente. Você só conta o que pode ver, como em **Eventos**.
+
+Clique numa pessoa, num agente ou num sistema para ver, ao lado, o que ele fez no período:
+
+- de um agente, as ações, os sistemas que toca, quem decide as suas tarefas, a fila e a última falha;
+- de uma pessoa, onde senta e as decisões que tomou;
+- de um sistema, os agentes que o usam.
+
+**Ver os eventos** abre **Eventos** já filtrado por esse ator. Esc ou **Fechar** fecha o painel, e o endereço guarda a
+escolha, para enviar a um colega.
+
+Em **Seguir um caso**, busque pelo código, pelo processo ou por uma parte: a rede passa a mostrar só o que aquele caso
+percorreu. **Parar de seguir** volta ao escritório inteiro.
+
+Clique na placa de uma etapa (ou no seu cartão): ao lado aparecem quem atende, o agente da etapa e o que ele faz, e as
+tarefas dela. Clique numa mesa da sala para ver o cartão de quem senta ali: a pessoa ou o agente, a estação e, para
+um agente, o que ele faz e a etapa em que trabalha. Clique numa tarefa para decidi-la logo abaixo, como na fila. Sem mesa escolhida, o lado mostra
 **Hoje no escritório**, com as suas tarefas abertas, as atrasadas e as execuções paradas, e **Minhas tarefas**, as
-cinco que vencem primeiro, em qualquer mesa. Quem cuida da saúde do projeto vê ali o caminho para ela.
+cinco que vencem primeiro, em qualquer mesa. Quem cuida da saúde do projeto vê ali o caminho para ela. Na sala, esse
+resumo flutua à direita; **Recolher** o guarda num botão.
 
-O botão **Equipe** abre a equipe inteira, mesa por mesa: as pessoas e os agentes lado a lado, com o que cada um faz.
+O botão **Equipe** abre a equipe inteira, estação por estação: as pessoas e os agentes lado a lado, com o que cada
+agente faz. Cada um mostra também a profissão e a senioridade que o escritório lhe deu (por exemplo **Advogado** e
+**Sênior**), e os filtros **Profissão** e **Senioridade** mostram só quem tem esse perfil. O perfil só descreve a
+pessoa ou o agente: quem decide cada tarefa continua sendo definido pelos papéis. O cartão de cada lugar na sala
+mostra o mesmo perfil. Em **Cartões**, as mesmas estações aparecem abaixo das etapas.
+
+O administrador do escritório também muda as pessoas de estação pela sala; veja o guia de administração.
 
 A fila e o escritório contam o mesmo trabalho. Se você está com uma tarefa aberta e troca de vista, ela continua
 aberta na outra.
 
+
+## Eventos
+
+A terceira vista do escritório, **Eventos**, conta o que aconteceu no trabalho, em frases: quem fez o quê, em qual
+mesa e em qual caso. Escolha **Eventos** na chave **Painel / Escritório / Eventos**. Por exemplo:
+
+- "Um e-mail de vara@tribunal.jus.br chegou";
+- "Triador encaminhou “Verificação de conflito” para Conflitos";
+- "“Verificação de conflito” ficou com Ana Julia (já acompanha o caso)";
+- "Ana Julia aprovou a continuidade";
+- "Redator escreveu a minuta da resposta".
+
+Os eventos aparecem do mais recente ao mais antigo, agrupados por dia (Hoje, Ontem e as datas anteriores). Cada linha
+mostra quem fez: o avatar da pessoa, o robô do agente, um ícone de caixa de entrada para quem mandou um e-mail ou uma
+linha de planilha, e uma engrenagem para a própria plataforma. Ao lado ficam há quanto tempo foi (passe o mouse para
+ver a data e a hora), a mesa e o código do caso, que abre a página dele.
+
+Os nomes são os de agora: se uma pessoa mudou de nome, os eventos antigos mostram o nome novo; se saiu do escritório,
+aparecem como "Um membro removido".
+
+Acima da lista, os **filtros**: a mesa, o departamento, uma pessoa ou um agente, o período e **Só os meus** (o que
+você fez e o que foi passado para você). Os filtros ficam no endereço da página, então você pode mandar o link de uma
+vista filtrada para um colega do escritório. **Limpar filtros** volta a mostrar tudo.
+
+A página procura eventos novos a cada 30 segundos. Eles não empurram a lista enquanto você lê: aparece um botão
+"3 novos eventos", e eles entram quando você clica. Mais abaixo, **Ver eventos anteriores** traz os mais antigos.
+
+**Quem vê o quê.** Você vê os eventos dos casos que pode ver. Os eventos de uma entrada que ainda não tem caso (na
+triagem ou na verificação de conflito) aparecem para quem administra o escritório e para quem tem papel no projeto
+inteiro, sem restrição de carteira; quando a entrada é vinculada a um caso, esses eventos passam a aparecer também
+para quem vê o caso.
+
+**Eventos e trilha de atividades.** Os eventos contam o trabalho do escritório, em palavras do escritório. A trilha
+de atividades, nas configurações, é outra coisa: o registro completo de tudo que mudou na plataforma (acessos,
+papéis, conexões), para quem administra o escritório e para auditorias.
 
 ## O seu avatar
 
@@ -100,6 +213,28 @@ a cor dele, a camisa, a calça e os sapatos, veja o personagem andando ou sentad
 Não há foto: o avatar é guardado como sete escolhas, e vale em todos os escritórios de que você participa. Ele
 aparece no cabeçalho, na sua mesa na sala e na equipe. A arte vem do Liberated Pixel Cup; **Sobre a arte e os
 créditos** lista os autores e as licenças de cada arquivo.
+
+## Com quem está cada tarefa
+
+Toda tarefa tem um **departamento** (a função que a decide, como Controladoria ou Conflitos) e, assim que possível,
+uma **pessoa**. É essa pessoa que decide. Quando uma tarefa nova abre, o Andar 42 escolhe a pessoa assim:
+
+1. **Quem já acompanha o caso.** Se alguém da mesma função já decidiu ou teve uma tarefa deste caso, a tarefa nova vai
+   para essa pessoa, desde que ela ainda tenha acesso ao projeto e à carteira.
+2. **A fila do departamento.** Se ninguém acompanha o caso, a tarefa espera na fila da função, sem ninguém. Qualquer
+   pessoa da função pode abri-la e clicar em **Assumir**. Se duas pessoas clicarem ao mesmo tempo, só uma fica com a
+   tarefa; a outra vê o aviso de que alguém assumiu antes.
+
+Algumas estações do escritório podem ser configuradas para **distribuir** as tarefas sem acompanhamento: a tarefa vai
+direto para a pessoa da função com menos tarefas abertas no projeto.
+
+Ao decidir uma tarefa que estava na fila, ela passa a ser sua. Uma tarefa que está com outra pessoa aparece para você,
+com o nome de quem a tem, mas sem os botões de decisão. A regra de que quem redigiu uma minuta não aprova o seu
+envio continua valendo: o Andar 42 não entrega a aprovação a quem escreveu a minuta.
+
+Quem administra o escritório ou o projeto pode passar uma tarefa para outra pessoa da função (por exemplo, nas
+férias de alguém), na página do caso. E se uma pessoa muda de estação ou perde o acesso, as tarefas dela voltam para
+a fila do departamento.
 
 ## Decidir uma tarefa
 
@@ -144,6 +279,26 @@ O aviso traz só o código do caso, o tipo de prazo e a data, nunca o nome das p
 Receber o aviso não basta: registre que viu. No alto do painel aparecem os seus avisos pendentes; clique em
 **Ciente** em cada um. Um aviso sem ciência dentro do tempo (quatro horas, ou meia hora na urgência) é repassado
 uma vez a quem administra o projeto. Os avisos repassados aparecem com a marca **Escalado**.
+
+## Recados
+
+Um recado é um bilhete curto (até 1000 caracteres) deixado para um colega no Andar 42. Não é um chat: o colega não
+precisa estar conectado, e lê o recado quando entrar. Para deixar um, vá até o colega na sala, ou clique nele, e
+escolha **Deixar recado** no balão.
+
+- **Para uma pessoa:** só ela lê. Nem quem administra o escritório lê os recados dos outros.
+- **Para um agente:** o recado fica na mesa do agente para as pessoas da estação dele (e para quem administra o
+  escritório). O agente não lê recados e nada que você escreve muda o que ele faz. Use para avisar a equipe, por
+  exemplo, de que o Triador encaminhou um caso para a etapa errada. Quando uma dessas pessoas marca o recado como
+  lido, ele fica lido para todas.
+
+O envelope no alto da tela mostra quantos recados você ainda não leu; clique nele para ver a lista, com quem
+escreveu, quando e em qual projeto. Em cada um há **Marcar como lido** e **Responder**, que deixa um recado de volta.
+Na sala, um envelope sobre a sua mesa, ou sobre a mesa de um agente da sua estação, mostra onde há recados esperando.
+
+A trilha de auditoria guarda que um recado foi deixado ou lido, por quem, para quem e quando, mas nunca o texto.
+O que é de um caso se registra no caso: o recado não entra no histórico do caso. Recados não são para urgências: o
+trabalho urgente passa pelas tarefas e pelos avisos.
 
 ## A minuta
 
@@ -203,8 +358,9 @@ a mesa onde ele está agora.
 
 As **etapas do caso** mostram as mesas do escritório em ordem: as que o caso já passou, a mesa onde está agora, uma
 mesa onde ele parou por falha e as que ainda virão. Quando há uma tarefa aberta, o **próximo passo** diz qual é, em
-que mesa, quem pode decidi-la (com o avatar de cada pessoa) e quando vence; o botão **Abrir a tarefa** leva à tarefa
-no painel.
+que mesa, com quem ela está (ou quem pode decidi-la, enquanto espera na fila do departamento) e quando vence; o botão
+**Abrir a tarefa** leva à tarefa no painel. Quem administra o escritório ou o projeto vê ali também **Atribuir a**,
+para passar a tarefa a outra pessoa (veja [Com quem está cada tarefa](#com-quem-está-cada-tarefa)).
 
 Mais abaixo, as abas:
 
@@ -212,12 +368,13 @@ Mais abaixo, as abas:
 - **Detalhes**: as partes e as entradas vinculadas;
 - **Prazos**: os prazos com a sua revisão;
 - **Documentos**: os documentos que chegaram com as entradas, cada um com o link para o Drive;
-- **Rede**: as mesas por onde o caso passou, em ordem, e quem o passou adiante em cada uma: a pessoa que decidiu a
-  tarefa ou o agente da mesa. A mesa onde ele está agora fica destacada, e a lista abaixo diz o mesmo em palavras;
-- **Histórico**: cada passo que o Andar 42 deu e cada decisão de uma pessoa, com data, hora e quem decidiu. Os passos
-  feitos pelo próprio Andar 42 aparecem como "Andar 42".
+- **Rede**: a rede de atores do escritório, seguindo só este caso: quem decidiu, que agentes executaram e em que
+  sistemas (veja **Rede** em [O escritório](#o-escritório)). Abaixo, as passagens do caso em ordem, e quem o passou
+  adiante em cada uma: a pessoa que decidiu a tarefa ou o agente da mesa;
+- **Histórico**: os eventos do caso, com as mesmas frases da vista **Eventos** (veja [Eventos](#eventos)), do mais
+  recente ao mais antigo. A chegada das entradas aparece também, mesmo quando foi antes de o caso existir.
 
-Ao lado, a **atividade recente** repete os últimos seis passos do histórico.
+Ao lado, a **atividade recente** repete os últimos seis eventos do histórico.
 
 Na aba Minuta, a seção **Envios** reconstrói cada envio do caso para uma auditoria: a regra do fluxo que o fez, quem redigiu a
 minuta, a versão enviada, quem aprovou e quando, se o conteúdo enviado era o aprovado, o recibo do Gmail e as
@@ -226,17 +383,61 @@ providências criadas. O texto da mensagem não aparece ali.
 Você só vê os casos dos projetos e carteiras em que tem um papel. Um caso fora do seu acesso aparece como não
 encontrado.
 
+## Indicadores
+
+Em **Indicadores** (ao lado da fila e do escritório), o painel mostra os números do escritório num período: casos
+abertos e concluídos, prazos cumpridos, em risco e vencidos, o trabalho em aberto por idade e onde os casos esperam.
+Escolha o **Período** (hoje, últimos 7 ou 30 dias, este mês, mês passado) e, se houver mais de um, o projeto.
+
+- **Cada número abre a lista por trás dele.** Clique no número para ver os casos ou as tarefas que ele conta, do mais
+  recente ao mais antigo. O total da lista é o número.
+- **O que ficou de fora é dito.** Abaixo de um número, uma linha diz o que não entrou e por quê (por exemplo, prazos
+  que ainda não venceram não entram na taxa de prazos cumpridos).
+- **Os gráficos têm tabela.** Cada gráfico mostra, se você pedir, a tabela com os mesmos números.
+
+**Quem vê o quê.** O administrador do escritório, o de cada projeto e o auditor veem os números da equipe nos
+projetos e carteiras que acompanham, em três abas: **Visão geral**, **Equipe** e **Meus números**. Na aba **Equipe**
+há uma linha por pessoa e por agente, em ordem de nome, com o que cada um decidiu e como as tarefas chegaram a ele
+(distribuição, atribuição da coordenação, tarefa assumida). Prazos, retrabalho e esperas não são atribuídos a
+pessoas, e não há ranking nem nota. Clicar numa linha abre as tarefas daquela pessoa no período. Os demais membros veem
+só **os próprios números**, com as mesmas definições; ninguém vê os números de um colega.
+
+**Exportar.** Cada lista tem **Baixar CSV** e **Baixar XLSX**. Quem vê a equipe baixa também a tabela da aba
+**Equipe** e o **Relatório do mês passado (XLSX)**, com uma planilha por indicador. Toda exportação fica na trilha do
+escritório, com os filtros e o número de linhas.
+
+**Resumo por e-mail.** Quem vê a equipe pode receber os números por e-mail: em **Resumo por e-mail**, escolha **Todo
+dia às 8h** (o dia anterior) ou **Às segundas às 8h** (a semana anterior); **Não receber** cancela. O resumo traz os
+números do período, as funções com trabalho aberto há mais de 3 dias e um link para os Indicadores. Ele não traz
+código de caso, partes, assunto nem números de pessoas, porque um e-mail pode ser encaminhado. Sai pela caixa do
+projeto, a mesma dos avisos; se não for entregue, aparece na saúde do projeto.
+
 ## O assistente de IA do escritório
 
-Se o escritório permitir, você pode conectar o assistente de IA que usa (por exemplo, o Gemini) ao Andar 42. O
-assistente abre uma página do Andar 42 que pergunta se você permite que ele leia o seu trabalho. Ao permitir, ele
-passa a poder:
+Se o escritório permitir, você pode conectar ao Andar 42 o assistente de IA que usa na web: Gemini Enterprise, Claude
+ou ChatGPT. No menu da sua conta, **Assistentes conectados** mostra em **Conectar o seu assistente** os assistentes
+que o escritório permite e, para o Claude e o ChatGPT, o endereço do servidor MCP e o Client ID que você cola num
+conector personalizado. O Gemini Enterprise é configurado pelo escritório: procure o Andar 42 entre as fontes do seu
+Gemini Enterprise.
 
-- listar as suas tarefas abertas, as mais urgentes primeiro;
-- dizer onde uma execução está e o que ela espera;
-- explicar por quais etapas uma execução passou;
-- listar os fluxos dos seus projetos.
+**Conectar.** Ao adicionar o conector, o assistente abre uma página do Andar 42 que pergunta se você permite que ele
+leia o seu trabalho. Se você ainda não entrou, **Entrar com Google** volta à mesma página depois. Se você está em mais
+de um escritório, escolha nela o escritório que o assistente vai ler; ele lê só esse.
 
-Ele vê só o que você vê, e não pode decidir, aprovar nem enviar nada: isso continua no painel. Cada consulta dele fica
-registrada na trilha do escritório. Se você não estiver conectado ao Andar 42 quando a página abrir, entre e peça ao
-assistente para conectar de novo.
+**O que ele faz.** Ele vê só o que você vê no painel, e só lê:
+
+- a sua fila, com os filtros do painel (atrasadas, para hoje, aguardando aprovação, minhas, da minha função);
+- buscar um caso pelo código ou pela referência (por exemplo, o número do processo) e dizer onde ele está, com quem, os
+  prazos e o estado das minutas;
+- o histórico de um caso, com as palavras de **Eventos**, e os seus avisos pendentes;
+- os seus números ("como estou esta semana?"), com as mesmas definições dos **Indicadores**;
+- para a coordenação, também os números da equipe, a fila do escritório e os eventos.
+
+Do caso, ele lê só os campos que o modelo do escritório permite (no de ofícios: a referência, o emissor e o número do
+ofício). Não lê partes, texto de documento, minuta nem e-mail. Ele não pode decidir, aprovar nem enviar nada: isso
+continua no painel. Cada consulta dele fica na trilha do escritório.
+
+**Desconectar.** No menu da sua conta, **Assistentes conectados** lista os assistentes que você conectou, em cada
+escritório, e **Desconectar** corta o acesso de um deles na hora. A próxima pergunta dele vai pedir para conectar de
+novo.
+

@@ -1,7 +1,8 @@
 """The shared projection (roadmap FC6 step 1): one read model for the panel's queue and the virtual office.
 
 An item is an open task the person may decide: its case, its desk, the role it waits on, its priority, its due date,
-the revision of what it binds, and the decisions it offers. A stalled run (failed, or suspended because a connection
+the revision of what it binds, and the decisions it offers. A manager may ask for the office's scope instead (roadmap
+MR0): every open task of the runs they see, each marked with whether they may decide it. A stalled run (failed, or suspended because a connection
 is not usable) is shown on the desk of the node it stopped at. Both are filtered by the person's grants before
 anything is counted. The office's desks and the panel's queue are counts over the same items, and both carry the
 same `revision`, so two screens showing the same revision show the same work.
@@ -21,10 +22,12 @@ from ..flows.validator import APPROVED
 from ..models import AccessGrant, FlowRun, FlowTask, NodeActivation, Project
 from . import desks
 from .flow_tasks import decidable_tasks
-from .panel import entries_and_cases, entry_id_of, task_summary
+from .panel import entries_and_cases, entry_id_of, task_summary, with_assignees
 from .templates import TEMPLATES, template_office
 
 MAX_ITEMS = 500
+#: Whose open tasks: the ones the person may decide, or, for a manager, every one of the runs they see (roadmap MR0).
+SCOPES = ("mine", "office")
 #: A desk's state, the most urgent first.
 DESK_STATES = ("failure", "awaiting_approval", "awaiting_data", "free")
 
@@ -53,11 +56,28 @@ def visible_runs(principal: Principal):
         or_(AccessGrant.carteira_id.is_(None), AccessGrant.carteira_id == FlowRun.carteira_id)))
 
 
-def _items(db: Session, principal: Principal, now: datetime, project_id: int | None) -> list[dict[str, Any]]:
-    query = decidable_tasks(db, principal).filter(FlowTask.status == "open")
+def office_tasks(db: Session, principal: Principal):
+    """Every task of the runs the person sees, whoever may decide it."""
+    seen = visible_runs(principal).with_only_columns(FlowRun.id)
+    return (db.query(FlowTask).join(FlowRun, and_(FlowRun.tenant_id == FlowTask.tenant_id, FlowRun.id == FlowTask.run_id))
+            .filter(FlowTask.tenant_id == principal.tenant_id, FlowRun.id.in_(seen)))
+
+
+def _items(db: Session, principal: Principal, now: datetime, project_id: int | None, scope: str) -> list[dict[str, Any]]:
+    query = (office_tasks(db, principal) if scope == "office" else decidable_tasks(db, principal)).filter(FlowTask.status == "open")
     if project_id is not None:
         query = query.filter(FlowRun.project_id == project_id)
     tasks = query.order_by(FlowTask.due_at, FlowTask.id).limit(MAX_ITEMS).all()
+    if scope == "office" and tasks:
+        decidable = {task_id for (task_id,) in decidable_tasks(db, principal).filter(
+            FlowTask.id.in_([t.id for t in tasks])).with_entities(FlowTask.id)}
+    else:
+        decidable = {t.id for t in tasks}
+    return [item | {"decidable": item["id"] in decidable} for item in task_items(db, tasks, now)]
+
+
+def task_items(db: Session, tasks: list[FlowTask], now: datetime) -> list[dict[str, Any]]:
+    """Open tasks as the queue and the office show them: with their desk, case and person."""
     runs = {r.id: r for r in db.query(FlowRun).filter(FlowRun.id.in_({t.run_id for t in tasks}))} if tasks else {}
     projects = {p.id: p for p in db.scalars(select(Project).where(Project.id.in_({r.project_id for r in runs.values()})))} if runs else {}
     desk_titles = {pid: {d["key"]: d["title"] for d in desks.layout(p)["desks"]} for pid, p in projects.items()}
@@ -73,7 +93,7 @@ def _items(db: Session, principal: Principal, now: datetime, project_id: int | N
             "project_id": run.project_id, "desk": desk, "desk_title": desk_titles.get(run.project_id, {}).get(desk),
             "case": {"id": case.id, "code": case.code, "reference": case.reference} if case else None,
             "approval": APPROVED in task.decisions})
-    return items
+    return with_assignees(db, items)
 
 
 def _stalled(db: Session, principal: Principal, project_id: int | None) -> list[dict[str, Any]]:
@@ -95,13 +115,16 @@ def _stalled(db: Session, principal: Principal, project_id: int | None) -> list[
             for r in runs]
 
 
-def projection(db: Session, principal: Principal, now: datetime, project_id: int | None = None) -> dict[str, Any]:
-    """The person's open work and stalled runs, in one project or all, with the revision that identifies them."""
-    items = _items(db, principal, now, project_id)
+def projection(db: Session, principal: Principal, now: datetime, project_id: int | None = None,
+               scope: str = "mine") -> dict[str, Any]:
+    """The person's open work and stalled runs, in one project or all, with the revision that identifies them; with
+    `scope="office"` (a manager's, checked by the caller), the office's open work."""
+    items = _items(db, principal, now, project_id, scope)
     stalled = _stalled(db, principal, project_id)
-    revision = content_digest({"items": [[i["id"], i["bound_digest"], i["desk"]] for i in items],
+    revision = content_digest({"scope": scope,
+                               "items": [[i["id"], i["bound_digest"], i["desk"], i["assignee_user_id"]] for i in items],
                                "stalled": [[s["run_id"], s["status"], s["node"]] for s in stalled]})
-    return {"revision": revision, "generated_at": now.isoformat(), "items": items, "stalled": stalled}
+    return {"revision": revision, "generated_at": now.isoformat(), "scope": scope, "items": items, "stalled": stalled}
 
 
 def _desk_state(items: list[dict], stalled: list[dict]) -> str:
@@ -112,9 +135,9 @@ def _desk_state(items: list[dict], stalled: list[dict]) -> str:
     return "awaiting_data" if items else "free"
 
 
-def office(db: Session, principal: Principal, now: datetime, project: Project) -> dict[str, Any]:
+def office(db: Session, principal: Principal, now: datetime, project: Project, scope: str = "mine") -> dict[str, Any]:
     """The project's office: each desk of its template with its state and the counts of the shared projection."""
-    view = projection(db, principal, now, project.id)
+    view = projection(db, principal, now, project.id, scope)
     layout = desks.layout(project)
     shown = []
     for desk in layout["desks"]:

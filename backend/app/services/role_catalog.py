@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from ..flows.catalog import INTERNAL
 from ..flows.registry import PRODUCT_CATALOG
 from ..models import ACCESS_ROLES, AccessGrant, FlowVersion, Project, TenantMembership, User
-from . import avatars, desks
+from . import avatars, desks, stations
 from .team import display_name, people_for_role
 from .templates import TEMPLATES, template_flows
 
@@ -49,16 +49,27 @@ PROJECT_ADMINS = SETTINGS | {"project_admin"}
 WORK = frozenset({"tenant_admin", "project_admin", "operator", "external_approver", "auditor"})
 #: Who decides tasks: the role a task names, an `operator` function or an access role such as the external approver.
 DECIDERS = frozenset({"operator", "external_approver"})
+#: Who assigns and reassigns a task to a person (roadmap EV2, D-EV4): the office's administrator, or the project's.
+MANAGERS = frozenset({"tenant_admin", "project_admin"})
+#: Who reads the whole team's numbers (roadmap MR0, D-MR1): the managers and the auditor. Every other member of the
+#: work reads their own (`reports.own`).
+REPORT_VIEWERS = MANAGERS | {"auditor"}
 
 _P = "/api/v1"
+_INDICATOR_ROUTES = (("GET", f"{_P}/indicators"), ("GET", f"{_P}/indicators/{{key}}"),
+                      ("GET", f"{_P}/indicators/{{key}}/items"))
 ACCESS_ACTIONS: tuple[Action, ...] = (
     Action("members.view", "people", "view", SETTINGS, (("GET", f"{_P}/members"),)),
     Action("members.manage", "people", "change", SETTINGS, (
         ("PATCH", f"{_P}/members/{{membership_id}}"), ("POST", f"{_P}/members/{{membership_id}}/grants"),
         ("DELETE", f"{_P}/access-grants/{{grant_id}}"))),
+    Action("members.move", "people", "change", ADMIN, (("PUT", f"{_P}/access-grants/{{grant_id}}/function"),)),
     Action("invitations.manage", "people", "change", SETTINGS, (
         ("GET", f"{_P}/invitations"), ("POST", f"{_P}/invitations"), ("DELETE", f"{_P}/invitations/{{invitation_id}}"))),
     Action("roles.view", "people", "view", SETTINGS, (("GET", f"{_P}/roles"),)),
+    Action("team_profile.manage", "people", "change", SETTINGS, (
+        ("GET", f"{_P}/team-profile"), ("PUT", f"{_P}/team-profile"), ("PUT", f"{_P}/members/{{membership_id}}/profile"),
+        ("PUT", f"{_P}/projects/{{project_id}}/agents/{{desk_key}}/profile"))),
     Action("projects.view", "projects", "view", SETTINGS, (
         ("GET", f"{_P}/projects"), ("GET", f"{_P}/projects/templates"), ("GET", f"{_P}/projects/{{project_id}}/desks"))),
     Action("projects.create", "projects", "change", SETTINGS, (
@@ -78,27 +89,55 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
         ("GET", f"{_P}/model-credential"), ("PUT", f"{_P}/model-credential"), ("DELETE", f"{_P}/model-credential"),
         ("POST", f"{_P}/model-credential/checks"))),
     Action("assistants.manage", "connections", "change", SETTINGS, (
-        ("GET", f"{_P}/ai-clients"), ("PUT", f"{_P}/ai-clients/{{client_id}}"))),
+        ("GET", f"{_P}/ai-clients"), ("PUT", f"{_P}/ai-client-policy"), ("PUT", f"{_P}/ai-clients/{{key}}"),
+        ("PUT", f"{_P}/ai-clients/{{key}}/tools/{{tool}}"), ("DELETE", f"{_P}/ai-clients/{{key}}/people/{{user_id}}"),
+        ("POST", f"{_P}/ai-clients/{{key}}/office-clients"), ("POST", f"{_P}/office-clients/{{client_id}}/secret"),
+        ("DELETE", f"{_P}/office-clients/{{client_id}}"))),
     Action("health.view", "oversight", "view", PROJECT_ADMINS, (("GET", f"{_P}/projects/{{project_id}}/health"),)),
     Action("health.pause", "oversight", "change", PROJECT_ADMINS, (
         ("PUT", f"{_P}/projects/{{project_id}}/status"), ("PUT", f"{_P}/connections/{{connection_id}}/paused"))),
     Action("trail.view", "oversight", "view", SETTINGS, (("GET", f"{_P}/audit/events"),)),
-    Action("cases.view", "work", "view", WORK, (("GET", f"{_P}/cases"), ("GET", f"{_P}/cases/{{case_id}}"))),
+    Action("cases.view", "work", "view", WORK, (("GET", f"{_P}/cases"), ("GET", f"{_P}/cases/{{case_id}}"),
+                                                 ("GET", f"{_P}/cases/{{case_id}}/events"))),
     Action("office.view", "work", "view", WORK, (
         ("GET", f"{_P}/office"), ("GET", f"{_P}/office/{{project_id}}"), ("GET", f"{_P}/office/{{project_id}}/network"),
-        ("GET", f"{_P}/office/{{project_id}}/team"))),
+        ("GET", f"{_P}/office/{{project_id}}/team"),
+        ("GET", f"{_P}/office/{{project_id}}/stations"), ("GET", f"{_P}/office/{{project_id}}/events"),
+        ("GET", f"{_P}/office/{{project_id}}/stations/{{station_key}}/tasks"))),
+    Action("messages.send", "work", "change", WORK, (("POST", f"{_P}/office/{{project_id}}/messages"),)),
     Action("tasks.decide", "work", "decide", DECIDERS, (
         ("GET", f"{_P}/tasks"), ("GET", f"{_P}/tasks/queue"), ("GET", f"{_P}/tasks/{{task_id}}"),
         ("POST", f"{_P}/tasks/{{task_id}}/decisions"), ("POST", f"{_P}/tasks/{{task_id}}/case"),
-        ("PUT", f"{_P}/tasks/{{task_id}}/deadlines"), ("PUT", f"{_P}/tasks/{{task_id}}/draft"))),
+        ("PUT", f"{_P}/tasks/{{task_id}}/deadlines"), ("PUT", f"{_P}/tasks/{{task_id}}/draft"),
+        ("PUT", f"{_P}/tasks/{{task_id}}/assignee"))),
+    Action("tasks.assign", "work", "change", MANAGERS, (
+        ("GET", f"{_P}/tasks/queue"), ("PUT", f"{_P}/tasks/{{task_id}}/assignee"), ("GET", f"{_P}/tasks/{{task_id}}/eligible"))),
+    # The person's own work through their assistant (MCP tools; no route of the API).
+    Action("assistant.work", "work", "view", WORK, ()),
+    # The office's numbers (roadmap MR1): the same routes; the service gives a member without `reports.view` only
+    # their own.
+    Action("reports.view", "work", "view", REPORT_VIEWERS, _INDICATOR_ROUTES),
+    Action("reports.own", "work", "view", WORK, _INDICATOR_ROUTES),
+    # The exports (roadmap MR3): a number or its list by anyone who reads it; the team and the month by the managers.
+    Action("reports.export", "work", "view", WORK, (
+        ("GET", f"{_P}/indicators/{{key}}/export"), ("GET", f"{_P}/indicators/{{key}}/items/export"))),
+    Action("reports.export_team", "work", "view", REPORT_VIEWERS, (
+        ("GET", f"{_P}/indicators/team/export"), ("GET", f"{_P}/indicators/monthly-report"))),
+    # The summary by e-mail (roadmap MR6): the team's numbers, so the managers and the auditor only.
+    Action("reports.summary", "work", "change", REPORT_VIEWERS, (
+        ("GET", f"{_P}/indicators/email-summary"), ("PUT", f"{_P}/indicators/email-summary"))),
 )
 
-#: Routes every signed-in member uses whatever their roles (their session, avatar, alerts, an assistant's request).
+#: Routes every signed-in member uses whatever their roles (their session, avatar, alerts, messages, an assistant's
+#: request).
 EVERY_MEMBER: frozenset[tuple[str, str]] = frozenset({
     ("POST", f"{_P}/auth/logout"), ("GET", f"{_P}/auth/session"), ("POST", f"{_P}/auth/tenant"), ("GET", f"{_P}/auth/tenants"),
     ("GET", f"{_P}/me/avatar"), ("PUT", f"{_P}/me/avatar"),
     ("GET", f"{_P}/alerts"), ("POST", f"{_P}/alerts/{{alert_id}}/acknowledgements"),
+    ("GET", f"{_P}/messages"), ("POST", f"{_P}/messages/{{message_id}}/read"),
     ("GET", f"{_P}/oauth/requests/{{request_id}}"), ("POST", f"{_P}/oauth/requests/{{request_id}}/decision"),
+    ("GET", f"{_P}/oauth/connected-apps"), ("DELETE", f"{_P}/oauth/connected-apps/{{tenant_id}}/{{connection_id}}"),
+    ("GET", f"{_P}/oauth/chat-clients"),
 })
 #: The platform console's routes: for Kognita's operators, a flag on the person and not a role of the office.
 PLATFORM_PREFIX = f"{_P}/platform/"
@@ -192,7 +231,8 @@ def _installed_flows(db: Session, project: Project) -> list[dict[str, Any]]:
 
 
 def project_functions(db: Session, project: Project) -> list[dict[str, Any]]:
-    """Each role the project's flows give tasks to, with the tasks, their desks and what follows each decision."""
+    """Each role the project's flows give tasks to, with the tasks, their desks and what follows each decision, its
+    holders and the agents of its station."""
     layout = desks.layout(project)["desks"]
     desk_of = {node: desk for desk in layout for node in desk["nodes"]}
     functions: dict[str, list[dict[str, Any]]] = {}
@@ -207,8 +247,8 @@ def project_functions(db: Session, project: Project) -> list[dict[str, Any]]:
                 "desk": desk and {"key": desk["key"], "title": desk["title"], "agent": desk.get("agent")},
                 "decisions": [{"key": decision, "effects": effects_after(nodes, node["routes"][decision])}
                               for decision in node["decisions"]]})
-    return [{"key": role, "access_role": role in ACCESS_ROLES, "tasks": tasks, "people": people_for_role(db, project, role)}
-            for role, tasks in functions.items()]
+    return [{"key": role, "access_role": role in ACCESS_ROLES, "tasks": tasks, "people": people_for_role(db, project, role),
+             "agents": stations.agents_with(project, role)} for role, tasks in functions.items()]
 
 
 def catalogue(db: Session, tenant_id: int) -> dict[str, Any]:

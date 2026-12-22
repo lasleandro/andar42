@@ -13,3 +13,9 @@ export const listPlatformEvents = () => readData<PlatformEvent[]>('/api/v1/platf
 export const createPlatformTenant = (body: TenantInput) => writeJson<PlatformTenant>('/api/v1/platform/tenants', 'POST', body)
 export const setTenantStatus = (tenantId: number, status: 'active' | 'suspended') =>
   writeJson<PlatformTenant>(`/api/v1/platform/tenants/${tenantId}/status`, 'PUT', { status })
+
+/** A person holding the platform role (roadmap TP2). */
+export type PlatformOperator = { user_id: number; email: string }
+export const listPlatformOperators = () => readData<PlatformOperator[]>('/api/v1/platform/operators')
+export const grantPlatformOperator = (email: string) => writeJson<PlatformOperator>('/api/v1/platform/operators', 'PUT', { email })
+export const removePlatformOperator = (userId: number) => writeJson(`/api/v1/platform/operators/${userId}`, 'DELETE')

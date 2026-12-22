@@ -68,7 +68,21 @@ def team(db: Session, project: Project, viewer_user_id: int) -> list[dict[str, A
     return shown
 
 
+def functions(db: Session, project: Project) -> dict[int, set[str]]:
+    """What each active member of the project can take: their functions and access roles."""
+    return _members(db, project, None)[0]
+
+
 def people_for_role(db: Session, project: Project, role: str, viewer_user_id: int | None = None) -> list[dict[str, Any]]:
     """The project's people who can take a task of `role` (a function or an access role)."""
     holds, people = _members(db, project, viewer_user_id)
     return [people[user_id] for user_id, held in holds.items() if role in held]
+
+
+def people_by_id(db: Session, user_ids: list[int]) -> list[dict[str, Any]]:
+    """How each of these people is shown (name and character), in the order given."""
+    rows = {user_id: (email, avatar) for user_id, email, avatar in
+            db.execute(select(User.id, User.email, User.avatar).where(User.id.in_(user_ids)))}
+    return [{"user_id": user_id, "name": display_name(rows[user_id][0], user_id),
+             "avatar": dict(rows[user_id][1]) if rows[user_id][1] else avatars.derived(user_id)}
+            for user_id in user_ids if user_id in rows]

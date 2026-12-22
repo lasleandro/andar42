@@ -29,7 +29,9 @@ const TEXT_PAIRS: [string, string][] = [
 ]
 // The desk's state stripe and the focus ring against the card: 3:1 for parts of the interface (1.4.11), except the
 // free desk's mint stripe, which is decoration: the state is also written on the desk.
-const INTERFACE_PAIRS: [string, string][] = [['danger', 'surface'], ['accent-secondary', 'surface'], ['warning', 'surface'], ['focus', 'surface']]
+const INTERFACE_PAIRS: [string, string][] = [['danger', 'surface'], ['accent-secondary', 'surface'], ['warning', 'surface'], ['focus', 'surface'],
+  // The bars of the Indicadores charts (roadmap MR2 step 3)
+  ['accent', 'surface'], ['success', 'surface'], ['ai', 'surface']]
 
 describe('palette contrast', () => {
   it.each(TEXT_PAIRS)('%s text on %s reaches 4.5:1', (foreground, background) => {
