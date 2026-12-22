@@ -21,7 +21,7 @@ from ..flows.registry import project_catalog, project_connections
 from ..flows.validator import Problem, validate
 from ..models import Carteira, Entry, FlowRun, FlowVersion, FlowWakeup, Project
 from .audit import record_event
-from .event_vocabulary import problems as vocabulary_problems
+from .event_vocabulary import ontology_problems, problems as vocabulary_problems
 
 
 class FlowRefused(Exception):
@@ -50,6 +50,9 @@ def publish(db: Session, principal: Principal, project_id: int, text: str) -> Fl
     # The template's words for the flow's events must name what the flow has (roadmap EV0 step 3).
     problems += [{"rule": "vocabulary", "node": None, "detail": detail}
                  for detail in vocabulary_problems(project.template_key if project else None, definition, catalog.capabilities)]
+    # And the words of the template's declared types (roadmap ON0 step 4).
+    problems += [{"rule": "vocabulary", "node": None, "detail": detail}
+                 for detail in ontology_problems(project.template_key if project else None)]
     if problems:
         raise FlowRefused(error_codes.FLOW_INVALID, problems)
     latest = db.query(func.max(FlowVersion.version)).filter(
@@ -91,13 +94,16 @@ def start(db: Session, principal: Principal, project_id: int, flow_key: str, ver
     if set(inputs) != set(expected):
         raise FlowRefused(error_codes.VALIDATION_FAILED,
                           [{"rule": "inputs", "node": None, "detail": f"the flow takes {sorted(expected)}"}])
-    return _open_run(db, principal.tenant_id, principal.user_id, published, carteira_id, inputs, simulation, None)
+    return open_run(db, principal.tenant_id, principal.user_id, published, carteira_id, inputs, simulation, None)
 
 
-def _open_run(db: Session, tenant_id: int, user_id: int | None, published: FlowVersion, carteira_id: int | None,
-              inputs: dict[str, Any], simulation: bool, cause: str | None) -> FlowRun:
+def open_run(db: Session, tenant_id: int, user_id: int | None, published: FlowVersion, carteira_id: int | None,
+             inputs: dict[str, Any], simulation: bool, cause: str | None, case_id: int | None = None) -> FlowRun:
+    """A run of the published version, with its first wake-up queued and its start audited; `case_id` when it starts
+    on a case (roadmap ON5). The caller commits."""
     run = FlowRun(tenant_id=tenant_id, project_id=published.project_id, flow_version_id=published.id,
-                  carteira_id=carteira_id, inputs={f"inputs.{key}": value for key, value in inputs.items()},
+                  carteira_id=carteira_id, case_id=case_id,
+                  inputs={f"inputs.{key}": value for key, value in inputs.items()},
                   simulation=simulation, started_by=user_id)
     db.add(run)
     db.flush()
@@ -118,6 +124,6 @@ def start_for_entries(db: Session, tenant_id: int, project_id: int, flow_key: st
     entries = (db.query(Entry).filter(Entry.project_id == project_id, Entry.status == "new")
                .order_by(Entry.id).with_for_update(skip_locked=True).all())
     for entry in entries:
-        _open_run(db, tenant_id, None, published, None, {"entry": str(entry.id)}, simulation, f"entry:{entry.id}")
+        open_run(db, tenant_id, None, published, None, {"entry": str(entry.id)}, simulation, f"entry:{entry.id}")
         entry.status = "started"
     return len(entries)

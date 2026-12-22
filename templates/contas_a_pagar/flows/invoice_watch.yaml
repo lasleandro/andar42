@@ -1,0 +1,45 @@
+# Started by the case plan when an invoice is approved (`plan.yaml`): wait until three days before it is due, then
+# ask the financeiro to pay it, and mark it paid. The case closes when its invoice is paid.
+id: invoice_watch
+version: 1
+title: Acompanhar o vencimento
+inputs:
+  case: ref<case>
+  object: ref<invoice>
+start: check_due
+nodes:
+  check_due:
+    type: connector.call
+    title: Ler o vencimento
+    capability: object.read
+    params: {type: invoice}
+    inputs: {object: inputs.object}
+    routes: {ok: wait_due, unknown: stopped, denied: stopped}
+  wait_due:
+    type: wait.timer
+    title: Esperar o vencimento
+    until: check_due.due_on
+    before: P3D
+    owner: financeiro
+    next: pay
+  pay:
+    type: human.task
+    title: Pagar a nota
+    role: financeiro
+    decisions: [paid]
+    bind: [inputs.object]
+    routes: {paid: mark_paid}
+    due: P3D
+  mark_paid:
+    type: connector.call
+    title: Marcar a nota como paga
+    capability: object.transition
+    params: {type: invoice, state: paid}
+    inputs: {object: inputs.object}
+    routes: {ok: paid, unknown: stopped, denied: stopped}
+  paid:
+    type: conclusion
+    outcome: paid
+  stopped:
+    type: conclusion
+    outcome: stopped

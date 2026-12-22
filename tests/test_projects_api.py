@@ -4,6 +4,8 @@ import uuid
 
 import pytest
 
+from backend.app.services.templates import TEMPLATES
+
 pytestmark = pytest.mark.postgres
 URL = "/api/v1/projects"
 
@@ -50,5 +52,5 @@ def test_projects_carteira_on_another_tenants_project_is_not_found(api_client, m
 def test_projects_templates_are_offered_to_administrators_only(api_client, make_member):
     tenant, _, admin = make_member(("tenant_admin",))
     _, _, member = make_member((), tenant_id=tenant)
-    assert [t["key"] for t in api_client.get(f"{URL}/templates", headers=admin).json()["data"]] == ["oficios"]
+    assert [t["key"] for t in api_client.get(f"{URL}/templates", headers=admin).json()["data"]] == sorted(TEMPLATES)
     assert api_client.get(f"{URL}/templates", headers=member).status_code == 403

@@ -17,6 +17,7 @@ import Sends from './Sends'
 import { formatDateTime, labelOr, RiskChip, SimulationChip, SourceIcon } from './labels'
 import { EventList } from './EventFeed'
 import AssignControl from './AssignControl'
+import { MilestoneList } from './Milestones'
 
 const RECENT = 6
 
@@ -95,7 +96,7 @@ export default function CasePage({ caseId }: { caseId: number }) {
   const [history, setHistory] = useState<CaseEvents>(null)
 
   const load = useCallback(() => {
-    getCase(caseId).then(setData, () => setData('failed'))
+    getCase(caseId, locale).then(setData, () => setData('failed'))
     getCaseEvents(caseId, { locale }).then(page => setHistory({ events: page.data, next: page.next_cursor }), () => setHistory('failed'))
   }, [caseId, locale])
   useEffect(() => { load() }, [load])
@@ -139,6 +140,7 @@ export default function CasePage({ caseId }: { caseId: number }) {
           ? `${labelOr(locale, `panel.deadlines.kind.${nextDeadline.kind}`, nextDeadline.kind)} · ${formatDateTime(locale, nextDeadline.due_at!)}` : '-'}</Highlight>
         <Highlight label={message(locale, 'panel.case.where')}>{where.join(', ') || message(locale, 'panel.case.nowhere')}</Highlight>
       </div>
+      <MilestoneList milestones={data.milestones ?? []} />
       {data.path.length > 0 && <StagePath path={data.path} />}
       {data.next[0] && <NextStepBanner step={data.next[0]} canAssign={data.can_assign} onAssigned={load} />}
     </Card>

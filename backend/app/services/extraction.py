@@ -33,6 +33,7 @@ from ..connectors.model import ModelError, Request
 from ..connectors.workspace import Workspace
 from ..core.database import tenant_transaction
 from ..models import DocumentReference, Entry, Evidence, Extraction
+from ..ontology.declaration import ObjectType, ref_target
 from . import model_calls
 
 SYSTEM = (
@@ -202,14 +203,23 @@ def _store(sessions, tenant_id: int, case_id: int, run_id: int | None, outcome: 
         return extraction.id
 
 
+def fields_of_type(spec: ObjectType) -> list[FieldSpec]:
+    """The fields of a declared type the model can read (roadmap ON3): every attribute but a reference."""
+    return [FieldSpec(name, attribute.description or name, attribute.required)
+            for name, attribute in spec.attributes.items() if ref_target(attribute.range) is None]
+
+
 def extract_case(sessions, tenant_id: int, case_id: int, workspace: Workspace, settings: dict[str, Any], *,
-                 provider_for: model_calls.ProviderFor, run_id: int | None = None) -> tuple[str, int]:
-    """Extract the template's fields for a case; the outcome and the extraction's id."""
-    fields = fields_of(settings)
+                 provider_for: model_calls.ProviderFor, run_id: int | None = None,
+                 fields: list[FieldSpec] | None = None, instructions: str | None = None) -> tuple[str, int]:
+    """Extract the template's fields for a case (or the `fields` of a declared type, with its `instructions`); the
+    outcome and the extraction's id."""
+    fields = fields if fields is not None else fields_of(settings)
+    instructions = instructions if instructions is not None else settings["extraction"]["instructions"]
     sources = [s for s in released_sources(sessions, tenant_id, case_id, workspace) if any(p.strip() for p in s.pages)]
     if not any(s.document_id for s in sources):
         return "unreadable", _store(sessions, tenant_id, case_id, run_id, "unreadable", None, [])
-    request = Request(prompt(settings["extraction"]["instructions"], fields, sources), system=SYSTEM,
+    request = Request(prompt(instructions, fields, sources), system=SYSTEM,
                       json_schema=answer_schema(fields), temperature=0.0, max_tokens=4096)
     try:
         completion = model_calls.complete(sessions, tenant_id, request, purpose="extraction",

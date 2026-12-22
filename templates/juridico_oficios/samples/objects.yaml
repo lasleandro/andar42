@@ -1,0 +1,10 @@
+# Synthetic objects of the declared types (roadmap ON0 step 3): each must be valid against its type's JSON Schema.
+oficio:
+  - reference: "0001234-56.2026.8.26.0100"
+    issuer: "1ª Vara Cível de São Paulo"
+    oficio_number: "1234/2026"
+    request: "Prestar informações sobre a conta do cliente."
+    response_term: "10 dias"
+party:
+  - name: "Maria Silva"
+    document: "111.111.111-11"

@@ -292,6 +292,7 @@
   "admin.roles.action.projects.view": "See the projects, the templates and the desks",
   "admin.roles.action.projects.create": "Create projects and carteiras",
   "admin.roles.action.desks.rename": "Rename the desks",
+  "admin.roles.action.policies.parameters": "Set the values the office's rules use",
   "admin.roles.action.flows.publish": "Publish flow versions and see their drawing",
   "admin.roles.action.runs.start": "Start flow runs and follow them",
   "admin.roles.action.workspace.view": "See the Google Workspace connection and where the flow reads and writes",

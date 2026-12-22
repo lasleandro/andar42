@@ -25,14 +25,16 @@ from ..models import AccessGrant, FlowRun, FlowTask, FlowWakeup, NodeActivation,
 from . import assignment
 from .audit import record_event
 from .office_events import SYSTEM, member, node_actor, record_office_event, run_scope
+from .policy_check import Refusal, decision_refusal
 
 
 class TaskRefused(Exception):
-    """A decision that cannot be taken. `code` is one of `error_codes`."""
+    """A decision that cannot be taken. `code` is one of `error_codes`; `refusal` names the policy that forbids it."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, refusal: Refusal | None = None):
         super().__init__(code)
         self.code = code
+        self.refusal = refusal
 
 
 def open_task(db: Session, run: FlowRun, node: str, visit: int, spec: HumanTask, bound: dict[str, Any],
@@ -110,7 +112,7 @@ def decide(db: Session, principal: Principal, task_id: int, decision: str, seen_
 
     None when the task does not exist for this person. `TaskRefused` when it is not open, when the decision is not
     one it offers, when its values changed since the person saw them, when the person decided a task this one is kept
-    apart from, or when it is assigned to someone else. An unassigned task is taken by whoever decides it (EV2)."""
+    apart from, when it is assigned to someone else, or when a declared policy forbids it (roadmap ON4). An unassigned task is taken by whoever decides it (EV2)."""
     task = decidable_tasks(db, principal).filter(FlowTask.id == task_id).with_for_update(of=FlowTask).one_or_none()
     if task is None:
         return None
@@ -126,6 +128,9 @@ def decide(db: Session, principal: Principal, task_id: int, decision: str, seen_
         assignment.take_for_decision(db, principal, task)
     elif task.assignee_user_id != principal.user_id:
         raise TaskRefused(error_codes.TASK_ASSIGNED_TO_OTHER)
+    refusal = decision_refusal(db, principal.user_id, task, decision)
+    if refusal is not None:
+        raise TaskRefused(error_codes.POLICY_FORBIDS, refusal)
     task.status, task.decision = "decided", decision
     task.decided_by, task.decided_at = principal.user_id, datetime.now(timezone.utc)
     db.add(FlowWakeup(tenant_id=task.tenant_id, run_id=task.run_id, reason="decision"))

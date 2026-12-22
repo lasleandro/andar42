@@ -55,8 +55,8 @@ class Runtime(Protocol):
         """Open the task once; its decision, or None while it is open. `guards` names the protected effects this task
         approves, as effect node to (capability, inputs): their content is fingerprinted when the task opens."""
 
-    def timer(self, run_id: int, node: str, visit: int, spec: WaitTimer) -> bool:
-        """Set the timer once; True once it has fired."""
+    def timer(self, run_id: int, node: str, visit: int, spec: WaitTimer, until: Any = None) -> bool:
+        """Set the timer once (at `until` less the margin, for a wait until a date); True once it has fired."""
 
     def call(self, run_id: int, node: str, visit: int, spec: ConnectorCall, inputs: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         """Run the connector call at most once; its outcome (`ok`, `unknown`, `denied`) and, when ok, its outputs."""
@@ -144,7 +144,7 @@ class _Rehome:
                 update |= {"when": [c.model_copy(update={"ref": self.ref(c.ref), "then": self.target(c.then)}) for c in node.when],
                            "otherwise": self.target(node.otherwise)}
             case WaitTimer():
-                update |= {"next": self.target(node.next)}
+                update |= {"next": self.target(node.next), "until": self.ref(node.until) if node.until else None}
             case ConnectorCall():
                 routes = node.routes
                 update |= {"inputs": {k: self.ref(v) for k, v in node.inputs.items()}, "approval": self.target(node.approval),
@@ -173,8 +173,18 @@ def _step(name: str, spec, catalog: Catalog, runtime: Runtime, guards: dict[str,
     return step
 
 
+#: The key under which a connector receives a parametrized call's parameters (roadmap ON3). A flow's input names are
+#: lower snake case and cannot start with an underscore, so it never meets one.
+PARAMS = "_params"
+
+
 def _inputs(spec, values: dict[str, Any]) -> dict[str, Any]:
     return {key: values[ref] for key, ref in spec.inputs.items()}
+
+
+def _call_inputs(spec: ConnectorCall, values: dict[str, Any]) -> dict[str, Any]:
+    """What a connector receives: the call's inputs, and its parameters when it has any."""
+    return _inputs(spec, values) | ({PARAMS: dict(spec.params)} if spec.params else {})
 
 
 def _run(name, spec, catalog, runtime, run_id, visit, values, guards) -> tuple[str, dict[str, Any], dict[str, Any]]:
@@ -184,7 +194,7 @@ def _run(name, spec, catalog, runtime, run_id, visit, values, guards) -> tuple[s
             return spec.next, dict(spec.sets), {}
         case HumanTask():
             bound = {ref: values[ref] for ref in spec.bind}
-            effects = {effect: (call.capability, _inputs(call, values)) for effect, call in guards.items()}
+            effects = {effect: (call.capability, _call_inputs(call, values)) for effect, call in guards.items()}
             decision = runtime.task(run_id, name, visit, spec, bound, effects)
             while decision is None:
                 interrupt({"wait": "task", "node": name})
@@ -194,11 +204,12 @@ def _run(name, spec, catalog, runtime, run_id, visit, values, guards) -> tuple[s
             matched = next((c.then for c in spec.when if values.get(c.ref) == c.equals), spec.otherwise)
             return matched, {}, {}
         case WaitTimer():
-            while not runtime.timer(run_id, name, visit, spec):
+            until = values.get(spec.until) if spec.until else None
+            while not runtime.timer(run_id, name, visit, spec, until):
                 interrupt({"wait": "timer", "node": name})
             return spec.next, {}, {}
         case ConnectorCall():
-            outcome, outputs = runtime.call(run_id, name, visit, spec, _inputs(spec, values))
+            outcome, outputs = runtime.call(run_id, name, visit, spec, _call_inputs(spec, values))
             produced = {f"{name}.{key}": value for key, value in outputs.items()} if outcome == "ok" else {}
             return getattr(spec.routes, outcome), produced, {}
         case NativeStep():

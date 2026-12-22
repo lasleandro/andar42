@@ -11,6 +11,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..ontology.declaration import EMPTY, Ontology
+from ..ontology.kernel import KERNEL_TYPES
+from ..ontology.policies import NONE, Policies
 from .definition import FlowDefinition, ValueType
 
 
@@ -39,6 +42,15 @@ class Touch:
 
 
 @dataclass(frozen=True)
+class Signature:
+    """What a node calling a capability gives and gets: its inputs (some optional) and its outputs."""
+
+    inputs: Mapping[str, ValueType] = field(default_factory=dict)
+    outputs: Mapping[str, ValueType] = field(default_factory=dict)
+    optional: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
 class Capability:
     """An operation on a connected system. `connection` is the kind of connection the project must have. A capability
     that only `reads` changes nothing outside, so a simulation runs it for real.
@@ -58,6 +70,12 @@ class Capability:
     #: The systems it works in (roadmap RA0): each one of its connection kind's, or the model. A capability that only
     #: `reads` writes to none.
     touches: tuple[Touch, ...] = ()
+    #: Inputs a node may leave out.
+    optional: frozenset[str] = frozenset()
+    #: A parametrized capability (roadmap ON3): the parameters a node names (`params`), and how its signature follows
+    #: from them and the template's declared types. Raises `ValueError` for parameters that name nothing.
+    parameters: tuple[str, ...] = ()
+    derive: Callable[[Mapping[str, Any], Ontology], Signature] | None = None
 
     def __post_init__(self) -> None:
         allowed = set(SYSTEMS_BY_CONNECTION.get(self.connection, ())) | {MODEL_SYSTEM}
@@ -82,6 +100,34 @@ class Catalog:
     capabilities: Mapping[str, Capability] = field(default_factory=dict)
     functions: Mapping[str, NativeFunction] = field(default_factory=dict)
     flows: Mapping[tuple[str, int], FlowDefinition] = field(default_factory=dict)
+    #: The project's template's declared types (roadmap ON2, ON3).
+    ontology: Ontology = EMPTY
+    #: The project's template's declared policies (roadmap ON4): publication refuses a flow that does not meet them.
+    policies: Policies = NONE
+    #: The roles seated at a station of the project's room: who can be given a task. None when the room is not known
+    #: (no template, or one without stations), and then a policy's approvals are not checked against it.
+    seated: frozenset[str] | None = None
+
+    @property
+    def types(self) -> frozenset[str]:
+        """The types a `ref<type>` may name: the kernel's, and those the template declares."""
+        return frozenset(KERNEL_TYPES) | frozenset(self.ontology.types)
 
     def flow(self, flow_id: str, version: int) -> FlowDefinition | None:
         return self.flows.get((flow_id, version))
+
+    def signature(self, capability_key: str, params: Mapping[str, Any]) -> Signature | None:
+        """The signature of a call: the capability's own, or the one its parameters derive. None when the capability
+        does not exist; `ValueError` when its parameters are missing or name nothing."""
+        capability = self.capabilities.get(capability_key)
+        if capability is None:
+            return None
+        if capability.derive is None:
+            if params:
+                raise ValueError(f"{capability_key} takes no parameters")
+            return Signature(capability.inputs, capability.outputs, capability.optional)
+        missing = sorted(set(capability.parameters) - set(params))
+        extra = sorted(set(params) - set(capability.parameters))
+        if missing or extra:
+            raise ValueError(f"{capability_key} takes the parameters {list(capability.parameters)}")
+        return capability.derive(params, self.ontology)

@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from sqlalchemy import JSON, CheckConstraint, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String
 from sqlalchemy.orm import relationship
 
+from ..ontology.kernel import KERNEL_TYPES
 from .base import Base
 
 ACTOR_KINDS = ("member", "agent", "external", "system")
@@ -33,7 +34,9 @@ VERBS = (
     # Runs
     "paused", "resumed", "completed", "failed",
 )
-OBJECT_TYPES = ("entry", "case", "task", "document", "message", "deadline", "alert", "run")
+#: The kernel types of the ontology (`ontology/kernel.py`), in the order of the table's check constraint, and `object`
+#: for an object of a type the template declares (its type key is in the event's `details`, roadmap ON3 step 3).
+OBJECT_TYPES = tuple(KERNEL_TYPES) + ("object",)
 
 
 def _now() -> datetime:

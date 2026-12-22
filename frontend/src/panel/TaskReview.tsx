@@ -11,13 +11,15 @@ import { Field } from '../ui/controls'
 import { useToast } from '../ui/ToastContext'
 import { DeadlineEditor, DeadlineList } from './Deadlines'
 import DraftPanel from './DraftPanel'
+import ObjectReview from './ObjectReview'
+import { TaskMilestones } from './Milestones'
 import { formatDateTime, labelOr, RiskChip, SimulationChip, SourceIcon } from './labels'
 import { Input } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
 
 /** The decision that says an entry is about a case already open: it needs the case chosen first. */
 const EXISTING = 'existing'
-const PANEL_ERRORS = ['TASK_STALE', 'TASK_NOT_OPEN', 'TASK_SEPARATION_OF_DUTIES', 'TASK_ASSIGNED_TO_OTHER', 'CONFLICT'] as const
+const PANEL_ERRORS = ['TASK_STALE', 'TASK_NOT_OPEN', 'TASK_SEPARATION_OF_DUTIES', 'TASK_ASSIGNED_TO_OTHER', 'CONFLICT', 'POLICY_FORBIDS'] as const
 
 function useErrorText() {
   const { locale } = useLocale()
@@ -184,6 +186,8 @@ export default function TaskReview({ taskId, onDecided }: { taskId: number; onDe
     {task.status === 'open' && task.deadlines?.some(item => item.status === 'proposed')
       ? <DeadlineEditor key={task.deadlines.map(item => item.id).join()} task={task} onSaved={load} />
       : task.deadlines && task.deadlines.length > 0 && <DeadlineList deadlines={task.deadlines} />}
+    <TaskMilestones taskId={task.id} />
+    <ObjectReview task={task} />
     <DraftPanel task={task} onSaved={load} />
     {task.status === 'open' && !task.mine && task.assignee && <p className="rounded-control border border-line bg-surface-raised p-3 text-sm text-ink-muted">
       {message(locale, 'panel.assign.otherPerson', { name: task.assignee.name })}</p>}

@@ -1,0 +1,132 @@
+# What happens to each supplier invoice that arrives by e-mail: its case is opened and its PDF filed, the model
+# proposes the invoice's values (each with its excerpt), a reviewer confirms or corrects them, the supplier is found
+# by its CNPJ or registered, two people approve, and the payment row is written in the office's spreadsheet.
+# The approval of the payment is the template's policy (`policies.yaml`): above the project's `large_amount`, two
+# distinct people, neither of them who entered or confirmed the values.
+id: invoice_intake
+version: 1
+title: Entrada de nota fiscal
+inputs:
+  entry: ref<entry>
+start: reserve
+nodes:
+  reserve:
+    type: connector.call
+    title: Reservar o código do caso
+    capability: case.reserve
+    inputs: {entry: inputs.entry}
+    routes: {ok: file, unknown: set_aside, denied: set_aside}
+  file:
+    type: connector.call
+    title: Arquivar a nota no Drive
+    capability: drive.file_case
+    inputs: {entry: inputs.entry}
+    routes: {ok: open, unknown: open, denied: open}
+  open:
+    type: connector.call
+    title: Abrir o caso
+    capability: case.open
+    inputs: {entry: inputs.entry}
+    routes: {ok: extract, unknown: set_aside, denied: set_aside}
+  extract:
+    type: connector.call
+    title: Ler a nota
+    capability: object.extract
+    params: {type: invoice}
+    routes: {ok: review, unknown: set_aside, denied: set_aside}
+  review:
+    type: human.task
+    title: Conferir os valores da nota
+    role: conferente
+    decisions: [confirmed, rejected]
+    bind: [extract.object]
+    routes: {confirmed: read, rejected: rejected}
+    due: P1D
+  read:
+    type: connector.call
+    title: Conferir que a nota está completa
+    capability: object.read
+    params: {type: invoice}
+    inputs: {object: extract.object}
+    routes: {ok: find_supplier, unknown: rejected, denied: rejected}
+  find_supplier:
+    type: connector.call
+    title: Encontrar o fornecedor
+    capability: object.find
+    params: {type: supplier}
+    inputs: {identifier: read.supplier_tax_id}
+    routes: {ok: by_supplier, unknown: rejected, denied: rejected}
+  by_supplier:
+    type: decision
+    title: Fornecedor cadastrado
+    when:
+      - {ref: find_supplier.found, equals: true, then: link_found}
+    otherwise: register_supplier
+  register_supplier:
+    type: connector.call
+    title: Cadastrar o fornecedor
+    capability: object.create
+    params: {type: supplier}
+    inputs: {tax_id: read.supplier_tax_id, name: read.supplier_name}
+    routes: {ok: link_registered, unknown: rejected, denied: rejected}
+  link_found:
+    type: connector.call
+    title: Vincular ao fornecedor
+    capability: object.link
+    params: {link: invoice_supplier}
+    inputs: {object: extract.object, target: find_supplier.object}
+    routes: {ok: approve, unknown: approve, denied: approve}
+  link_registered:
+    type: connector.call
+    title: Vincular ao fornecedor cadastrado
+    capability: object.link
+    params: {link: invoice_supplier}
+    inputs: {object: extract.object, target: register_supplier.object}
+    routes: {ok: approve, unknown: approve, denied: approve}
+  approve:
+    type: human.task
+    title: Aprovar o pagamento
+    role: financeiro
+    decisions: [approved, denied]
+    bind: [extract.object]
+    routes: {approved: second_approval, denied: rejected}
+    due: P1D
+  second_approval:
+    type: human.task
+    title: Segunda aprovação do pagamento
+    role: diretoria
+    decisions: [approved, denied]
+    bind: [extract.object]
+    separate_from: [approve]
+    routes: {approved: mark_approved, denied: rejected}
+    due: P2D
+  mark_approved:
+    type: connector.call
+    title: Marcar a nota como aprovada
+    capability: object.transition
+    params: {type: invoice, state: approved}
+    inputs: {object: extract.object}
+    routes: {ok: write_payment, unknown: rejected, denied: rejected}
+  write_payment:
+    type: connector.call
+    title: Lançar o pagamento na planilha
+    capability: sheet.write_object
+    params: {type: invoice}
+    inputs: {object: extract.object}
+    approval: second_approval
+    routes: {ok: done, unknown: rejected, denied: rejected}
+  set_aside:
+    type: connector.call
+    title: Separar a entrada
+    capability: entry.block
+    inputs: {entry: inputs.entry}
+    routes: {ok: blocked, unknown: blocked, denied: blocked}
+  done:
+    type: conclusion
+    outcome: approved
+  rejected:
+    type: conclusion
+    outcome: rejected
+  blocked:
+    type: conclusion
+    outcome: blocked

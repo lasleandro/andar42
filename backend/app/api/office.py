@@ -83,7 +83,7 @@ def _followed_runs(db: Session, principal: Principal, project: Project, case_id:
     if case is None:
         raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Case not found.")
     entry_ids = [entry_id for (entry_id,) in db.query(Entry.id).filter(Entry.case_id == case.id)]
-    return panel.case_run_ids(db, project.id, entry_ids)
+    return panel.case_run_ids(db, project.id, entry_ids, case.id)
 
 
 @router.get("/{project_id}/network")

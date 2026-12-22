@@ -171,8 +171,8 @@ def test_flow_run_waiting_on_version_1_finishes_on_it_while_a_new_run_follows_ve
 def test_flow_simulated_run_records_its_path_and_intended_effects_without_a_call(
         api_client, pg_engine, admin_project, flow_checkpointer):
     """Step 8: the same graph, with connectors that record; timers are due at once."""
-    catalog = Catalog(capabilities={"mail.send": Capability(connection="google_workspace", inputs={"draft": "reference"},
-                                                            outputs={"message": "reference"}, protected=True)})
+    catalog = Catalog(capabilities={"mail.send": Capability(connection="google_workspace", inputs={"draft": "ref<draft>"},
+                                                            outputs={"message": "ref<message>"}, protected=True)})
     definition = yaml.safe_load(_yaml(name="send_reply"))
     definition["nodes"]["approve"]["routes"]["approved"] = "wait"
     definition["nodes"]["wait"] = {"type": "wait.timer", "duration": "P30D", "owner": "approver", "next": "send"}
@@ -210,7 +210,9 @@ def test_flow_publication_refused_when_the_template_vocabulary_names_a_missing_n
     """Roadmap EV0 step 3: the template's words for a flow's events must name what the flow has."""
     from backend.app.services import event_vocabulary
 
-    words = {"terms": {}, "sources": {}, "flows": {"synthetic_review": {"nodes": {"gone": {}}}}}
+    real = event_vocabulary.vocabulary("oficios")  # the declared types' words stay complete (ON0 step 4)
+    words = {"terms": real["terms"], "sources": {}, "flows": {"synthetic_review": {"nodes": {"gone": {}}}},
+             "objects": real["objects"], "milestones": real["milestones"]}
     monkeypatch.setattr(event_vocabulary, "vocabulary", lambda key: words)
     response = _publish(api_client, admin_project, SYNTHETIC)
 

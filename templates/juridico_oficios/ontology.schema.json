@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "oficio": {
+      "title": "oficio",
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Número do processo, no formato CNJ (NNNNNNN-DD.AAAA.J.TR.OOOO)"
+        },
+        "issuer": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Órgão, vara ou juízo que expediu o ofício"
+        },
+        "oficio_number": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Número do ofício"
+        },
+        "request": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "O que o ofício pede ao destinatário, em uma frase"
+        },
+        "response_term": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Prazo para responder, como escrito (por exemplo: 10 dias, 48 horas)"
+        },
+        "term_start": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "A partir de quando o prazo corre, como escrito, se o ofício disser"
+        }
+      },
+      "required": [
+        "reference",
+        "issuer",
+        "request",
+        "response_term"
+      ],
+      "additionalProperties": false,
+      "description": "Um ofício judicial ou administrativo recebido pelo escritório."
+    },
+    "party": {
+      "title": "party",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Nome da parte"
+        },
+        "document": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "CPF ou CNPJ da parte, se informado"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "Uma parte do caso, como a entrada que o abriu a nomeou."
+    }
+  },
+  "x-states": {},
+  "x-links": {
+    "oficio_from_entry": {
+      "from": "oficio",
+      "to": "entry",
+      "cardinality": "one_to_one"
+    }
+  }
+}

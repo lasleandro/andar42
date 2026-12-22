@@ -24,8 +24,8 @@ from backend.app.services.flow_runtime import DatabaseRuntime
 
 pytestmark = pytest.mark.postgres
 DEFINITION = parse_definition((Path(__file__).parent / "flows" / "send_reply.yaml").read_text(encoding="utf-8"))
-CATALOG = Catalog(capabilities={"mail.send": Capability(connection="google_workspace", inputs={"draft": "reference"},
-                                                        outputs={"message": "reference"}, protected=True)})
+CATALOG = Catalog(capabilities={"mail.send": Capability(connection="google_workspace", inputs={"draft": "ref<draft>"},
+                                                        outputs={"message": "ref<message>"}, protected=True)})
 
 
 class Crash(BaseException):

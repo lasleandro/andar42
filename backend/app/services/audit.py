@@ -22,13 +22,14 @@ ACTION_PATTERN: Final = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 AUDIT_FAMILIES: Final[frozenset[str]] = frozenset({
     "auth", "tenant", "membership", "invitation", "access_grant", "project", "carteira", "secret", "flow", "task",
     "connection", "case", "entry", "model", "deadline", "alert", "draft", "oauth", "mcp", "user", "message", "reports",
+    "object", "policy",
 })
 
 #: What an event can be about.
 AUDIT_RESOURCE_TYPES: Final[frozenset[str]] = frozenset({
     "session", "tenant", "user", "membership", "invitation", "access_grant", "project", "carteira", "secret_reference",
     "flow_version", "flow_run", "task", "connection", "case", "entry", "model_credential", "alert", "draft",
-    "oauth_client", "mcp_tool", "message", "indicator",
+    "oauth_client", "mcp_tool", "message", "indicator", "object",
 })
 
 #: Keys that would carry a secret into the trail, refused at any depth of `details`.

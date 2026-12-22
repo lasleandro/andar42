@@ -1,0 +1,33 @@
+# The virtual office of "Contas a pagar": four desks, two by two. A desk holds the flows' nodes listed here.
+columns: 2
+desks:
+  - key: recepcao
+    title: Recepção
+    nodes: [reserve, file, open, set_aside]
+    agent: {name: Recepcionista, kind: rules, does: "Abre o caso da nota e guarda o PDF na pasta do caso."}
+  - key: leitura
+    title: Leitura
+    nodes: [extract, review, read, find_supplier, by_supplier, register_supplier, link_found, link_registered]
+    agent: {name: Leitor, kind: ai, does: "Lê a nota com o modelo do escritório e propõe os valores, com o trecho de cada um."}
+  - key: aprovacao
+    title: Aprovação
+    nodes: [approve, second_approval, mark_approved]
+    agent: {name: Conferente, kind: rules, does: "Confere as aprovações que a política do escritório pede."}
+  - key: pagamentos
+    title: Pagamentos
+    nodes: [write_payment, check_due, wait_due, pay, mark_paid]
+    agent: {name: Tesoureiro, kind: rules, does: "Lança o pagamento na planilha e acompanha o vencimento."}
+stations:
+  - key: conferencia
+    title: Conferência
+    roles: [conferente]
+    agents: [recepcao, leitura]
+  - key: financeiro
+    title: Financeiro
+    roles: [financeiro]
+    agents: [aprovacao, pagamentos]
+    separate_from: [diretoria]
+  - key: diretoria
+    title: Diretoria
+    roles: [diretoria]
+    agents: []

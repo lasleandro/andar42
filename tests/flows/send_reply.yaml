@@ -3,8 +3,8 @@ id: send_reply
 version: 1
 title: Send a reply
 inputs:
-  case_ref: reference
-  draft_ref: reference
+  case_ref: ref<case>
+  draft_ref: ref<draft>
 start: approve
 nodes:
   approve:

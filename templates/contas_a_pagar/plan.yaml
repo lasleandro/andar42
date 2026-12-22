@@ -1,0 +1,10 @@
+# The case plan of "Contas a pagar" (roadmap ON5). The intake (a flow for each new entry) is `intake_flow` in
+# `template.yaml`. An approved invoice starts the watch of its due date; the case closes when the invoice is paid.
+triggers:
+  - id: watch_due_date
+    on: {type: invoice, state: approved}
+    start: invoice_watch
+milestones:
+  approved: {type: invoice, state: approved}
+  paid: {type: invoice, state: paid}
+closes_when: paid

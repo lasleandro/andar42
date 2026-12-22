@@ -1,0 +1,12 @@
+# The policies of "Contas a pagar" (roadmap ON4). A policy only forbids or requires; roles and grants still decide
+# who may act. A project's administrator sets the parameters (`PUT /api/v1/projects/{id}/policy-parameters`).
+parameters:
+  large_amount:
+    range: money
+    default: "5000.00"
+    description: Above this amount, an invoice needs two approvals by different people.
+policies:
+  - id: second_approval_for_large_invoices
+    requires: {approvals: 2, separate_from: [creator]}
+    on: {action: object.transition, type: invoice, to_state: approved}
+    when: {attribute: amount, gt: param.large_amount}

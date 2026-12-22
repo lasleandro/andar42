@@ -211,7 +211,7 @@ FETCH = parse_definition("""
 id: fetch
 version: 1
 title: Fetch a message
-inputs: {case_ref: reference}
+inputs: {case_ref: ref<case>}
 start: fetch
 nodes:
   fetch:
@@ -225,7 +225,7 @@ WAIT = parse_definition("""
 id: wait
 version: 1
 title: Wait for a person
-inputs: {case_ref: reference}
+inputs: {case_ref: ref<case>}
 start: review
 nodes:
   review:
@@ -236,7 +236,7 @@ nodes:
     due: P1D
   finished: {type: conclusion, outcome: finished}
 """)
-CATALOG = Catalog(capabilities={"mail.read": Capability("google_workspace", inputs={"ref": "reference"})})
+CATALOG = Catalog(capabilities={"mail.read": Capability("google_workspace", inputs={"ref": "ref<case>"})})
 
 
 class Workspace:

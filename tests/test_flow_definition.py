@@ -31,7 +31,7 @@ def test_parse_definition_synthetic_flow_reads_every_node():
     review = definition.nodes["review"]
     assert isinstance(review, HumanTask)
     assert review.due == timedelta(days=2)
-    assert definition.inputs == {"case_ref": "reference"}
+    assert definition.inputs == {"case_ref": "ref<case>"}
 
 
 BAD_DEFINITIONS = [

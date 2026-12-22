@@ -101,6 +101,8 @@ export type CasePage = CaseSummary & {
   drafts: DraftDetail[]; sends: SendRecord[]; path: PathDesk[]; next: NextStep[]; handoffs: CaseHandoff[]; project_id: number
   /** Whether the reader may assign the case's tasks (the office's or the project's administrator). */
   can_assign: boolean
+  /** The milestones of the template's case plan, computed when read (roadmap ON5); absent from older servers. */
+  milestones?: Milestone[]
 }
 
 export type AlertItem = {
@@ -130,7 +132,12 @@ export async function getQueue(scope: WorkScope = 'mine'): Promise<{ items: Offi
   return { items, stalled }
 }
 export const getTask = (taskId: number) => readData<TaskDetail>(`/api/v1/tasks/${taskId}`)
-export const getCase = (caseId: number) => readData<CasePage>(`/api/v1/cases/${caseId}`)
+/** A milestone of the case plan (roadmap ON5), computed when read. */
+export type Milestone = { key: string; label: string | null; reached: boolean }
+export const getTaskMilestones = (taskId: number, locale: string) =>
+  readData<Milestone[]>(`/api/v1/tasks/${taskId}/milestones?locale=${encodeURIComponent(locale)}`)
+export const getCase = (caseId: number, locale: string) =>
+  readData<CasePage>(`/api/v1/cases/${caseId}?locale=${encodeURIComponent(locale)}`)
 export const searchCases = (search: string) => readData<CaseSummary[]>(`/api/v1/cases?search=${encodeURIComponent(search)}`)
 
 export const chooseCase = (taskId: number, caseId: number, key: string) =>
@@ -147,6 +154,21 @@ export const assignTask = (taskId: number, userId: number) =>
 export const getEligible = (taskId: number) => readData<Person[]>(`/api/v1/tasks/${taskId}/eligible`)
 export const setDraft = (taskId: number, body: { document_url?: string; recipients?: string[] }) =>
   writeJson<TaskDetail>(`/api/v1/tasks/${taskId}/draft`, 'PUT', body)
+
+/** One attribute of a bound object under review: its value (absent when the proposal lacks it) and the evidence that
+ *  backs it; `doubt` when nothing does (roadmap ON3 step 4). */
+export type ReviewAttribute = {
+  name: string; label: string; range: string; required: boolean; choices: string[]; value: string | number | boolean | null
+  evidence: { excerpt: string | null; page: number | null; document_id: number | null } | null; doubt: boolean
+}
+export type ReviewObject = {
+  id: number; type: string; label: string; identifier: string | null; state: string | null; state_label: string | null
+  revision: number; basis: 'declared' | 'proposed' | 'confirmed'; attributes: ReviewAttribute[]
+}
+export const getTaskObjects = (taskId: number, locale: string) =>
+  readData<ReviewObject[]>(`/api/v1/tasks/${taskId}/objects?locale=${encodeURIComponent(locale)}`)
+export const reviewObject = (taskId: number, objectId: number, revision: number, attributes: Record<string, unknown>) =>
+  writeJson<{ object_id: number; revision: number }>(`/api/v1/tasks/${taskId}/objects/${objectId}`, 'PUT', { revision, attributes })
 
 export type DeskState = 'failure' | 'awaiting_approval' | 'awaiting_data' | 'free'
 export type OfficeItem = QueueTask & {

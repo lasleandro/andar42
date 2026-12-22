@@ -16,6 +16,7 @@ terms:
   sheet_row: {pt-BR: uma linha da planilha, en-US: a spreadsheet row}
   entrada: {pt-BR: a entrada, en-US: the entry}
   oficio: {pt-BR: o ofício, en-US: the official letter}
+  parte: {pt-BR: a parte, en-US: the party}
   caso: {pt-BR: o caso, en-US: the case}
   codigo_caso: {pt-BR: o código do caso, en-US: the case code}
   prazos: {pt-BR: os prazos, en-US: the deadlines}
@@ -72,3 +73,27 @@ flows:
       review_send.denied: {pt-BR: recusou o envio, en-US: refused the send}
       reconcile.sent_by_hand: {pt-BR: informou que a resposta foi enviada à mão, en-US: reported the reply was sent by hand}
       reconcile.not_sent: {pt-BR: informou que a resposta não foi enviada, en-US: reported the reply was not sent}
+# The words of the declared types (`ontology.yaml`, roadmap ON0 step 4): each type's term, and a label per attribute,
+# state and link in each locale. Publishing a flow checks them against the ontology (rule `vocabulary`).
+objects:
+  types:
+    oficio:
+      term: oficio
+      attributes:
+        reference: {pt-BR: Número do processo, en-US: Process number}
+        issuer: {pt-BR: Órgão expedidor, en-US: Issuing body}
+        oficio_number: {pt-BR: Número do ofício, en-US: Letter number}
+        request: {pt-BR: O que se pede, en-US: What is requested}
+        response_term: {pt-BR: Prazo para responder, en-US: Term to reply}
+        term_start: {pt-BR: Início do prazo, en-US: Term starts}
+    party:
+      term: parte
+      attributes:
+        name: {pt-BR: Nome, en-US: Name}
+        document: {pt-BR: Documento, en-US: Document}
+  links:
+    oficio_from_entry: {pt-BR: Entrada do ofício, en-US: The letter's entry}
+
+# The milestones of the case plan (`plan.yaml`), as the case page names them.
+milestones:
+  respondido: {pt-BR: Respondido, en-US: Answered}

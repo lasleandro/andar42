@@ -19,7 +19,7 @@ from typing import Literal
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from ..models import Case, Entry, Party
+from ..models import Case, Entry, FlowRun, Party
 from .cases import reserve_case
 
 #: First key of the transaction lock that serializes the reservations of one reference.
@@ -31,6 +31,14 @@ class Link:
     outcome: Literal["confirmed", "new", "doubtful"]
     case_id: int | None
     reference: str | None
+
+
+def link_entry(db: Session, entry: Entry, case_id: int) -> None:
+    """The entry is about the case: so are the runs started on it that have no case yet (roadmap ON5)."""
+    entry.case_id = case_id
+    db.query(FlowRun).filter(FlowRun.project_id == entry.project_id, FlowRun.case_id.is_(None),
+                             FlowRun.inputs["inputs.entry"].as_string() == str(entry.id)).update(
+        {FlowRun.case_id: case_id}, synchronize_session=False)
 
 
 def name_key(name: str) -> str:
@@ -82,5 +90,5 @@ def reserve_for_entry(db: Session, entry: Entry, *, pattern: str, prefix: str, s
         if fields.get("party_name", "").strip():
             db.add(Party(tenant_id=entry.tenant_id, case_id=case.id, name=fields["party_name"].strip()[:255],
                          name_key=name_key(fields["party_name"]), document=(fields.get("party_document") or None)))
-    entry.case_id = case.id
+    link_entry(db, entry, case.id)
     return case

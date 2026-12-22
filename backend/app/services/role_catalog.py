@@ -75,6 +75,8 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
     Action("projects.create", "projects", "change", SETTINGS, (
         ("POST", f"{_P}/projects"), ("POST", f"{_P}/projects/{{project_id}}/carteiras"))),
     Action("desks.rename", "projects", "change", SETTINGS, (("PUT", f"{_P}/projects/{{project_id}}/desks/{{desk_key}}"),)),
+    Action("policies.parameters", "projects", "change", SETTINGS, (
+        ("GET", f"{_P}/projects/{{project_id}}/policy-parameters"), ("PUT", f"{_P}/projects/{{project_id}}/policy-parameters"))),
     Action("flows.publish", "projects", "change", ADMIN, (
         ("GET", f"{_P}/projects/{{project_id}}/flows"), ("POST", f"{_P}/projects/{{project_id}}/flows"),
         ("GET", f"{_P}/flow-versions/{{version_id}}/graph"))),
@@ -98,10 +100,12 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
         ("PUT", f"{_P}/projects/{{project_id}}/status"), ("PUT", f"{_P}/connections/{{connection_id}}/paused"))),
     Action("trail.view", "oversight", "view", SETTINGS, (("GET", f"{_P}/audit/events"),)),
     Action("cases.view", "work", "view", WORK, (("GET", f"{_P}/cases"), ("GET", f"{_P}/cases/{{case_id}}"),
-                                                 ("GET", f"{_P}/cases/{{case_id}}/events"))),
+                                                 ("GET", f"{_P}/cases/{{case_id}}/events"),
+                                                 ("GET", f"{_P}/cases/{{case_id}}/objects"),
+                                                 ("GET", f"{_P}/cases/{{case_id}}/provenance"))),
     Action("office.view", "work", "view", WORK, (
         ("GET", f"{_P}/office"), ("GET", f"{_P}/office/{{project_id}}"), ("GET", f"{_P}/office/{{project_id}}/network"),
-        ("GET", f"{_P}/office/{{project_id}}/team"),
+        ("GET", f"{_P}/office/{{project_id}}/team"), ("GET", f"{_P}/office/{{project_id}}/data-center"),
         ("GET", f"{_P}/office/{{project_id}}/stations"), ("GET", f"{_P}/office/{{project_id}}/events"),
         ("GET", f"{_P}/office/{{project_id}}/stations/{{station_key}}/tasks"))),
     Action("messages.send", "work", "change", WORK, (("POST", f"{_P}/office/{{project_id}}/messages"),)),
@@ -109,7 +113,8 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
         ("GET", f"{_P}/tasks"), ("GET", f"{_P}/tasks/queue"), ("GET", f"{_P}/tasks/{{task_id}}"),
         ("POST", f"{_P}/tasks/{{task_id}}/decisions"), ("POST", f"{_P}/tasks/{{task_id}}/case"),
         ("PUT", f"{_P}/tasks/{{task_id}}/deadlines"), ("PUT", f"{_P}/tasks/{{task_id}}/draft"),
-        ("PUT", f"{_P}/tasks/{{task_id}}/assignee"))),
+        ("PUT", f"{_P}/tasks/{{task_id}}/assignee"), ("GET", f"{_P}/tasks/{{task_id}}/objects"),
+        ("PUT", f"{_P}/tasks/{{task_id}}/objects/{{object_id}}"), ("GET", f"{_P}/tasks/{{task_id}}/milestones"))),
     Action("tasks.assign", "work", "change", MANAGERS, (
         ("GET", f"{_P}/tasks/queue"), ("PUT", f"{_P}/tasks/{{task_id}}/assignee"), ("GET", f"{_P}/tasks/{{task_id}}/eligible"))),
     # The person's own work through their assistant (MCP tools; no route of the API).
@@ -144,7 +149,8 @@ PLATFORM_PREFIX = f"{_P}/platform/"
 
 #: The tool each capability on a Workspace connection uses; a capability of the platform itself uses Andar 42.
 TOOL_OF_CAPABILITY = {
-    "drive.file_case": "drive", "sheet.register_case": "sheets", "case.extract": "model",
+    "drive.file_case": "drive", "sheet.register_case": "sheets", "sheet.write_object": "sheets", "case.extract": "model",
+    "object.extract": "model",
     "draft.write": "docs", "draft.check": "docs", "mail.send_approved": "gmail", "mail.confirm_sent": "gmail",
 }
 MAX_PROJECTS = 50

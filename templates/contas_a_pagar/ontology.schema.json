@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "invoice": {
+      "title": "invoice",
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Número da nota fiscal, no formato NF-NNNN"
+        },
+        "supplier_tax_id": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "CNPJ do fornecedor emitente"
+        },
+        "supplier_name": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Razão social do fornecedor emitente"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^-?\\d{1,15}(\\.\\d{1,2})?$",
+          "description": "Valor total da nota, em reais, com duas casas decimais"
+        },
+        "due_on": {
+          "type": "string",
+          "format": "date",
+          "description": "Data de vencimento, no formato AAAA-MM-DD"
+        }
+      },
+      "required": [
+        "number",
+        "supplier_tax_id",
+        "supplier_name",
+        "amount",
+        "due_on"
+      ],
+      "additionalProperties": false,
+      "description": "A supplier's invoice to be paid."
+    },
+    "supplier": {
+      "title": "supplier",
+      "type": "object",
+      "properties": {
+        "tax_id": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "CNPJ"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Razão social"
+        }
+      },
+      "required": [
+        "tax_id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "A company the office pays."
+    }
+  },
+  "x-states": {
+    "invoice": [
+      "received",
+      "approved",
+      "paid"
+    ]
+  },
+  "x-links": {
+    "invoice_supplier": {
+      "from": "invoice",
+      "to": "supplier",
+      "cardinality": "many_to_one"
+    }
+  }
+}

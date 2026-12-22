@@ -1,0 +1,26 @@
+# The declared types of the ofícios template (roadmap ON0 step 5). The platform keeps the kernel types (entry, case,
+# document, task, deadline, alert, message, run); this file adds what an office of this kind works with. A strict
+# subset of LinkML's shape: `types` are classes, `attributes` are slots with a `range`.
+#
+# `oficio` carries the fields the office's model reads from an ofício (`template.yaml`, `extraction`): a `required`
+# attribute must be found in the original for an extraction to be complete. Its words are in `vocabulary.yaml`
+# (`objects`). `party` describes the parties as a declared type; their rows stay in the `parties` table (D-ON3).
+types:
+  oficio:
+    description: Um ofício judicial ou administrativo recebido pelo escritório.
+    container: case
+    attributes:
+      reference: {range: text, required: true, description: "Número do processo, no formato CNJ (NNNNNNN-DD.AAAA.J.TR.OOOO)"}
+      issuer: {range: text, required: true, description: "Órgão, vara ou juízo que expediu o ofício"}
+      oficio_number: {range: text, description: "Número do ofício"}
+      request: {range: text, required: true, description: "O que o ofício pede ao destinatário, em uma frase"}
+      response_term: {range: text, required: true, description: "Prazo para responder, como escrito (por exemplo: 10 dias, 48 horas)"}
+      term_start: {range: text, description: "A partir de quando o prazo corre, como escrito, se o ofício disser"}
+  party:
+    description: Uma parte do caso, como a entrada que o abriu a nomeou.
+    container: case
+    attributes:
+      name: {range: text, required: true, description: "Nome da parte"}
+      document: {range: text, description: "CPF ou CNPJ da parte, se informado"}
+links:
+  oficio_from_entry: {from: oficio, to: entry, cardinality: one_to_one, description: "A entrada que trouxe o ofício"}

@@ -31,7 +31,7 @@ from .audit import record_event
 from .case_folders import file_case
 from .connections import service_account_key
 from .extraction import extract_case
-from .linking import propose_link, reserve_for_entry
+from .linking import link_entry, propose_link, reserve_for_entry
 from .model_calls import ProviderFor, gemini_for
 from .sheets import write_register
 from .templates import template_settings
@@ -61,7 +61,7 @@ def _settings(db: Session, entry: Entry) -> dict[str, Any]:
 def _propose(db: Session, entry: Entry, key: str) -> dict:
     link = propose_link(db, entry, _settings(db, entry)["link"]["reference_pattern"])
     if link.outcome == "confirmed":
-        entry.case_id = link.case_id
+        link_entry(db, entry, link.case_id)
     return {"link": link.outcome, "case": str(link.case_id or "")}
 
 
@@ -259,10 +259,11 @@ def product_connectors(engine: Engine, workspace_for: Callable[[str, str], Works
     """The connector of every capability in `flows/registry.PRODUCT_CATALOG`; `provider_for` builds the tenant's
     model (Gemini by default)."""
     from .answer_actions import answer_connectors  # it builds on this module's actions
+    from .object_actions import object_connectors
 
     sessions = sessionmaker(bind=engine)
     provider_for = provider_for or gemini_for(get_settings())
-    return answer_connectors(engine, workspace_for) | {
+    return answer_connectors(engine, workspace_for) | object_connectors(engine, workspace_for, provider_for) | {
         "entry.propose_link": InternalAction(sessions, _propose),
         "case.reserve": InternalAction(sessions, _reserve),
         "entry.attach": InternalAction(sessions, _attach),

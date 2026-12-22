@@ -21,8 +21,20 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraint
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z](?:_?[a-z0-9])*$", max_length=63)]
 #: `inputs.<name>` or `<node>.<output>`.
 Ref = Annotated[str, StringConstraints(pattern=r"^[a-z](?:_?[a-z0-9])*\.[a-z](?:_?[a-z0-9])*$", max_length=127)]
-#: The types a value can have. A value of type `reference` points at content kept elsewhere (a document, a message).
-ValueType = Literal["text", "number", "date", "flag", "reference", "choice"]
+#: The types a value can have (roadmap ON2): the scalars, `money` (a decimal string), `ref<type>` (the id of a record of
+#: a kernel or declared type, `ontology/`), and `external` (a pointer the ontology does not type: content outside
+#: Andar 42, such as a Drive folder, or a platform record that is not a kernel type). `reference`, the untyped
+#: reference of the versions published before ON2, is still read so those versions run to their end; publication
+#: refuses it (rule `unknown_type`).
+SCALAR_TYPES = ("text", "number", "date", "flag", "choice", "money", "external")
+LEGACY_REFERENCE = "reference"
+ValueType = Annotated[str, StringConstraints(
+    pattern=r"^(text|number|date|flag|choice|money|external|reference|ref<[a-z](?:_?[a-z0-9])*>)$", max_length=70)]
+
+
+def ref_type(value_type: str) -> str | None:
+    """The type a `ref<type>` points to; None for any other value type."""
+    return value_type[4:-1] if value_type.startswith("ref<") else None
 Scalar = Union[str, int, bool]
 
 #: The outcomes of a connector call (project document, "Catálogo mínimo de componentes": receipt, refusal or
@@ -89,17 +101,24 @@ class Decision(_Step):
 
 
 class WaitTimer(_Step):
-    """Wait for `duration`. `owner` is the role that answers for the wait when it runs late."""
+    """Wait for `duration`, or `until` a date value of the run less `before` (roadmap ON7: an object's due date).
+    `owner` is the role that answers for the wait when it runs late."""
 
     type: Literal["wait.timer"]
-    duration: timedelta
+    duration: timedelta | None = None
+    until: Ref | None = None
+    before: timedelta = timedelta(0)
     owner: Key | None = None
     next: Key
 
     @model_validator(mode="after")
     def _positive(self) -> WaitTimer:
-        if self.duration <= timedelta(0):
+        if (self.duration is None) == (self.until is None):
+            raise ValueError("a wait takes a duration or a date to wait until, one of them")
+        if self.duration is not None and self.duration <= timedelta(0):
             raise ValueError("duration must be positive")
+        if self.before < timedelta(0) or (self.before and self.until is None):
+            raise ValueError("before is a positive margin of an until")
         return self
 
 
@@ -111,11 +130,14 @@ class ConnectorRoutes(_Shape):
 
 class ConnectorCall(_Step):
     """An operation on a connected system. A protected capability needs `approval`: the human task whose
-    `approved` decision authorizes it."""
+    `approved` decision authorizes it. A parametrized capability names what it acts on in `params`
+    (`{type: invoice}`)."""
 
     type: Literal["connector.call"]
     capability: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", max_length=127)]
     inputs: dict[Key, Ref] = Field(default_factory=dict)
+    #: The parameters of a parametrized capability (roadmap ON3): the declared type, state or link it acts on.
+    params: dict[Key, Key] = Field(default_factory=dict)
     approval: Key | None = None
     routes: ConnectorRoutes
 

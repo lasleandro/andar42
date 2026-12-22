@@ -307,6 +307,20 @@ que já existe, primeiro vincule a entrada a ele: o painel mostra os casos poss�
 nome da parte, com o CPF ou CNPJ de cada uma) e uma busca por código, processo ou título. Clique em **Vincular** no
 caso certo, e só então **Caso existente** fica disponível.
 
+Algumas tarefas pedem que você confira o que o assistente leu nos documentos (os dados de uma nota fiscal, por
+exemplo). Elas mostram **Valores a confirmar**: um campo para cada dado, já preenchido com o valor lido, e ao lado o
+trecho do documento de onde ele saiu, com a página. Um campo sem trecho diz **Sem fonte encontrada: confira este
+valor**. Corrija o que estiver errado, complete o que faltar e clique em **Confirmar valores**; só depois decida a
+tarefa. O Andar 42 guarda o valor lido e o confirmado, com quem confirmou, e um valor que você não mudou continua
+ligado ao trecho de onde veio. Se alguém mudou os valores enquanto você conferia, eles são recarregados para você
+conferir de novo.
+
+Uma regra do escritório pode recusar uma decisão, mesmo de quem tem o papel para tomá-la: por exemplo, quem cadastrou
+uma nota não pode ser também quem a aprova, ou uma nota acima de um valor pede uma segunda aprovação de outra pessoa.
+O painel avisa que a regra não permite, e a recusa fica registrada na trilha de auditoria do escritório. Quem administra o projeto ajusta os valores
+dessas regras (como o valor acima do qual uma segunda aprovação é pedida); as regras em si vêm do modelo do
+escritório, instalado pela equipe do Andar 42.
+
 Se a tarefa mudou desde que você a abriu, o Andar 42 recusa a decisão e mostra a tarefa de novo: confira e decida
 outra vez. Se outra pessoa já decidiu, a tarefa sai da sua fila.
 
@@ -415,6 +429,12 @@ mesa onde ele parou por falha e as que ainda virão. Quando há uma tarefa abert
 que mesa, com quem ela está (ou quem pode decidi-la, enquanto espera na fila do departamento) e quando vence; o botão
 **Abrir a tarefa** leva à tarefa no painel. Quem administra o escritório ou o projeto vê ali também **Atribuir a**,
 para passar a tarefa a outra pessoa (veja [Com quem está cada tarefa](#com-quem-está-cada-tarefa)).
+
+Os **marcos** são os pontos que contam para o escritório na vida do caso, com os nomes do seu modelo (por exemplo,
+**Respondido**, quando a resposta foi enviada e o envio confirmado; ou **Aprovada** e **Paga**, para uma nota
+fiscal). Cada marco aparece como alcançado ou ainda não. Nada é marcado à mão: o Andar 42 confere o que já aconteceu
+no caso, e um marco alcançado continua alcançado (uma nota paga também foi aprovada). Os mesmos marcos aparecem no
+painel, ao lado da tarefa que você está decidindo. Em alguns modelos, alcançar um marco encerra o caso.
 
 Mais abaixo, as abas:
 

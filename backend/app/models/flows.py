@@ -68,6 +68,8 @@ class FlowRun(Base):
         ForeignKeyConstraint(["tenant_id", "flow_version_id"], ["flow_versions.tenant_id", "flow_versions.id"],
                              name="fk_flow_runs_version"),
         ForeignKeyConstraint(["tenant_id", "carteira_id"], ["carteiras.tenant_id", "carteiras.id"], name="fk_flow_runs_carteira"),
+        ForeignKeyConstraint(["tenant_id", "case_id"], ["cases.tenant_id", "cases.id"], name="fk_flow_runs_case"),
+        Index("ix_flow_runs_case", "tenant_id", "case_id"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -75,6 +77,9 @@ class FlowRun(Base):
     project_id = Column(Integer, nullable=False, index=True)
     flow_version_id = Column(Integer, nullable=False)
     carteira_id = Column(Integer, nullable=True)
+    #: The case the run works on (roadmap ON5): set when it starts on a case, or when its intake opens one. Several
+    #: runs may be active on one case.
+    case_id = Column(Integer, nullable=True)
     #: The run's inputs: references and short values, never document content.
     inputs = Column(JSON, nullable=False, default=dict)
     simulation = Column(Boolean, nullable=False, default=False)
@@ -83,6 +88,27 @@ class FlowRun(Base):
     started_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
     finished_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class TriggerFiring(Base):
+    """A trigger of the template's case plan fired on a case (roadmap ON5): one row per trigger and case, or per
+    trigger, case and event for a trigger that repeats, so two workers that see the same event start one run."""
+
+    __tablename__ = "flow_trigger_firings"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "case_id", "trigger_key", "occurrence", name="uq_flow_trigger_firings_once"),
+        ForeignKeyConstraint(["tenant_id", "case_id"], ["cases.tenant_id", "cases.id"], name="fk_flow_trigger_firings_case"),
+        ForeignKeyConstraint(["tenant_id", "run_id"], ["flow_runs.tenant_id", "flow_runs.id"], name="fk_flow_trigger_firings_run"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
+    case_id = Column(Integer, nullable=False)
+    trigger_key = Column(String(63), nullable=False)
+    #: `once`, or `event:<id>` for a trigger that repeats.
+    occurrence = Column(String(40), nullable=False)
+    run_id = Column(Integer, nullable=True)
+    fired_at = Column(DateTime(timezone=True), nullable=False, default=_now)
 
 
 class NodeActivation(Base):

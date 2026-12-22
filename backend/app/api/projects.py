@@ -1,15 +1,18 @@
 """Projects of the session's tenant and their carteiras, for its administrators (`/api/v1/projects`).
 
 A project is created from a template (`services/templates.py`); a carteira narrows access within a project.
-Both creations need an `Idempotency-Key`. `/{id}/desks` lists the project's desks and renames one (`services/desks.py`).
+Both creations need an `Idempotency-Key`. `/{id}/desks` lists the project's desks and renames one (`services/desks.py`);
+`/{id}/policy-parameters` reads and sets the values its template's policies use (roadmap ON4).
 The administrator and the gestor de configuração use all of it.
 """
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from .. import error_codes
@@ -17,10 +20,11 @@ from ..core.access import Principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Carteira, Project
-from ..services import desks, team_profile
+from ..ontology.policies import parameter_value
+from ..services import desks, policy_check, team_profile
 from ..services.audit import record_event
 from ..services.idempotency import run_once
-from ..services.templates import TEMPLATES
+from ..services.templates import TEMPLATES, template_policies
 from .guards import settings_admin, settings_write
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
@@ -157,3 +161,40 @@ def rename_desk(project_id: int, desk_key: str, body: DeskNameIn, principal: Pri
         raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Desk not found.") from None
     db.commit()
     return {"data": _desk_body(desk)}
+
+
+def _parameters_body(project: Project) -> list[dict]:
+    declared = template_policies(project.template_key).parameters
+    values = policy_check.parameters(project)
+    return [{"name": name, "range": spec.range, "description": spec.description,
+             "default": parameter_value(spec, spec.default), "value": values[name]}
+            for name, spec in declared.items()]
+
+
+@router.get("/{project_id}/policy-parameters")
+def policy_parameters(project_id: int, principal: Principal = Depends(settings_admin),
+                      db: Session = Depends(get_db)) -> dict:
+    """The parameters the project's template declares for its policies, with their defaults and current values."""
+    return {"data": _parameters_body(_project(db, principal, project_id))}
+
+
+class ParametersIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    values: dict[Annotated[str, StringConstraints(pattern=r"^[a-z](?:_?[a-z0-9])*$", max_length=63)],
+                 str | int | float] = Field(min_length=1, max_length=50)
+
+
+@router.put("/{project_id}/policy-parameters")
+def set_policy_parameters(project_id: int, body: ParametersIn, principal: Principal = Depends(settings_write),
+                          db: Session = Depends(get_db)) -> dict:
+    """Set some of the parameters, each checked by its range; audited with the old and new values. A change applies
+    to decisions after it."""
+    project = _project(db, principal, project_id)
+    try:
+        policy_check.set_parameters(db, principal.user_id, project, body.values)
+    except ValueError:
+        raise api_error(status.HTTP_400_BAD_REQUEST, error_codes.VALIDATION_FAILED,
+                        "A value is not a parameter of this office, or does not fit it.") from None
+    body = _parameters_body(project)
+    db.commit()
+    return {"data": body}

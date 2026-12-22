@@ -7,7 +7,7 @@ A decision needs an `Idempotency-Key`; a retry with the same key gets the first 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
@@ -19,7 +19,8 @@ from ..core.access import Principal, get_principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import FlowTask
-from ..services import assignment, flow_tasks, panel, projection, team
+from ..services import (assignment, case_plan, flow_tasks, object_review, objects, panel, policy_check, projection,
+                        team)
 from ..services.idempotency import run_once
 from .guards import member_write, work_scope
 
@@ -34,6 +35,7 @@ _REFUSALS = {
                                             "Someone else must decide this task: you decided an earlier step of it."),
     error_codes.CONFLICT: (status.HTTP_409_CONFLICT, "This entry is already linked to another case."),
     error_codes.TASK_ASSIGNED_TO_OTHER: (status.HTTP_403_FORBIDDEN, "This task is assigned to someone else."),
+    error_codes.POLICY_FORBIDS: (status.HTTP_403_FORBIDDEN, "A rule of this office does not let you take this decision."),
 }
 _ASSIGNMENT_REFUSALS = {
     error_codes.TASK_NOT_OPEN: _REFUSALS[error_codes.TASK_NOT_OPEN],
@@ -41,6 +43,11 @@ _ASSIGNMENT_REFUSALS = {
     error_codes.ACCESS_DENIED: (status.HTTP_403_FORBIDDEN, "Only a manager assigns a task to someone else."),
     error_codes.TASK_ASSIGNEE_NOT_ELIGIBLE: (status.HTTP_400_BAD_REQUEST,
                                              "This person cannot hold this task in this project."),
+}
+_OBJECT_REFUSALS = {
+    error_codes.TASK_NOT_OPEN: _REFUSALS[error_codes.TASK_NOT_OPEN],
+    error_codes.OBJECT_CONFLICT: (status.HTTP_409_CONFLICT, "This record changed since you opened it. Open it again."),
+    error_codes.OBJECT_INVALID: (status.HTTP_400_BAD_REQUEST, "Some values do not fit their fields."),
 }
 _DRAFT_REFUSALS = {
     error_codes.TASK_NOT_OPEN: _REFUSALS[error_codes.TASK_NOT_OPEN],
@@ -192,6 +199,16 @@ def set_draft(task_id: int, body: DraftIn, principal: Principal = Depends(member
     return {"data": panel.task_detail(db, principal, task_id, datetime.now(timezone.utc))}
 
 
+def _record_policy_refusal(db: Session, principal: Principal, task_id: int, refusal: policy_check.Refusal) -> None:
+    """The refused decision changes nothing, but the trail keeps the policy and the facts it used."""
+    db.rollback()
+    principal.bind(db)
+    run_id = db.get(FlowTask, task_id).run_id
+    policy_check.record_refusal(db, principal.tenant_id, principal.user_id, refusal, resource_type="task",
+                                resource_id=task_id, run_id=run_id)
+    db.commit()
+
+
 @router.post("/{task_id}/decisions", status_code=status.HTTP_201_CREATED)
 def decide_task(task_id: int, body: DecisionIn, request: Request, principal: Principal = Depends(member_write),
                 db: Session = Depends(get_db)) -> JSONResponse:
@@ -201,6 +218,8 @@ def decide_task(task_id: int, body: DecisionIn, request: Request, principal: Pri
         try:
             task = flow_tasks.decide(db, principal, task_id, body.decision, body.bound_digest)
         except flow_tasks.TaskRefused as refused:
+            if refused.refusal is not None:
+                _record_policy_refusal(db, principal, task_id, refused.refusal)
             status_code, message = _REFUSALS[refused.code]
             raise api_error(status_code, refused.code, message) from None
         if task is None:
@@ -239,3 +258,52 @@ def eligible_people(task_id: int, principal: Principal = Depends(get_principal),
     if people is None:
         raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Task not found.")
     return {"data": team.people_by_id(db, people)}
+
+
+def _decidable(db: Session, principal: Principal, task_id: int) -> FlowTask:
+    task = flow_tasks.decidable_tasks(db, principal).filter(FlowTask.id == task_id).one_or_none()
+    if task is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Task not found.")
+    return task
+
+
+@router.get("/{task_id}/objects")
+def task_objects(task_id: int, locale: Literal["pt-BR", "en-US"] = Query("pt-BR"),
+                 principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    """The declared objects the task binds (roadmap ON3 step 4), each value beside its evidence, to confirm or
+    correct."""
+    return {"data": object_review.for_task(db, principal, _decidable(db, principal, task_id), locale)}
+
+
+@router.get("/{task_id}/milestones")
+def task_milestones(task_id: int, locale: Literal["pt-BR", "en-US"] = Query("pt-BR"),
+                    principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    """The milestones of the task's case (roadmap ON5 step 3), reached or not, in the template's words."""
+    return {"data": case_plan.for_task(db, _decidable(db, principal, task_id), locale)}
+
+
+class ObjectReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    #: The revision number the person saw.
+    revision: int = Field(ge=1)
+    #: Every value the person confirms or corrects; an attribute left out is removed.
+    attributes: dict[Annotated[str, StringConstraints(pattern=r"^[a-z](?:_?[a-z0-9])*$", max_length=63)], Any] = Field(
+        max_length=100)
+
+
+@router.put("/{task_id}/objects/{object_id}")
+def review_object(task_id: int, object_id: int, body: ObjectReviewIn, principal: Principal = Depends(member_write),
+                  db: Session = Depends(get_db)) -> dict:
+    """Confirm or correct a bound object's values: a `confirmed` revision derived from the one the person saw. 409
+    when the object changed since; 400 when a value does not fit its field."""
+    task = _decidable(db, principal, task_id)
+    try:
+        revision = object_review.confirm(db, principal, task, object_id, body.revision, body.attributes)
+    except objects.ObjectRefused as refused:
+        status_code, message = _OBJECT_REFUSALS[refused.code]
+        raise api_error(status_code, refused.code, message) from None
+    if revision is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Record not found in this task.")
+    number = revision.number
+    db.commit()
+    return {"data": {"object_id": object_id, "revision": number, "basis": "confirmed"}}

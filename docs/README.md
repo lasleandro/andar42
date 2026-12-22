@@ -43,6 +43,17 @@ reads or writes, what can reach the model, and, case by case, every file, row an
 template declares the resources it needs, the platform closes how each system is reached, a ledger records each
 touch, and the settings get a "Mapa de acessos" with an exportable access manifest. Proposed, not built.
 
+The [ontology lego pieces roadmap](FINISHED_ROADMAPS/ROADMAP_ONTOLOGY_LEGO_PIECES_2026-12-22.md) is what lets a
+second company's work run on Andar 42 without changing the platform. The platform keeps a closed set of kernel types
+(entry, case, document, task, ...); a template declares its own business types in `ontology.yaml` (an ofício, an
+invoice, a supplier), with typed links, states and attributes kept as revisions that say whether a value was declared,
+proposed by the model or confirmed by a person, beside its evidence. Flows pass typed references (`ref<invoice>`),
+one set of generic capabilities works on any declared type, a template's `policies.yaml` adds conditions that can only
+narrow what roles allow (a second approval above an amount the office sets), and its `plan.yaml` starts further flows
+on a case and names the milestones that close it. A case's trail exports as W3C PROV for auditors. It is built, and
+proved by a second template, accounts payable, written with no platform change; its Progress section lists where the
+build departs from the plan and the three gaps the proof found.
+
 The [office encounters roadmap](ROADMAPS/ROADMAP_OFFICE_ENCOUNTERS_2026-12-21.md) makes walking in the room lead
 somewhere: coming up to a colleague, person or agent, or clicking them, opens a small menu to walk on, leave a
 message ("recado") that waits for them in Andar 42, or see what they are doing today. Clicking a room's name opens

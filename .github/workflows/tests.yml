@@ -13,6 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  template-proof:
+    # A branch that adds a template changes no platform code (ontology roadmap, ON7 step 2).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/check_template_branch.py "origin/${{ github.base_ref }}"
+
   backend:
     runs-on: ubuntu-24.04
     services:

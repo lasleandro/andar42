@@ -165,6 +165,15 @@ def test_rls_person_reads_invitations_to_their_address_in_every_tenant_and_no_ot
     assert sorted(visible) == sorted([(two_tenants[0], mine), (two_tenants[1], mine)])
 
 
+#: The platform's own tables whose `tenant_id` only says which office a row concerns, read by platform routes and
+#: never through a tenant's session; their migrations say why each has no row-level policy.
+PLATFORM_TABLES_WITH_A_TENANT_COLUMN = {
+    "platform_events": "the console's trail; a row may belong to no tenant (migration 8a1c4e2f6b70)",
+    "oauth_clients": "the platform's list of assistants; an office's own client is filtered by the services "
+                     "(migration f6b8d0a2c4e7)",
+}
+
+
 def test_rls_every_table_with_a_tenant_column_is_forced(pg_engine):
     """A new tenant-owned table without row-level security fails here, before it can leak."""
     with pg_engine.connect() as connection:
@@ -172,7 +181,7 @@ def test_rls_every_table_with_a_tenant_column_is_forced(pg_engine):
             "SELECT c.relname FROM pg_class c JOIN information_schema.columns col "
             "ON col.table_name = c.relname AND col.table_schema = 'public' AND col.column_name = 'tenant_id' "
             "WHERE c.relkind = 'r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")).scalars().all()
-    assert unprotected == []
+    assert sorted(set(unprotected) - set(PLATFORM_TABLES_WITH_A_TENANT_COLUMN)) == []
 
 
 def test_rls_application_role_owns_no_table(pg_engine):

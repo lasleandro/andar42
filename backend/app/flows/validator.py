@@ -10,7 +10,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from .catalog import Catalog
+from ..ontology.policies import On
+from .catalog import Catalog, Signature
 from .definition import (
     Conclusion,
     ConnectorCall,
@@ -18,9 +19,11 @@ from .definition import (
     FlowDefinition,
     HumanTask,
     NativeStep,
+    LEGACY_REFERENCE,
     Subflow,
     ValueType,
     WaitTimer,
+    ref_type,
 )
 
 MISSING_REFERENCE = "missing_reference"
@@ -31,6 +34,8 @@ LOOP_WITHOUT_LIMIT = "loop_without_limit"
 WAIT_WITHOUT_OWNER = "wait_without_owner"
 EFFECT_WITHOUT_APPROVAL = "effect_without_approval"
 MISSING_CONNECTION = "missing_connection"
+UNKNOWN_TYPE = "unknown_type"
+POLICY_UNMET = "policy_unmet"
 
 #: The decision of an approval task that authorizes a protected effect.
 APPROVED = "approved"
@@ -78,6 +83,8 @@ def reads(node) -> list[str]:
             return [condition.ref for condition in node.when]
         case ConnectorCall() | Subflow() | NativeStep():
             return list(node.inputs.values())
+        case WaitTimer() if node.until is not None:
+            return [node.until]
     return []
 
 
@@ -99,6 +106,7 @@ class _Check:
     def run(self) -> list[Problem]:
         self._targets()
         self._catalog_entries()
+        self._value_types()
         reachable = self._reachable(self.definition.start, skip=None)
         for name in self.nodes:
             if name not in reachable:
@@ -108,6 +116,7 @@ class _Check:
         self._loops()
         self._owners()
         self._effects()
+        self._policies()
         return self.problems
 
     def _problem(self, rule: str, node: str | None, detail: str) -> None:
@@ -127,6 +136,13 @@ class _Check:
                 if not isinstance(self.nodes.get(other), HumanTask):
                     self._problem(MISSING_REFERENCE, name, f"separate_from names {other}, which is not a human task")
 
+    def _signature(self, node: ConnectorCall) -> Signature | None:
+        """The call's signature; None when its capability does not exist or its parameters name nothing."""
+        try:
+            return self.catalog.signature(node.capability, node.params)
+        except ValueError:
+            return None
+
     def _catalog_entries(self) -> None:
         for name, node in self.nodes.items():
             match node:
@@ -135,10 +151,41 @@ class _Check:
                 case ConnectorCall() if self.catalog.capabilities[node.capability].connection not in self.connections:
                     connection = self.catalog.capabilities[node.capability].connection
                     self._problem(MISSING_CONNECTION, name, f"the tenant has no {connection} connection")
+                case ConnectorCall():
+                    self._parameters(name, node)
                 case NativeStep() if node.function not in self.catalog.functions:
                     self._problem(MISSING_REFERENCE, name, f"function {node.function} does not exist")
                 case Subflow():
                     self._subflow(name, node)
+
+    def _parameters(self, name: str, node: ConnectorCall) -> None:
+        try:
+            self.catalog.signature(node.capability, node.params)
+        except ValueError as refused:
+            self._problem(MISSING_REFERENCE, name, str(refused))
+
+    def _declared_types(self) -> list[tuple[str | None, str, str]]:
+        """`(node, where, type)` for every value type the flow and what it calls declare."""
+        found = [(None, f"input {key}", kind) for key, kind in self.definition.inputs.items()]
+        for name, node in self.nodes.items():
+            entry = None
+            if isinstance(node, ConnectorCall):
+                entry = self._signature(node)
+            elif isinstance(node, NativeStep):
+                entry = self.catalog.functions.get(node.function)
+            if entry is None:
+                continue
+            found += [(name, f"input {key}", kind) for key, kind in entry.inputs.items()]
+            found += [(name, f"output {key}", kind) for key, kind in entry.outputs.items()]
+        return found
+
+    def _value_types(self) -> None:
+        """Every `ref<type>` names a kernel or declared type; the untyped `reference` is no longer published."""
+        for node, where, kind in self._declared_types():
+            if kind == LEGACY_REFERENCE:
+                self._problem(UNKNOWN_TYPE, node, f"{where} is an untyped reference: use ref<type> or external")
+            elif ref_type(kind) is not None and ref_type(kind) not in self.catalog.types:
+                self._problem(UNKNOWN_TYPE, node, f"{where} refers to {ref_type(kind)!r}, which is not a type")
 
     def _subflow(self, name: str, node: Subflow) -> None:
         child = self.catalog.flow(node.flow, node.version)
@@ -162,8 +209,8 @@ class _Check:
                 return {f"{name}.decision": Value("choice", frozenset(node.decisions))}
             case Subflow():
                 return {f"{name}.outcome": Value("choice", frozenset(node.routes))}
-            case ConnectorCall() if label == "ok" and node.capability in self.catalog.capabilities:
-                outputs = self.catalog.capabilities[node.capability].outputs
+            case ConnectorCall() if label == "ok" and self._signature(node) is not None:
+                outputs = self._signature(node).outputs
                 return {f"{name}.{key}": Value(kind) for key, kind in outputs.items()}
             case NativeStep() if node.function in self.catalog.functions:
                 outputs = self.catalog.functions[node.function].outputs
@@ -209,8 +256,8 @@ class _Check:
 
     def _expected_inputs(self, node) -> dict[str, ValueType] | None:
         match node:
-            case ConnectorCall() if node.capability in self.catalog.capabilities:
-                return dict(self.catalog.capabilities[node.capability].inputs)
+            case ConnectorCall() if self._signature(node) is not None:
+                return dict(self._signature(node).inputs)
             case NativeStep() if node.function in self.catalog.functions:
                 return dict(self.catalog.functions[node.function].inputs)
             case Subflow() if self.catalog.flow(node.flow, node.version) is not None:
@@ -218,6 +265,8 @@ class _Check:
         return None
 
     def _types(self, name: str, node, available: dict[str, Value]) -> None:
+        if isinstance(node, WaitTimer) and node.until in available and available[node.until].type != "date":
+            self._problem(INCOMPATIBLE_TYPES, name, f"until takes a date, {node.until} is {available[node.until].type}")
         if isinstance(node, Decision):
             for condition in node.when:
                 value = available.get(condition.ref)
@@ -227,7 +276,8 @@ class _Check:
         expected = self._expected_inputs(node)
         if expected is None:
             return
-        for key in sorted(set(expected) - set(node.inputs)):
+        optional = self._signature(node).optional if isinstance(node, ConnectorCall) else frozenset()
+        for key in sorted(set(expected) - set(node.inputs) - optional):
             self._problem(MISSING_REFERENCE, name, f"input {key} is not given")
         for key, ref in node.inputs.items():
             if key not in expected:
@@ -315,7 +365,59 @@ class _Check:
             self._problem(EFFECT_WITHOUT_APPROVAL, name, f"{ref} is sent but not bound by {node.approval}")
 
 
+    # ── Declared policies (roadmap ON4) ─────────────────────────────────────
+
+    def _policies(self) -> None:
+        for policy in self.catalog.policies.policies:
+            if policy.requires is None:
+                continue
+            for name, node in self.nodes.items():
+                if isinstance(node, ConnectorCall) and guards(policy.on, node):
+                    fewest = self._fewest_approvals(name, policy.requires.approvals)
+                    if fewest < policy.requires.approvals:
+                        self._problem(POLICY_UNMET, name, f"{policy.id} needs {policy.requires.approvals} approvals "
+                                                          f"by different people before it; a path has {fewest}")
+
+    def _counts(self, name: str, approvals: frozenset[str]) -> bool:
+        """Whether an approval task adds an approver: someone the room seats can decide it, and `separate_from` keeps
+        whoever decided the approvals already counted from deciding it too (the run counts people, not tasks)."""
+        task = self.nodes[name]
+        if self.catalog.seated is not None and task.role not in self.catalog.seated:
+            return False
+        return all(other in task.separate_from or name in self.nodes[other].separate_from for other in approvals)
+
+    def _fewest_approvals(self, target: str, needed: int) -> int:
+        """The fewest approval tasks (left by `approved`) that count on a path from the start to `target`, counted up
+        to `needed`. A condition on a runtime value may hold, so every path counts (its worst case)."""
+        fewest = needed
+        start = (self.definition.start, frozenset())
+        seen, pending = {start}, [start]
+        while pending:
+            name, approvals = pending.pop()
+            if name == target:
+                fewest = min(fewest, len(approvals))
+                continue
+            node = self.nodes[name]
+            for label, following in edges(node):
+                counted = isinstance(node, HumanTask) and label == APPROVED and self._counts(name, approvals)
+                passed = approvals | {name} if counted else approvals
+                state = (following, frozenset(sorted(passed)[:needed]))
+                if following in self.nodes and state not in seen:
+                    seen.add(state)
+                    pending.append(state)
+        return fewest
+
+
+def guards(on: On, node: ConnectorCall) -> bool:
+    """Whether a policy's `on` names this call: its capability, and the type and target state it acts on."""
+    return (on.action == node.capability and (on.type is None or node.params.get("type") == on.type)
+            and (on.to_state is None or node.params.get("state") == on.to_state))
+
+
 def _comparable(value: Value, literal) -> bool:
+    """Whether a decision may compare the value with the literal. A reference is never compared with a literal."""
+    if value.type in ("external", LEGACY_REFERENCE) or ref_type(value.type) is not None:
+        return False
     match value.type:
         case "choice":
             return literal in value.choices

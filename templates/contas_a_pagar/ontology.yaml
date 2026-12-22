@@ -1,0 +1,25 @@
+# The declared types of the "Contas a pagar" template (roadmap ON7). A strict subset of LinkML's shape
+# (`backend/app/ontology/declaration.py`); the words are in `vocabulary.yaml`.
+types:
+  invoice:
+    description: A supplier's invoice to be paid.
+    container: case
+    identifier: number
+    attributes:
+      number: {range: text, required: true, description: "Número da nota fiscal, no formato NF-NNNN"}
+      supplier_tax_id: {range: text, required: true, description: "CNPJ do fornecedor emitente"}
+      supplier_name: {range: text, required: true, description: "Razão social do fornecedor emitente"}
+      amount: {range: money, required: true, description: "Valor total da nota, em reais, com duas casas decimais"}
+      due_on: {range: date, required: true, description: "Data de vencimento, no formato AAAA-MM-DD"}
+    states: [received, approved, paid]
+    initial: received
+    transitions: {received: [approved], approved: [paid]}
+  supplier:
+    description: A company the office pays.
+    container: project
+    identifier: tax_id
+    attributes:
+      tax_id: {range: text, required: true, description: "CNPJ"}
+      name: {range: text, required: true, description: "Razão social"}
+links:
+  invoice_supplier: {from: invoice, to: supplier, cardinality: many_to_one}

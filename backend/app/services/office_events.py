@@ -75,7 +75,8 @@ def record_office_event(db: Session, *, tenant_id: int, project_id: int, actor: 
                         run_id: int | None = None, task_id: int | None = None, node: str | None = None,
                         to_role: str | None = None, to_user_id: int | None = None, details: dict | None = None,
                         cause: str | None = None, audit_event: AuditEvent | None = None) -> OfficeEvent:
-    """Add one event to the session; the caller's commit writes it together with the change it describes."""
+    """Add one event to the session; the caller's commit writes it together with the change it describes, and the
+    runs the case plan's triggers start on it (roadmap ON5)."""
     project = db.get(Project, project_id)
     _validate(actor, verb, object_type, project.template_key if project else None, term_key, details)
     event = OfficeEvent(tenant_id=tenant_id, project_id=project_id, carteira_id=carteira_id, case_id=case_id,
@@ -85,6 +86,9 @@ def record_office_event(db: Session, *, tenant_id: int, project_id: int, actor: 
                         to_role=to_role, to_user_id=to_user_id, details=details or {}, cause=cause,
                         audit_event=audit_event)
     db.add(event)
+    from .case_plan import on_event  # the plan starts flows: imported here, as the flow services import this module
+
+    on_event(db, event)
     return event
 
 
@@ -122,13 +126,13 @@ class RunScope:
 
 
 def run_scope(db: Session, run: FlowRun) -> RunScope:
-    """The scope of a run's events. The case is the entry's, as it stands now: an event written before the entry was
-    linked still reaches the case through the entry when read."""
+    """The scope of a run's events. The case is the run's (roadmap ON5), or else the entry's as it stands now: an event
+    written before the entry was linked still reaches the case through the entry when read."""
     entry_id = _entry_id(run)
     entry = db.get(Entry, entry_id) if entry_id is not None else None
     project = db.get(Project, run.project_id)
     return RunScope(project_id=run.project_id, carteira_id=run.carteira_id, entry_id=entry_id,
-                    case_id=entry.case_id if entry else None, run_id=run.id,
+                    case_id=run.case_id or (entry.case_id if entry else None), run_id=run.id,
                     flow_key=db.get(FlowVersion, run.flow_version_id).flow_key,
                     template_key=project.template_key if project else None, simulation=bool(run.simulation))
 
@@ -181,6 +185,8 @@ AUDIT_COVERAGE: dict[str, str] = {
     "task.assigned": "event: assigned, taken or reassigned",
     "case.reserved": _BY_CAPABILITY,
     "case.opened": _BY_CAPABILITY,
+    "case.closed": "no event: the plan's closing milestone (roadmap ON5) is already the office's event",
+    "case.provenance_exported": "no event: reading the case; the trail keeps the export of its values (roadmap ON6)",
     "entry.linked": _BY_CAPABILITY,
     "entry.*": _BY_CAPABILITY + " (entry.blocked, entry.discarded)",
     "entry.case_chosen": _IN_A_TASK,
@@ -194,6 +200,11 @@ AUDIT_COVERAGE: dict[str, str] = {
     "alert.*": "no event: delivery mechanics (alert.delivered, alert.failed)",
     "draft.*": (_BY_CAPABILITY + " (draft.prepared, draft.sent, draft.sent_by_hand, draft.follow_ups_created); "
                 + _IN_A_TASK + " (draft.linked, draft.recipients_set)"),
+    "object.created": _BY_CAPABILITY + "; " + _IN_A_TASK + " (a person's correction)",
+    "object.revised": _BY_CAPABILITY + "; " + _IN_A_TASK + " (a person's correction)",
+    "object.transitioned": _BY_CAPABILITY,
+    "object.linked": _BY_CAPABILITY,
+    "object.unlinked": "no event: a person's correction of a link, in the trail",
 }
 #: The families whose actions are the office's work.
-WORK_FAMILIES = frozenset({"flow", "task", "case", "entry", "deadline", "alert", "draft"})
+WORK_FAMILIES = frozenset({"flow", "task", "case", "entry", "deadline", "alert", "draft", "object"})

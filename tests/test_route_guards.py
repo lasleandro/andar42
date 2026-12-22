@@ -58,6 +58,8 @@ def test_route_guards_settings_admin_reaches_the_settings_routes_only():
         ("GET", "/api/v1/projects/templates"), ("GET", "/api/v1/projects"), ("POST", "/api/v1/projects"),
         ("POST", "/api/v1/projects/{project_id}/carteiras"),
         ("GET", "/api/v1/projects/{project_id}/desks"), ("PUT", "/api/v1/projects/{project_id}/desks/{desk_key}"),
+        ("GET", "/api/v1/projects/{project_id}/policy-parameters"),
+        ("PUT", "/api/v1/projects/{project_id}/policy-parameters"),
         ("GET", "/api/v1/projects/{project_id}/connections"), ("POST", "/api/v1/projects/{project_id}/connections"),
         ("POST", "/api/v1/connections/{connection_id}/checks"), ("PUT", "/api/v1/connections/{connection_id}/key"),
         ("GET", "/api/v1/projects/{project_id}/mappings"), ("PUT", "/api/v1/projects/{project_id}/mappings"),

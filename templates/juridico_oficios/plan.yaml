@@ -1,0 +1,6 @@
+# The case plan of the ofícios office (roadmap ON5): what starts its flows, and the milestones its cases reach.
+#
+# The intake (a flow for each new entry) is `intake_flow` in `template.yaml`. Milestones are computed when the case is
+# read, never stored; their words are in `vocabulary.yaml` (`milestones`).
+milestones:
+  respondido: {effect: mail.send_approved}  # the reply was sent and its receipt confirmed

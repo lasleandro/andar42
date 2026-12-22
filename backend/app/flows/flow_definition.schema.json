@@ -70,7 +70,7 @@
     },
     "ConnectorCall": {
       "additionalProperties": false,
-      "description": "An operation on a connected system. A protected capability needs `approval`: the human task whose\n`approved` decision authorizes it.",
+      "description": "An operation on a connected system. A protected capability needs `approval`: the human task whose\n`approved` decision authorizes it. A parametrized capability names what it acts on in `params`\n(`{type: invoice}`).",
       "properties": {
         "title": {
           "default": "",
@@ -128,6 +128,20 @@
             "maxLength": 63
           },
           "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "patternProperties": {
+            "^[a-z](?:_?[a-z0-9])*$": {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 63
+          },
+          "title": "Params",
           "type": "object"
         },
         "approval": {
@@ -535,7 +549,7 @@
     },
     "WaitTimer": {
       "additionalProperties": false,
-      "description": "Wait for `duration`. `owner` is the role that answers for the wait when it runs late.",
+      "description": "Wait for `duration`, or `until` a date value of the run less `before` (roadmap ON7: an object's due date).\n`owner` is the role that answers for the wait when it runs late.",
       "properties": {
         "title": {
           "default": "",
@@ -576,8 +590,36 @@
           "type": "string"
         },
         "duration": {
+          "anyOf": [
+            {
+              "format": "duration",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "maxLength": 127,
+              "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "before": {
+          "default": "PT0S",
           "format": "duration",
-          "title": "Duration",
+          "title": "Before",
           "type": "string"
         },
         "owner": {
@@ -603,7 +645,6 @@
       },
       "required": [
         "type",
-        "duration",
         "next"
       ],
       "title": "WaitTimer",
@@ -633,14 +674,8 @@
     "inputs": {
       "patternProperties": {
         "^[a-z](?:_?[a-z0-9])*$": {
-          "enum": [
-            "text",
-            "number",
-            "date",
-            "flag",
-            "reference",
-            "choice"
-          ],
+          "maxLength": 70,
+          "pattern": "^(text|number|date|flag|choice|money|external|reference|ref<[a-z](?:_?[a-z0-9])*>)$",
           "type": "string"
         }
       },

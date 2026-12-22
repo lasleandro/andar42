@@ -17,11 +17,11 @@ import yaml
 
 from ..flows.catalog import Capability
 from ..flows.definition import ConnectorCall, FlowDefinition, HumanTask
-from .templates import TEMPLATES
+from .templates import TEMPLATES, template_ontology, template_plan
 
 LOCALES = ("pt-BR", "en-US")
 DEFAULT_LOCALE = "pt-BR"
-_EMPTY: dict[str, Any] = {"terms": {}, "sources": {}, "flows": {}}
+_EMPTY: dict[str, Any] = {"terms": {}, "sources": {}, "flows": {}, "objects": {}}
 
 
 @cache
@@ -119,4 +119,67 @@ def problems(template_key: str | None, definition: FlowDefinition,
         spec = definition.nodes.get(node)
         if not isinstance(spec, HumanTask) or decision not in spec.decisions:
             found.append(f"the vocabulary names decision {key!r}, which the flow does not offer")
+    return found
+
+
+# ── The words of the declared types (roadmap ON0 step 4) ───────────────────
+
+
+def _objects(template_key: str | None) -> dict[str, Any]:
+    return vocabulary(template_key).get("objects") or {}
+
+
+def type_term(template_key: str | None, type_key: str) -> str | None:
+    """The term of a declared type ("a nota fiscal"), when the template names one."""
+    return ((_objects(template_key).get("types") or {}).get(type_key) or {}).get("term")
+
+
+def attribute_label(template_key: str | None, type_key: str, attribute: str, locale: str) -> str | None:
+    entry = (_objects(template_key).get("types") or {}).get(type_key) or {}
+    return _in_locale((entry.get("attributes") or {}).get(attribute), locale)
+
+
+def state_label(template_key: str | None, type_key: str, state: str, locale: str) -> str | None:
+    entry = (_objects(template_key).get("types") or {}).get(type_key) or {}
+    return _in_locale((entry.get("states") or {}).get(state), locale)
+
+
+def link_label(template_key: str | None, link_key: str, locale: str) -> str | None:
+    return _in_locale((_objects(template_key).get("links") or {}).get(link_key), locale)
+
+
+def milestone_label(template_key: str | None, key: str, locale: str) -> str | None:
+    """How the office names a milestone of its case plan (roadmap ON5)."""
+    return _in_locale((vocabulary(template_key).get("milestones") or {}).get(key), locale)
+
+
+def _labels_problems(where: str, declared: list[str], words: dict[str, Any]) -> list[str]:
+    found = [f"{where} {name!r} has no words" for name in declared
+             if not isinstance(words.get(name), dict) or any(not words[name].get(locale) for locale in LOCALES)]
+    found += [f"the vocabulary names {where} {name!r}, which the ontology does not declare"
+              for name in words if name not in declared]
+    return found
+
+
+def ontology_problems(template_key: str | None) -> list[str]:
+    """What in the words of the template's declared types does not match its ontology: a type without a declared
+    term, an attribute, state, link or plan milestone without words in every locale, or words for something not
+    declared."""
+    ontology = template_ontology(template_key)
+    words = _objects(template_key)
+    types_words = words.get("types") or {}
+    found: list[str] = []
+    for key, spec in ontology.types.items():
+        entry = types_words.get(key) or {}
+        if not entry.get("term"):
+            found.append(f"type {key!r} has no term")
+        elif not declares_term(template_key, entry["term"]):
+            found.append(f"type {key!r} uses term {entry['term']!r}, which the vocabulary does not declare")
+        found += _labels_problems(f"attribute of {key}", list(spec.attributes), entry.get("attributes") or {})
+        found += _labels_problems(f"state of {key}", list(spec.states), entry.get("states") or {})
+    found += [f"the vocabulary names type {key!r}, which the ontology does not declare"
+              for key in types_words if key not in ontology.types]
+    found += _labels_problems("link", list(ontology.links), words.get("links") or {})
+    found += _labels_problems("milestone", list(template_plan(template_key).milestones),
+                              vocabulary(template_key).get("milestones") or {})
     return found

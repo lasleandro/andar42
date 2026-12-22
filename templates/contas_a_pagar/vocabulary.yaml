@@ -1,0 +1,66 @@
+# The words of "Contas a pagar" in the office's events (roadmap EV0 step 3), and of its declared types, milestones
+# and case plan. The platform owns the verbs; this file only says how they read here. See the ofícios template's
+# vocabulary for the meaning of each section.
+terms:
+  email: {pt-BR: um e-mail, en-US: an e-mail}
+  sheet_row: {pt-BR: uma linha da planilha, en-US: a spreadsheet row}
+  entrada: {pt-BR: a entrada, en-US: the entry}
+  nota_fiscal: {pt-BR: a nota fiscal, en-US: the invoice}
+  fornecedor: {pt-BR: o fornecedor, en-US: the supplier}
+  caso: {pt-BR: o caso, en-US: the case}
+  codigo_caso: {pt-BR: o código do caso, en-US: the case code}
+  pagamento: {pt-BR: o pagamento, en-US: the payment}
+  casos: {pt-BR: casos, en-US: cases}
+  pasta_caso: {pt-BR: pasta do caso, en-US: case folder}
+  planilha_pagamentos: {pt-BR: planilha de pagamentos, en-US: payments spreadsheet}
+  modelo_escritorio: {pt-BR: modelo do escritório, en-US: office model}
+sources:
+  gmail: email
+  sheet: sheet_row
+flows:
+  invoice_intake:
+    nodes:
+      reserve: {term: codigo_caso, where: casos, phrase: {pt-BR: reservou o código do caso, en-US: reserved the case code}}
+      file: {term: nota_fiscal, where: pasta_caso, phrase: {pt-BR: arquivou a nota na pasta do caso, en-US: filed the invoice in the case folder}}
+      open: {term: caso, where: casos, phrase: {pt-BR: abriu o caso, en-US: opened the case}}
+      extract: {term: nota_fiscal, where: {drive: pasta_caso, model: modelo_escritorio}, phrase: {pt-BR: leu a nota fiscal, en-US: read the invoice}}
+      write_payment: {term: pagamento, where: planilha_pagamentos, phrase: {pt-BR: lançou o pagamento na planilha, en-US: entered the payment in the spreadsheet}}
+      set_aside: {term: entrada, where: casos, phrase: {pt-BR: separou a entrada, en-US: set the entry aside}}
+    decisions:
+      review.confirmed: {pt-BR: conferiu os valores da nota, en-US: checked the invoice's values}
+      review.rejected: {pt-BR: recusou a nota, en-US: rejected the invoice}
+      approve.approved: {pt-BR: aprovou o pagamento, en-US: approved the payment}
+      approve.denied: {pt-BR: recusou o pagamento, en-US: refused the payment}
+      second_approval.approved: {pt-BR: deu a segunda aprovação, en-US: gave the second approval}
+      second_approval.denied: {pt-BR: recusou o pagamento, en-US: refused the payment}
+  invoice_watch:
+    nodes:
+      pay: {term: pagamento, phrase: {pt-BR: pediu o pagamento da nota, en-US: asked for the invoice to be paid}}
+    decisions:
+      pay.paid: {pt-BR: pagou a nota, en-US: paid the invoice}
+# The words of the declared types (`ontology.yaml`): each type's term, and a label per attribute, state and link.
+objects:
+  types:
+    invoice:
+      term: nota_fiscal
+      attributes:
+        number: {pt-BR: Número, en-US: Number}
+        supplier_tax_id: {pt-BR: CNPJ do fornecedor, en-US: Supplier tax id}
+        supplier_name: {pt-BR: Fornecedor, en-US: Supplier}
+        amount: {pt-BR: Valor, en-US: Amount}
+        due_on: {pt-BR: Vencimento, en-US: Due date}
+      states:
+        received: {pt-BR: Recebida, en-US: Received}
+        approved: {pt-BR: Aprovada, en-US: Approved}
+        paid: {pt-BR: Paga, en-US: Paid}
+    supplier:
+      term: fornecedor
+      attributes:
+        tax_id: {pt-BR: CNPJ, en-US: Tax id}
+        name: {pt-BR: Razão social, en-US: Company name}
+  links:
+    invoice_supplier: {pt-BR: Fornecedor da nota, en-US: The invoice's supplier}
+# The milestones of the case plan (`plan.yaml`), as the case page names them.
+milestones:
+  approved: {pt-BR: Aprovada, en-US: Approved}
+  paid: {pt-BR: Paga, en-US: Paid}

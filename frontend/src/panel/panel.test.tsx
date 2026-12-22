@@ -89,7 +89,7 @@ function stubServer(writes: Record<string, () => Response> & { queue?: () => Res
     if (path === '/api/v1/tasks/queue') return json(200, { data: queue, next: null })
     if (path === '/api/v1/tasks/40') return json(200, { data: detail })
     if (path === '/api/v1/tasks/41') return json(200, { data: CONFIRM })
-    if (path === '/api/v1/cases/7') return json(200, { data: CASE })
+    if (path === '/api/v1/cases/7?locale=pt-BR') return json(200, { data: CASE })
     if (path.startsWith('/api/v1/cases/7/events?')) return json(200, { data: CASE_EVENTS, next_cursor: null })
     if (path.startsWith('/api/v1/office/2/network?') && path.includes('case_id=7')) return json(200, { data: { days: 7, since: '',
       desks: [], total: 0, edges: [], actions: 1, case_id: 7, case_code: 'OF-2025-0001', people: [], tasks: [], touchpoints: [], arrivals: [],
@@ -191,6 +191,15 @@ describe('panel', () => {
     await waitFor(() => expect(gets(calls, '/api/v1/tasks/40')).toBe(2))
   })
 
+  it('says a rule of the office refused the decision', async () => {
+    stubServer({ 'POST /api/v1/tasks/40/decisions': () =>
+      new Response(JSON.stringify({ detail: { code: 'POLICY_FORBIDS', policy: 'second_approval' } }), { status: 403 }) })
+    renderAt('/panel')
+    fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Uma regra do escritório não permite')
+  })
+
   it('reads the queue again while the page is open', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const calls = stubServer()
@@ -221,9 +230,57 @@ describe('deadlines', () => {
       { kind: 'protocolo', due_at: new Date('2026-12-15T23:59:00-03:00').toISOString() },
       { kind: 'interno', not_applicable_reason: 'O cliente responde direto.' }] })
   })
+
+  it('shows each value the assistant read beside its source, marks a value with none as a doubt, and confirms the correction', async () => {
+    const attribute = (name: string, label: string, range: string, value: string | null, excerpt: string | null) => ({
+      name, label, range, required: range !== 'date', choices: [], value,
+      evidence: excerpt ? { excerpt, page: 2, document_id: 5 } : null, doubt: excerpt === null })
+    const calls = stubServer({ 'PUT /api/v1/tasks/40/objects/77': () => new Response(JSON.stringify({ data: { object_id: 77, revision: 2 } })) },
+      { '/api/v1/tasks/40/objects?locale=pt-BR': [{ id: 77, type: 'invoice', label: 'nota fiscal', identifier: 'NF-1', state: null,
+        state_label: null, revision: 1, basis: 'proposed', attributes: [
+          attribute('number', 'Número', 'text', 'NF-1', 'Nota fiscal NF-1'),
+          attribute('amount', 'Valor', 'money', '100.00', null),
+          attribute('due_on', 'Vencimento', 'date', null, null)] }] })
+    renderAt('/panel')
+    fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
+
+    const form = await screen.findByRole('form', { name: /nota fiscal/ })
+    expect(within(form).getByText('Lido pelo assistente')).toBeTruthy()
+    const number = within(form).getByLabelText('Número')
+    expect(document.getElementById(number.getAttribute('aria-describedby')!)!.textContent).toBe('Página 2: Nota fiscal NF-1')
+    const amount = within(form).getByLabelText('Valor')
+    expect(document.getElementById(amount.getAttribute('aria-describedby')!)!.textContent).toBe('Sem fonte encontrada: confira este valor')
+    for (const control of within(form).getAllByRole('textbox')) expect(control.tabIndex).toBe(0)  // reachable by Tab
+
+    fireEvent.change(amount, { target: { value: '110.00' } })
+    fireEvent.submit(form)  // what Enter in a field does
+
+    await screen.findByText('Valores confirmados.')
+    const put = calls.find(call => call.method === 'PUT')!
+    expect(put.body).toEqual({ revision: 1, attributes: { number: 'NF-1', amount: '110.00' } })
+  })
+
+  it('shows the milestones of the task\'s case beside the task', async () => {
+    stubServer({}, { '/api/v1/tasks/40/milestones?locale=pt-BR': [
+      { key: 'approved', label: 'Aprovada', reached: true }, { key: 'paid', label: 'Paga', reached: false }] })
+    renderAt('/panel')
+    fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
+
+    const list = await screen.findByRole('list', { name: 'Marcos' })
+    expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Aprovada(alcançado)', 'Paga(ainda não)'])
+  })
 })
 
 describe('case page', () => {
+  it('shows the plan\'s milestones in the office\'s words, reached or not', async () => {
+    stubServer({}, { '/api/v1/cases/7?locale=pt-BR': { ...CASE, milestones: [
+      { key: 'respondido', label: 'Respondido', reached: true }, { key: 'arquivado', label: 'Arquivado', reached: false }] } })
+    renderAt('/cases/7')
+    const milestones = await screen.findByRole('list', { name: 'Marcos' })
+    expect([...milestones.querySelectorAll('li')].map(item => item.textContent)).toEqual(
+      ['Respondido(alcançado)', 'Arquivado(ainda não)'])
+  })
+
   it('shows the parties, the documents and the history in the office\'s words', async () => {
     stubServer()
     renderAt('/cases/7')
@@ -340,7 +397,7 @@ describe('assignment (roadmap EV2)', () => {
   })
 
   it('lets a manager assign the case\'s next task to an eligible member', async () => {
-    const calls = stubServer({}, { '/api/v1/cases/7': { ...CASE, can_assign: true },
+    const calls = stubServer({}, { '/api/v1/cases/7?locale=pt-BR': { ...CASE, can_assign: true },
       '/api/v1/tasks/31/eligible': [{ user_id: 4, name: 'Ana Lima', avatar: ANA.avatar }] })
     renderAt('/cases/7')
     const select = await screen.findByRole('combobox', { name: /Atribuir a/ })

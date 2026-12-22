@@ -23,6 +23,7 @@ export type MessageParameters = {
   "panel.deadlines.date": { "kind": MessageValue }
   "panel.deadlines.reason": { "kind": MessageValue }
   "panel.deadlines.revision": { "revision": MessageValue }
+  "panel.objects.page": { "page": MessageValue }
   "panel.draft.unsourced": { "fields": MessageValue }
   "panel.draft.revision": { "revision": MessageValue }
   "panel.office.tasks": { "count": MessageValue }
@@ -185,6 +186,7 @@ export const messageParameterNames = {
   "panel.deadlines.date": ["kind"],
   "panel.deadlines.reason": ["kind"],
   "panel.deadlines.revision": ["revision"],
+  "panel.objects.page": ["page"],
   "panel.draft.unsourced": ["fields"],
   "panel.draft.revision": ["revision"],
   "panel.office.tasks": ["count"],

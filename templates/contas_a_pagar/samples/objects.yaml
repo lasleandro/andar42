@@ -1,0 +1,10 @@
+# Synthetic objects of the declared types (roadmap ON0 step 3): each must be valid against its type's JSON Schema.
+invoice:
+  - number: "000123"
+    supplier_tax_id: "12.345.678/0001-90"
+    supplier_name: "Papelaria Exemplo Ltda"
+    amount: "7500.00"
+    due_on: "2026-01-15"
+supplier:
+  - tax_id: "12.345.678/0001-90"
+    name: "Papelaria Exemplo Ltda"

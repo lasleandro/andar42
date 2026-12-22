@@ -42,7 +42,7 @@ class MemoryRuntime:
         assert self.tasks.get((run_id, node, visit)) is None
         self.tasks[(run_id, node, visit)] = decision
 
-    def timer(self, run_id, node, visit, spec):
+    def timer(self, run_id, node, visit, spec, until=None):
         return self.timers.setdefault((run_id, node, visit), False)
 
     def fire(self, run_id, node, visit=1):
@@ -57,9 +57,9 @@ class MemoryRuntime:
 
 
 CATALOG = Catalog(
-    capabilities={"mail.send": Capability(connection="google_workspace", inputs={"draft": "reference"}, protected=True)},
+    capabilities={"mail.send": Capability(connection="google_workspace", inputs={"draft": "ref<draft>"}, protected=True)},
     functions={"count_pages": NativeFunction(run=lambda values: {"pages": len(values["document"])},
-                                             inputs={"document": "reference"}, outputs={"pages": "number"})},
+                                             inputs={"document": "ref<document>"}, outputs={"pages": "number"})},
 )
 
 

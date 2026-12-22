@@ -292,6 +292,7 @@
   "admin.roles.action.projects.view": "Ver os projetos, os modelos e as mesas",
   "admin.roles.action.projects.create": "Criar projetos e carteiras",
   "admin.roles.action.desks.rename": "Renomear as mesas",
+  "admin.roles.action.policies.parameters": "Ajustar os valores que as regras do escritório usam",
   "admin.roles.action.flows.publish": "Publicar versões do fluxo e ver o seu desenho",
   "admin.roles.action.runs.start": "Iniciar execuções do fluxo e acompanhá-las",
   "admin.roles.action.workspace.view": "Ver a conexão com o Google Workspace e onde o fluxo lê e grava",

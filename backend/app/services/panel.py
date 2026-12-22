@@ -21,7 +21,7 @@ from ..models import (AccessGrant, Case, Deadline, DocumentReference, Draft, Ent
 from . import deadlines, draft_view, team
 from .audit import record_event
 from .flow_tasks import decidable_tasks
-from .linking import entry_reference, name_key
+from .linking import entry_reference, link_entry, name_key
 from .templates import template_settings
 
 #: A task due within this time is at risk.
@@ -197,7 +197,7 @@ def choose_case(db: Session, principal: Principal, task_id: int, case_id: int) -
         return None
     if entry.status == "linked" and entry.case_id != case.id:
         raise PanelRefused(error_codes.CONFLICT)
-    entry.case_id = case.id
+    link_entry(db, entry, case.id)
     record_event(db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id, action="entry.case_chosen",
                  resource_type="entry", resource_id=entry.id, case_id=case.id, cause=f"run:{run.id}",
                  details={"task_id": task.id, "case_code": case.code})
@@ -235,12 +235,12 @@ def cases(db: Session, principal: Principal, search: str | None, limit: int, off
     return [_case_body(c) for c in rows[:limit]], len(rows) > limit
 
 
-def case_run_ids(db: Session, project_id: int, entry_ids: list[int]) -> list[int]:
-    """The runs started for a case's entries."""
-    if not entry_ids:
-        return []
+def case_run_ids(db: Session, project_id: int, entry_ids: list[int], case_id: int) -> list[int]:
+    """The runs of a case: those started for its entries, and those started on it (roadmap ON5)."""
+    on_entries = FlowRun.inputs[ENTRY_INPUT].as_string().in_([str(i) for i in entry_ids])
     return [run_id for (run_id,) in db.query(FlowRun.id).filter(
-        FlowRun.project_id == project_id, FlowRun.inputs[ENTRY_INPUT].as_string().in_([str(i) for i in entry_ids]))]
+        FlowRun.project_id == project_id, or_(FlowRun.case_id == case_id, on_entries) if entry_ids else
+        FlowRun.case_id == case_id).order_by(FlowRun.id)]
 
 
 def case_page(db: Session, principal: Principal, case_id: int) -> dict | None:
@@ -252,7 +252,7 @@ def case_page(db: Session, principal: Principal, case_id: int) -> dict | None:
     entries = db.query(Entry).filter(Entry.case_id == case.id).order_by(Entry.received_at).all()
     entry_ids = [e.id for e in entries]
     documents = _documents(db, entry_ids)
-    runs = case_run_ids(db, case.project_id, entry_ids)
+    runs = case_run_ids(db, case.project_id, entry_ids, case.id)
     return _case_body(case) | {
         "parties": _parties(db, [case.id])[case.id],
         "entries": [_entry_summary(e, case) | {"documents": documents[e.id]} for e in entries],

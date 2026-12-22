@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -24,14 +24,18 @@ from sqlalchemy.orm import Session
 from ..core.database import set_tenant_context
 from ..flows.catalog import INTERNAL, Catalog
 from ..flows.definition import ConnectorCall, HumanTask, WaitTimer
+from ..flows.object_capabilities import acted_type
 from ..flows.effects import (CallResult, ConnectionSuspended, Connector, EffectUncertain, LookupUnsupported,
                              RecordingConnector)
 from ..models import FlowEffect, FlowRun, FlowTask, FlowTimer, NodeActivation, OfficeEvent
 from .audit import record_event
-from .event_vocabulary import node_term
+from .event_vocabulary import node_term, type_term
+from .templates import template_ontology
 from .office_events import SYSTEM, node_actor, record_office_event, run_scope
 from .connections import usable
 from .flow_tasks import open_task, still_holds
+from .policy_check import Refusal, effect_refusal
+from .case_plan import close_if_reached
 
 #: Effect status to the outcome a connector node routes on.
 _OUTCOMES = {"done": "ok", "denied": "denied", "unknown": "unknown"}
@@ -41,6 +45,11 @@ _ACTIONS = {"done": "flow.effect_executed", "denied": "flow.effect_denied", "unk
 def effect_key(tenant_id: int, run_id: int, node: str, visit: int) -> str:
     """The idempotency key the provider receives: the same for every attempt of one visit of one node."""
     return f"t{tenant_id}-r{run_id}-{node}-v{visit}"
+
+
+def _start_of(value: Any) -> datetime:
+    """The start (UTC) of a date value of the run, `YYYY-MM-DD`."""
+    return datetime.combine(date.fromisoformat(str(value)[:10]), time(0), tzinfo=timezone.utc)
 
 
 class DatabaseRuntime:
@@ -90,12 +99,14 @@ class DatabaseRuntime:
         return db.query(FlowTask).filter(FlowTask.run_id == run_id, FlowTask.node == node,
                                          FlowTask.visit == visit).one_or_none()
 
-    def timer(self, run_id: int, node: str, visit: int, spec: WaitTimer) -> bool:
-        """Set the timer of this visit once (its due time does not move on a second pass); True once it fired."""
+    def timer(self, run_id: int, node: str, visit: int, spec: WaitTimer, until: Any = None) -> bool:
+        """Set the timer of this visit once (its due time does not move on a second pass); True once it fired. A wait
+        until a date ends at the start of that day (UTC) less its margin; a date already past ends it now."""
         with self._tx() as db:
             now = datetime.now(timezone.utc)
+            due = now + spec.duration if spec.duration else _start_of(until) - spec.before
             db.execute(insert(FlowTimer).values(tenant_id=self.tenant_id, run_id=run_id, node=node, visit=visit,
-                                                due_at=now if self.simulation else now + spec.duration, created_at=now)
+                                                due_at=now if self.simulation else max(due, now), created_at=now)
                        .on_conflict_do_nothing(constraint="uq_flow_timers_visit"))
             fired = db.scalar(select(FlowTimer.fired_at).where(FlowTimer.run_id == run_id, FlowTimer.node == node,
                                                                FlowTimer.visit == visit))
@@ -143,6 +154,10 @@ class DatabaseRuntime:
             if settled is not None:
                 return settled
         receipt: dict[str, Any] = {"capability": spec.capability, "idempotency_key": key, "simulated": self.simulation}
+        refusal = self._policy_refusal(run_id, spec, inputs)
+        if refusal is not None:
+            return self._finish(run_id, node, visit, spec, key, "denied",
+                                receipt | {"refusal": "policy_unmet", "policy": refusal.policy, "facts": refusal.facts})
         if self.catalog.capabilities[spec.capability].protected:
             refusal = self._check_approval(run_id, node, spec, connector, inputs, receipt)
             if refusal is not None:
@@ -169,6 +184,11 @@ class DatabaseRuntime:
         if result is None:
             return None
         return self._finish_with(run_id, node, visit, spec, key, result, receipt)
+
+    def _policy_refusal(self, run_id: int, spec: ConnectorCall, inputs: dict[str, Any]) -> Refusal | None:
+        """The declared policy this call does not meet (roadmap ON4), checked before any approval or intent."""
+        with self._tx() as db:
+            return effect_refusal(db, db.get(FlowRun, run_id), spec, inputs)
 
     def _check_approval(self, run_id, node, spec: ConnectorCall, connector: Connector, inputs, receipt) -> str | None:
         """None when an approval covers this exact content; otherwise why not. Fills the receipt's approval fields."""
@@ -211,8 +231,11 @@ class DatabaseRuntime:
             audit = record_event(db, tenant_id=self.tenant_id, actor_user_id=None, action=_ACTIONS[status],
                                  resource_type="flow_run", resource_id=run_id, cause=f"run:{run_id}",
                                  details={"node": node, "visit": visit, "capability": spec.capability,
-                                          "refusal": receipt.get("refusal"), "reference": receipt.get("reference")})
+                                          "refusal": receipt.get("refusal"), "reference": receipt.get("reference"),
+                                          **({"policy": receipt["policy"], "facts": receipt["facts"]} if "policy" in receipt else {})})
             self._call_event(db, run_id, node, visit, spec, _OUTCOMES[status], receipt.get("reference"), audit)
+            if status == "done":  # an effect done may reach the case plan's closing milestone (roadmap ON5)
+                close_if_reached(db, run_scope(db, db.get(FlowRun, run_id)).case_id)
         return _OUTCOMES[status], receipt.get("outputs", {})
 
     def _call_event(self, db: Session, run_id: int, node: str, visit: int, spec: ConnectorCall, outcome: str,
@@ -225,7 +248,12 @@ class DatabaseRuntime:
         run = db.get(FlowRun, run_id)
         scope = run_scope(db, run)
         object_id = {"case": scope.case_id, "entry": scope.entry_id}.get(capability.object, reference)
+        term, details = node_term(scope.template_key, scope.flow_key, node), scope.details(visit)
+        if capability.object == "object":  # a declared object (roadmap ON3 step 3): its type, and its type's term
+            type_key = acted_type(spec.capability, spec.params, template_ontology(scope.template_key))
+            object_id = reference.removeprefix("object:") if reference and reference.startswith("object:") else None
+            details |= {"type": type_key} if type_key else {}
+            term = term or (type_term(scope.template_key, type_key) if type_key else None)
         record_office_event(db, tenant_id=self.tenant_id, **scope.fields(), actor=node_actor(scope.template_key, node),
                             verb=capability.verb, object_type=capability.object, object_id=object_id,
-                            term_key=node_term(scope.template_key, scope.flow_key, node), outcome=outcome, node=node,
-                            details=scope.details(visit), audit_event=audit)
+                            term_key=term, outcome=outcome, node=node, details=details, audit_event=audit)

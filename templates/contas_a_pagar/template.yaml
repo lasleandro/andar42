@@ -1,0 +1,25 @@
+# The "Contas a pagar" project template (roadmap ON7): the proof that a template is files only. A supplier's invoice
+# arrives by e-mail, its PDF is filed in the case folder, the model proposes the invoice's values, a reviewer confirms
+# them, the supplier is found or registered, two people approve, and the payment row is written in the office's
+# spreadsheet. A second flow watches the due date. Synthetic: no customer's data.
+key: contas_a_pagar
+version: "1"
+name: Contas a pagar
+# Codes of the cases this template opens: PREFIX-YEAR-NUMBER.
+case_prefix: CP
+# The flow started for every new entry (the case plan's intake trigger, `plan.yaml`).
+intake_flow: invoice_intake
+# Drive: the subfolders of every case folder, and where the originals go.
+folders:
+  subfolders: [Notas, Comprovantes]
+  originals: Notas
+# How an entry is linked to a case: by the invoice number in its subject or text.
+link:
+  reference_pattern: '\bNF-\d{3,10}\b'
+# The fields an intake spreadsheet row may carry.
+intake_fields: [reference, summary]
+# What the model is told about the documents it reads (`object.extract`, with the invoice's declared attributes).
+extraction:
+  instructions: |
+    Os documentos são notas fiscais de fornecedores recebidas por um setor de contas a pagar, em português.
+    Extraia os campos pedidos tal como estão escritos na nota.

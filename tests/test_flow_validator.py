@@ -10,14 +10,15 @@ import yaml
 from backend.app.flows import validator as rules
 from backend.app.flows.catalog import Capability, Catalog, NativeFunction
 from backend.app.flows.definition import FlowDefinition, parse_definition
+from backend.app.ontology.declaration import parse_ontology
 
 FLOWS = Path(__file__).parent / "flows"
 CATALOG = Catalog(
     capabilities={
-        "mail.send": Capability(connection="google_workspace", inputs={"draft": "reference"}, protected=True),
-        "mail.read": Capability(connection="google_workspace", outputs={"message": "reference"}),
+        "mail.send": Capability(connection="google_workspace", inputs={"draft": "ref<draft>"}, protected=True),
+        "mail.read": Capability(connection="google_workspace", outputs={"message": "ref<message>"}),
     },
-    functions={"count_pages": NativeFunction(run=lambda values: {"pages": 1}, inputs={"document": "reference"},
+    functions={"count_pages": NativeFunction(run=lambda values: {"pages": 1}, inputs={"document": "ref<document>"},
                                              outputs={"pages": "number"})},
 )
 CONNECTIONS = {"google_workspace"}
@@ -179,4 +180,51 @@ def test_validate_subflow_outcome_without_route_is_reported():
     problems = rules.validate(FlowDefinition.model_validate(data), catalog, CONNECTIONS)
 
     assert [(p.rule, p.node, p.detail) for p in problems] == [
-        (rules.MISSING_REFERENCE, "cool_off", "no route for the subflow outcome escalated")]
+        (rules.MISSING_REFERENCE, "cool_off", "no route for the subflow outcome escalated"),
+        # typed references (roadmap ON2): the case given as the draft is caught too
+        (rules.INCOMPATIBLE_TYPES, "cool_off", "input draft_ref takes ref<draft>, inputs.case_ref is ref<case>")]
+
+
+def _typed(given: str, expected: str) -> list[tuple[str, str | None]]:
+    """A flow that feeds its input of type `given` to a capability input of type `expected` (roadmap ON2)."""
+    catalog = Catalog(capabilities={"object.take": Capability(connection="andar42", inputs={"value": expected})},
+                      ontology=parse_ontology("types: {invoice: {attributes: {number: {range: text}}}}"))
+    data = {"id": "typed", "version": 1, "title": "Typed", "inputs": {"value": given}, "start": "take", "nodes": {
+        "take": {"type": "connector.call", "capability": "object.take", "inputs": {"value": "inputs.value"},
+                 "routes": {"ok": "done", "unknown": "done", "denied": "done"}},
+        "done": {"type": "conclusion", "outcome": "done"}}}
+    return [(p.rule, p.detail) for p in rules.validate(FlowDefinition.model_validate(data), catalog, {"andar42"})]
+
+
+@pytest.mark.parametrize("given, expected, rule", [
+    ("ref<case>", "ref<case>", None),
+    ("ref<case>", "ref<draft>", rules.INCOMPATIBLE_TYPES),  # another kernel type
+    ("ref<case>", "ref<invoice>", rules.INCOMPATIBLE_TYPES),  # kernel to declared
+    ("ref<invoice>", "ref<case>", rules.INCOMPATIBLE_TYPES),  # declared to kernel
+    ("ref<nothing>", "ref<nothing>", rules.UNKNOWN_TYPE),
+    ("external", "ref<case>", rules.INCOMPATIBLE_TYPES),
+    ("reference", "reference", rules.UNKNOWN_TYPE),  # the untyped reference of earlier versions
+])
+def test_validate_typed_references(given, expected, rule):
+    problems = _typed(given, expected)
+
+    assert {found for found, _ in problems} == ({rule} if rule else set())
+
+
+def test_validate_decision_comparing_a_reference_with_a_literal_is_incompatible():
+    data = {"id": "typed", "version": 1, "title": "Typed", "inputs": {"case": "ref<case>"}, "start": "check", "nodes": {
+        "check": {"type": "decision", "when": [{"ref": "inputs.case", "equals": "12", "then": "done"}],
+                  "otherwise": "done"},
+        "done": {"type": "conclusion", "outcome": "done"}}}
+
+    problems = rules.validate(FlowDefinition.model_validate(data), Catalog(), set())
+
+    assert [(p.rule, p.node) for p in problems] == [(rules.INCOMPATIBLE_TYPES, "check")]
+
+
+def test_parse_definition_malformed_reference_type_refused():
+    from backend.app.flows.definition import DefinitionError
+
+    data = _data("synthetic_review") | {"inputs": {"case_ref": "ref<Case>"}}
+    with pytest.raises(DefinitionError):
+        parse_definition(yaml.safe_dump(data))

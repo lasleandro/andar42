@@ -5,7 +5,7 @@ id: oficio_intake
 version: 1
 title: Entrada de ofício
 inputs:
-  entry: reference
+  entry: ref<entry>
 start: propose
 nodes:
   propose:
@@ -78,11 +78,13 @@ nodes:
     routes: {ok: extract, unknown: review, denied: review}
   # FC5: read the ofício, suggest the three deadlines, and have the controladoria confirm them. Without the model
   # (no key, key refused) or with an unreadable document, the suggestion is empty and the person sets the dates.
+  # The reading is the generic `object.extract` (roadmap ON3): the ofício's fields are the attributes of the declared
+  # type `oficio` (`ontology.yaml`), proposed with the evidence of each one.
   extract:
     type: connector.call
     title: Ler o ofício
-    capability: case.extract
-    inputs: {entry: inputs.entry}
+    capability: object.extract
+    params: {type: oficio}
     routes: {ok: suggest, unknown: suggest, denied: suggest}
   suggest:
     type: connector.call
