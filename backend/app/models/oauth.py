@@ -71,15 +71,14 @@ class TenantAiClientPolicy(Base):
 
 
 class TenantMcpToolOff(Base):
-    """A tool the tenant switched off for one assistant (`client_id`: a platform client or a host such as
-    `gemini-enterprise`). Sparse: with no row every tool the person's roles allow is listed."""
+    """A tool the tenant switched off for every assistant. Sparse: with no row every tool the person's roles allow is
+    listed."""
 
     __tablename__ = "tenant_mcp_tools_off"
-    __table_args__ = (UniqueConstraint("tenant_id", "client_id", "tool_name", name="uq_tenant_mcp_tools_off"),)
+    __table_args__ = (UniqueConstraint("tenant_id", "tool_name", name="uq_tenant_mcp_tools_off"),)
 
     id = Column(Integer, primary_key=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
-    client_id = Column(String(255), nullable=False)
     tool_name = Column(String(100), nullable=False)
     updated_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)

@@ -7,10 +7,15 @@ import type { WorkScope } from '../services/panel'
 const SCOPE_KEY = 'andar42.work.scope'
 
 /** Whose open tasks the Painel and the office show (roadmap MR0): kept in this browser, so switching views keeps it.
- *  Only a manager has the choice; everyone else always reads their own. */
+ *  Only a manager has the choice, and starts on the whole team's until they choose (D-PU5): on the Quadro, a
+ *  manager's own tasks are usually few. Everyone else always reads their own. */
 export function useWorkScope(roles: string[]): [WorkScope, (scope: WorkScope) => void] {
   const allowed = manages(roles)
-  const [scope, setScope] = useState<WorkScope>(() => window.localStorage.getItem(SCOPE_KEY) === 'office' ? 'office' : 'mine')
+  const [kept, setScope] = useState<WorkScope | null>(() => {
+    const value = window.localStorage.getItem(SCOPE_KEY)
+    return value === 'office' || value === 'mine' ? value : null
+  })
+  const scope = kept ?? 'office'
   function choose(next: WorkScope) {
     window.localStorage.setItem(SCOPE_KEY, next)
     setScope(next)

@@ -64,7 +64,8 @@ def test_route_guards_settings_admin_reaches_the_settings_routes_only():
         ("GET", "/api/v1/model-credential"), ("PUT", "/api/v1/model-credential"), ("DELETE", "/api/v1/model-credential"),
         ("POST", "/api/v1/model-credential/checks"),
         ("GET", "/api/v1/ai-clients"), ("PUT", "/api/v1/ai-client-policy"), ("PUT", "/api/v1/ai-clients/{key}"),
-        ("PUT", "/api/v1/ai-clients/{key}/tools/{tool}"), ("DELETE", "/api/v1/ai-clients/{key}/people/{user_id}"),
+        ("GET", "/api/v1/mcp-tools"), ("PUT", "/api/v1/mcp-tools/{tool}"),  # the office's MCP tools
+        ("DELETE", "/api/v1/ai-clients/{key}/people/{user_id}"),
         ("POST", "/api/v1/ai-clients/{key}/office-clients"), ("POST", "/api/v1/office-clients/{client_id}/secret"),
         ("DELETE", "/api/v1/office-clients/{client_id}"),  # the office's AI assistants (roadmap MR5)
         ("GET", "/api/v1/roles"),  # what each role does (FC6b step 9)

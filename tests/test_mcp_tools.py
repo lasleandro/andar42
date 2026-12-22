@@ -79,8 +79,8 @@ def test_mcp_tools_an_operator_gets_their_tools_and_a_manager_the_office_ones(sh
     operator = shop.member("operator", function_key="conflitos")
     manager = shop.member("project_admin")
 
-    mine = {spec.name for spec in pipeline.listed(shop.sessions, shop.tenant, operator, CLIENT)}
-    office = {spec.name for spec in pipeline.listed(shop.sessions, shop.tenant, manager, CLIENT)}
+    mine = {spec.name for spec in pipeline.listed(shop.sessions, shop.tenant, operator)}
+    office = {spec.name for spec in pipeline.listed(shop.sessions, shop.tenant, manager)}
     assert {"list_my_tasks", "describe_indicators", "get_indicator"} <= mine
     assert not {"list_team", "list_cases", "list_office_work", "query_events"} & mine
     assert {"list_team", "list_cases", "list_office_work", "query_events"} <= office

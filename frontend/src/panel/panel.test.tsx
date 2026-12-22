@@ -227,6 +227,9 @@ describe('case page', () => {
   it('shows the parties, the documents and the history in the office\'s words', async () => {
     stubServer()
     renderAt('/cases/7')
+    // A case belongs to the Painel's area (D-PU11).
+    const painel = within(await screen.findByRole('navigation', { name: 'Áreas' })).getByRole('link', { name: 'Painel' })
+    expect(painel.getAttribute('aria-current')).toBe('page')
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('OF-2025-0001')
     const open = (name: RegExp) => fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 })
     open(/Documentos/)
@@ -372,17 +375,20 @@ describe('the whole team\'s queue (roadmap MR0)', () => {
     return paths
   }
 
-  it('lets a manager switch to the whole team and assign a task they cannot decide', async () => {
+  it('starts a manager on the whole team (D-PU5) and lets them assign a task they cannot decide', async () => {
     const paths = stubManager()
-    renderAt('/panel')
+    renderAt('/panel/list')
     const scope = within(await screen.findByRole('group', { name: 'Tarefas de quem' }))
-    fireEvent.click(scope.getByRole('button', { name: 'Toda a equipe' }))
+    expect(scope.getByRole('button', { name: 'Toda a equipe' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
     expect(await screen.findByText(/você não a decide, mas pode atribuí-la/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Assumir' })).toBeNull()
     expect(await screen.findByRole('option', { name: 'Ana Lima' })).toBeTruthy()
     expect(paths).toContain('/api/v1/tasks/queue?scope=office')
-    expect(window.localStorage.getItem('andar42.work.scope')).toBe('office')
+
+    fireEvent.click(scope.getByRole('button', { name: 'Minhas tarefas' }))
+    await waitFor(() => expect(paths).toContain('/api/v1/tasks/queue'))
+    expect(window.localStorage.getItem('andar42.work.scope')).toBe('mine')
   })
 
   it('offers no switch to someone who does not manage', async () => {

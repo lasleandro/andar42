@@ -8,13 +8,13 @@ Every member:
 - `GET /api/v1/oauth/chat-clients`: what the person needs to connect their own assistant.
 
 The office's administrator (`assistants.manage`):
-- `GET /api/v1/ai-clients`: the policy and one row per assistant, with its tools, people and setup values.
+- `GET /api/v1/ai-clients`: the policy and one row per assistant, with its people and setup values.
 - `PUT /api/v1/ai-client-policy`: assistants on (`allowlist`) or off.
 - `PUT /api/v1/ai-clients/{key}`: allow a platform assistant (with the egress acknowledgment) or stop it.
-- `PUT /api/v1/ai-clients/{key}/tools/{tool}`: one tool on or off for that assistant.
 - `DELETE /api/v1/ai-clients/{key}/people/{user_id}`: disconnect a person.
 - `POST /api/v1/ai-clients/{key}/office-clients`, `POST /api/v1/office-clients/{client_id}/secret`,
   `DELETE /api/v1/office-clients/{client_id}`: the office's own client (Gemini Enterprise): issued, rotated, revoked.
+- `GET /api/v1/mcp-tools` and `PUT /api/v1/mcp-tools/{tool}`: every MCP tool, and one on or off for every assistant.
 """
 
 from __future__ import annotations
@@ -186,18 +186,22 @@ def set_ai_client(body: AllowedIn, http: Request, key: str = Path(pattern=_KEY),
     return _screen(db, principal, http)
 
 
-@router.put("/ai-clients/{key}/tools/{tool}")
-def set_ai_client_tool(body: ToolIn, http: Request, key: str = Path(pattern=_KEY),
-                       tool: str = Path(pattern=r"^[a-z][a-z0-9_]{0,99}$"),
-                       principal: Principal = Depends(settings_write), db: Session = Depends(get_db)) -> dict:
-    """Switch one tool on or off for one assistant: off, it leaves that assistant's list and answers as unknown."""
-    _clients_of(db, principal, key)
+@router.get("/mcp-tools")
+def mcp_tools(principal: Principal = Depends(settings_admin), db: Session = Depends(get_db)) -> dict:
+    """Every tool the assistants can call, by family, with who may call it and whether the office has it on."""
+    return {"data": mcp_tool_access.catalogue(db)}
+
+
+@router.put("/mcp-tools/{tool}")
+def set_mcp_tool(body: ToolIn, tool: str = Path(pattern=r"^[a-z][a-z0-9_]{0,99}$"),
+                 principal: Principal = Depends(settings_write), db: Session = Depends(get_db)) -> dict:
+    """Switch one tool on or off for every assistant: off, it leaves every list and answers as unknown."""
     if tool not in SPECS:
         raise _not_found("Tool")
-    mcp_tool_access.set_tool(db, principal, key, tool, body.enabled)
+    mcp_tool_access.set_tool(db, principal, tool, body.enabled)
     db.commit()
     principal.bind(db)
-    return _screen(db, principal, http)
+    return {"data": mcp_tool_access.catalogue(db)}
 
 
 @router.delete("/ai-clients/{key}/people/{user_id}")

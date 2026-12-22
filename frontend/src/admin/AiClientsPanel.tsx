@@ -13,8 +13,9 @@ import { errorText } from './grants'
 
 /** The office's AI assistants (roadmap MR5 step 2), after Kirya's AI clients screen: whether assistants may connect
  * at all, then one row per assistant (Claude, ChatGPT, Gemini Enterprise), each opening its panel. Allowing one asks,
- * every time, for the acknowledgment that its answers are stored by its provider. */
-export default function AiClientsPanel() {
+ * every time, for the acknowledgment that its answers are stored by its provider. The tools are the office's, the same
+ * for every assistant: a line says how many are on and opens their screen (`onOpenTools`). */
+export default function AiClientsPanel({ onOpenTools }: { onOpenTools: () => void }) {
   const { locale } = useLocale()
   const toast = useToast()
   const [screen, setScreen] = useState<AiClientsScreen | null>(null)
@@ -54,9 +55,14 @@ export default function AiClientsPanel() {
       <Switch checked={on} disabled={busy} aria-label={message(locale, 'admin.assistants.access.label')}
         onCheckedChange={checked => void apply(setAiPolicy(checked ? 'allowlist' : 'off', false))} />
     </div>
+    <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+      <Wrench size={14} aria-hidden="true" className="text-accent" />
+      {message(locale, 'admin.assistants.tools', { enabled: screen.tools.enabled, total: screen.tools.total })}
+      <a href="/settings/mcp-tools" onClick={event => { event.preventDefault(); onOpenTools() }}
+        className="font-bold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">{message(locale, 'admin.assistants.toolsLink')}</a>
+    </p>
     <ul className="flex flex-col gap-3">
       {screen.assistants.map(assistant => {
-        const off = assistant.tools.filter(tool => !tool.enabled).length
         return <li key={assistant.key} className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-surface p-4">
           <span className="flex min-w-0 items-center gap-3">
             <span aria-hidden="true" className="flex size-10 flex-none items-center justify-center rounded-control bg-accent text-on-accent"><Bot size={20} /></span>
@@ -68,7 +74,6 @@ export default function AiClientsPanel() {
               <span className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
                 <span>{message(locale, assistant.allowed ? 'admin.assistants.allowed' : 'admin.assistants.notAllowed')}</span>
                 <span className="inline-flex items-center gap-1"><Users size={14} aria-hidden="true" />{message(locale, 'admin.assistants.peopleCount', { count: assistant.people.length })}</span>
-                {off > 0 && <span className="inline-flex items-center gap-1"><Wrench size={14} aria-hidden="true" />{message(locale, 'admin.assistants.toolsOff', { count: off })}</span>}
               </span>
             </span>
           </span>

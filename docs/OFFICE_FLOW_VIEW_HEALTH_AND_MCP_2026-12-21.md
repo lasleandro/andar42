@@ -42,29 +42,53 @@ grant sees no office.
 
 ## The virtual office
 
-`/office` (`frontend/src/panel/OfficePage.tsx`) draws the desks in the template's columns on wide screens. Each desk
-is a card (FC6b step 4) whose button carries its name, its state written out, and its counts of tasks, late tasks
-and stalled runs; under the button, the desk's next three tasks are listed as plain text. A side column shows the
-day's counts and the person's next five tasks, as links that open the task on its desk.
+The work is shown in two areas of the top bar (`AreaNav.tsx`), each with its own views behind one switch
+(`ViewToggle.tsx`), as the [Painel board and list roadmap](FINISHED_ROADMAPS/ROADMAP_PAINEL_BOARD_AND_LIST_2026-12-22.md)
+settled:
 
-- Choosing a desk lists its tasks and stalled runs; choosing a task opens the same `TaskReview` as the panel. The
-  desk, the task and the project are kept in the address (`?project=`, `?desk=`, `?task=`), so a reload or a shared
-  link opens the same place.
-- The **Painel / Escritório** switch (`ViewToggle.tsx`) carries the selected task across: from the panel, the office
-  opens on that task's desk with the task open; and back (H15, `office.test.tsx`).
-- Both screens read the projection again every 15 seconds while the page is visible. When a run turns up on a
-  different desk from the one it was last seen on, the desk that received it plays a short arrival animation and a
+| Area | Views and addresses | Page |
+| --- | --- | --- |
+| **Painel** | Quadro `/panel/board`, Lista `/panel/list`, Indicadores `/indicators` | `PanelPage.tsx`, `indicators/IndicatorsPage.tsx` |
+| **Escritório** | Sala `/office`, Rede `/office/network`, Eventos `/events` | `OfficePage.tsx`, `EventsPage.tsx` |
+
+Each tab opens the view last used in it (`andar42.painel.view`, `andar42.office.view`), and the Painel tab is also
+current on a case page.
+
+**The Painel.** `/panel` settles on a layout: below 768 px always the Lista; otherwise the one kept in
+`andar42.painel.layout`, or by role on the first visit (the Quadro for managers, the Lista for everyone else).
+Both layouts are one page fed by one reading (`usePainel.ts`): with a project chosen it reads
+`GET /api/v1/office/{id}`, with "Todos os projetos" (Lista only) it follows the pages of `GET /api/v1/tasks/queue`
+up to the server's cap of 500 items. Switching layouts does not read again; the quick filters and the search
+(`workFilter.ts`, `WorkFilters.tsx`) and the day's numbers (`DayNumbers.tsx`) are shared above both.
+
+- The **Quadro** (`Board.tsx`) draws one column per desk in the template's order, plus an "Sem mesa" column only
+  when an item or a stalled run falls outside every desk, so the columns always add up to the queue. A column's
+  head carries the desk's state, its agent and its counts; late tasks come first. Cards are `QueueItem.tsx`, the
+  same card the Lista's side uses. There is no drag and drop: a task moves only when someone decides it.
+- The **Lista** (`TaskList.tsx`) is the sortable table with saved views (`andar42.tasks.views`).
+- Choosing a task opens `TaskReview` beside the work (an overlay below the 2xl breakpoint), or the assignment card
+  when the person cannot decide it. The task and the project are kept in the address (`?project=`, `?task=`).
+- Managers see "Toda a equipe" by default (`scope=office`, `ScopeSwitch.tsx`); the choice is kept per browser.
+
+**The Escritório.** `/office` (`OfficePage.tsx`) is the Sala; `/office/network` is the Rede. Below 768 px the Sala
+is not offered and `/office` opens the Rede. A side column shows the day's numbers and the person's next five
+tasks, as links that open the task on its desk.
+
+- Choosing a desk lists its tasks and stalled runs; choosing a task opens the same `TaskReview` as the Painel. The
+  desk, the task and the project are kept in the address (`?project=`, `?desk=`, `?task=`).
+- The switch carries the selected task across views: from the Quadro or the Lista, the Sala opens on that task's
+  desk with the task open; and back (H15, `office.test.tsx`).
+- Both areas read the projection again every 15 seconds while the page is visible. When a run turns up on a
+  different desk from the one it was last seen on, the plate that received it plays a short arrival animation and a
   polite live region says "Um caso passou de Recepção para Cadastro." With reduced motion the animation becomes a
   still outline.
-- On a small screen the desks stack in one column, and the side column follows them.
-- The pixel room (FC6b step 8, `src/avatars/PixelRoom.tsx`) is the office's first look; the cards are the second.
-  The canvas is decoration (`role="img"` with a summary); the plates over it are the desks' buttons, in the same
-  group as the cards, so tests and assistive technology see the same desks in both looks. Who sits at a desk comes
+- The pixel room (FC6b step 8, `src/avatars/PixelRoom.tsx`) is the Sala. The canvas is decoration (`role="img"`
+  with a summary); the plates over it are the desks' buttons, so tests and assistive technology see the desks. Who sits at a desk comes
   from `GET /api/v1/office/{id}/team` (`services/team.py`): a person whose grant on the project can take a task of
   one of the desk's nodes, the desk's specialist first. Each desk's agent (name, `ai` or `rules`, what it does) is in
   the template's `office.yaml`. Sprites are composed in the browser from seven stored choices
   (`services/avatars.py`, `src/avatars/sprites.ts`).
-- The network is the third look (FC6b step 7, `services/network.py`; redrawn as a network of actors by the
+- The network is the Rede (FC6b step 7, `services/network.py`; redrawn as a network of actors by the
   [actor network roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_ACTOR_NETWORK_2026-12-22.md)). A hand-off is two
   consecutive node activations of a run at nodes of different desks, so the network reads only what the runtime
   already stores. `GET /api/v1/office/{id}/network?days=1|7|30` counts them per pair of desks over the visible runs.

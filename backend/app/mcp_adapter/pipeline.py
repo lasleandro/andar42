@@ -2,7 +2,7 @@
 none of them:
 
 who (person and tenant from the token, never from an argument), may they (the tool's `role_catalog` action, and the
-office has not switched it off for this assistant, `mcp_tool_access`), how often
+office has not switched it off, `mcp_tool_access`), how often
 (a rate per person and tenant), what (the spec's model), run (the handler, in the tenant's transaction), answer (one
 envelope for refusals, with a next step), record (`mcp.tool_called` or `mcp.tool_refused`, whatever the outcome).
 """
@@ -104,7 +104,7 @@ def call(sessions: Sessions, tenant_id: int, user_id: int, client_id: str, name:
     with tenant_transaction(sessions, tenant_id) as db:
         principal = assistant.principal_of(db, user_id, tenant_id)
         spec = SPECS.get(name)
-        if principal is None or spec is None or not allowed(principal, spec) or name in tools_off(db, client_id):
+        if principal is None or spec is None or not allowed(principal, spec) or name in tools_off(db):
             record_event(db, tenant_id=tenant_id, actor_user_id=user_id, action="mcp.tool_refused", resource_type="mcp_tool",
                          resource_id=name[:100], details={}, client_id=client_id)
             return None
@@ -118,7 +118,7 @@ def call(sessions: Sessions, tenant_id: int, user_id: int, client_id: str, name:
         return outcome
 
 
-def listed(sessions: Sessions, tenant_id: int, user_id: int, client_id: str) -> list[ToolSpec]:
+def listed(sessions: Sessions, tenant_id: int, user_id: int) -> list[ToolSpec]:
     with tenant_transaction(sessions, tenant_id) as db:
         principal = assistant.principal_of(db, user_id, tenant_id)
-        return [] if principal is None else tools_for(principal, tools_off(db, client_id))
+        return [] if principal is None else tools_for(principal, tools_off(db))

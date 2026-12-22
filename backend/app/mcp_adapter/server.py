@@ -54,8 +54,8 @@ class Andar42MCPServer(MCPServer):
         self._sessions = sessions
 
     async def list_tools(self) -> list[Tool]:
-        tenant_id, user_id, client_id = _owner()
-        return [_tool(spec) for spec in await in_thread(pipeline.listed, self._sessions, tenant_id, user_id, client_id)]
+        tenant_id, user_id, _ = _owner()
+        return [_tool(spec) for spec in await in_thread(pipeline.listed, self._sessions, tenant_id, user_id)]
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context: Context | None = None) -> CallToolResult:
         tenant_id, user_id, client_id = _owner()

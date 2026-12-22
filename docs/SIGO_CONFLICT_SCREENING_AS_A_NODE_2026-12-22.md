@@ -5,7 +5,8 @@
 `sigo_orders_info_retrieval`, a.k.a. "TheCupid") becomes part of the ofícios template.
 **Status:** analysis and proposal. Nothing is built; the SIGO repository was read, not changed.
 **Sources:** `sigo_orders_info_retrieval` at `origin/master` 038ce37; Andar 42 at `main` 066622c plus the working tree
-of 2026-12-22.
+of 2026-12-22. Companion analysis, with the whole workflow both proposals fit in:
+[Google Submissions in the ofícios workflow](GOOGLE_SUBMISSIONS_AS_A_FLOW_2026-12-22.md).
 
 ## Summary
 
@@ -197,6 +198,13 @@ unreadable) only makes the task say so. This keeps H03 intact (nothing written o
 no change to the publication rules. A `decision` on `screen.level` could later give a `high` result a shorter due
 time through a second task node; that waits for the office to ask for it (D-SC5).
 
+**Only new processes reach it, once the portfolio is imported.** On the first day the founder customer's existing
+processes (about 380 in its client's carteira alone) are not cases in Andar 42. Without them, every ofício on a known
+process finds no link, goes to `screen` and to the conflict task as new, and opens a duplicate case. The Google
+Submissions analysis therefore imports the existing portfolio as cases before the ofícios are read for real (its step
+GS1): an ofício on an imported process is then linked by its CNJ number, attached, and not screened (D-SC6), and the
+screening and the conflitos team see only what is really new.
+
 `office.yaml` adds `screen` to the Recepção desk's nodes. `vocabulary.yaml` adds its phrase and place, for example
 `screen: {term: entrada, where: {sheets: base_clientes, gmail: caixa}, phrase: {pt-BR: pesquisou conflitos da
 entrada}}`. The capability is declared in `flows/registry.py`:
@@ -223,7 +231,8 @@ possible ([Bringing it over](#bringing-it-over)).
   data-loss incident. A layout error (a mapped column missing) stops the refresh and appears in the project's health.
   The screening records the index's `read_at`, so the person sees "base lida há 3 dias" when the refresh is stuck.
 - **Andar 42's own cases are a second source**: `cases.reference` and `parties.name_key` of the project's earlier
-  cases, which grow as the office uses the product and in time can replace the sheet.
+  cases, which grow as the office uses the product and in time can replace the sheet. With the portfolio import
+  (Google Submissions, GS1) this source holds the imported processes and their parties from the first day.
 
 ### The text: one reader for screening and extraction
 
@@ -265,6 +274,22 @@ The fixes from [What not to carry over](#what-not-to-carry-over-as-it-is) are pa
 names compared as whole token sequences (no substring), a name of one token never "high", process numbers normalized
 to digits with the CNJ check digit validated, no regular expressions built from data, labels from a closed list
 (`high`, `medium`, `low`, `none`), and the levels of the policy computed from hits, never the other way round.
+
+**The carteira's own client is context, not a hit.** In a carteira whose client is the **addressee** of the ofícios
+(the founder customer's main carteira: the client company is the defendant or the recipient of every order), the
+client's name, CNPJ and e-mail domain are in every document, so SIGO's `client_name` search would mark every entry
+`high` and the level would mean nothing. The question the conflitos team actually asks there is about the **other**
+parties: is the requesting authority, the person or account the order targets, or another company named in it also a
+client of the office, or adverse to one? So:
+
+- each carteira may declare its client's identities (names, CNPJs, e-mail domains) as `addressee`, in the
+  carteira's settings, not in the template;
+- when the entry's carteira is known (by its mailbox, or by the link proposal), hits on that carteira's own
+  identities are recorded as context ("destinatário: cliente da carteira") and do not count toward the level;
+- when it is not known, they stay hits, labelled with the carteira they belong to, at `low`: an ofício addressed to
+  another client that names this one is exactly what the search is for.
+
+What counts as a conflict for an addressee carteira is the conflitos team's to say (D-SC1, D-SC8).
 
 ### What it records and what the person sees
 
@@ -329,12 +354,12 @@ Small steps, each verifiable on its own. SIGO keeps running, untouched, until th
 | Step | Work | Verified by |
 | --- | --- | --- |
 | SC0 · Sample | With the office: an anonymized extract of "clientes" (a few dozen rows), 20 to 30 ofícios SIGO screened, with its "conflitos" rows and the decision people took on each. | The sample and its expected results written down before any code (as `samples/intake_samples.yaml` does). |
-| SC1 · Rules | `services/conflict_screening.py`: normalization, the five searches, the levels from the template's policy. Pure, no I/O. | Unit tests per search, including SIGO's false positives (substring, first names, `.` in numbers) as cases that must not hit. |
+| SC1 · Rules | `services/conflict_screening.py`: normalization, the five searches, the levels from the template's policy. Pure, no I/O. | Unit tests per search, including SIGO's false positives (substring, first names, `.` in numbers) as cases that must not hit, and a mention of the entry's own addressee client recorded as context, not as a hit. |
 | SC2 · Text | `services/document_text.py`: text layer, OCR fallback in Portuguese, unread types listed. `extraction.py` moves to it with no change of behaviour. | Tests on one digital PDF, one scan, one image and one `.docx`; the existing extraction tests unchanged. |
 | SC3 · Index | Sheet purpose `clients`, `conflict_index_rows`, refresh in the intake worker, last good index kept on failure, migration with row-level security. | Tests: a failed read keeps the index; a missing column is a layout error; another tenant sees nothing. |
 | SC4 · Node | `conflict.screen` in the catalog, its connector, `conflict_screenings` and `conflict_hits`, `oficio_intake` version 2, Recepção desk, vocabulary. | A synthetic run: a new entry naming a client reaches the conflict task with a `high` screening; the flow still waits for the person; nothing is written outside (H03). |
 | SC5 · Panel | The screening on the conflict task (level, hits with excerpts, unread documents, base age) and on the case page. | Frontend tests on what the person sees; no name in events or alerts. |
-| SC6 · Parallel run | The founder customer's project in simulation, reading the same mailbox as SIGO. | For two to four weeks, every entry's level compared with SIGO's row for the same message: what Andar 42 finds that SIGO missed, what it drops, why. Agreement on `high` before going on. |
+| SC6 · Parallel run | The founder customer's project in simulation, reading the same mailbox as SIGO, **after the portfolio import** (Google Submissions GS1), so known processes are linked rather than screened. | For two to four weeks, every entry's level compared with SIGO's row for the same message: what Andar 42 finds that SIGO missed, what it drops, why. Agreement on `high` before going on. |
 | SC7 · Switch | The `conflitos` team decides in the panel instead of the sheet; SIGO is stopped; its "conflitos" sheet kept read-only as history. | A week of decisions in Andar 42 only, with SIGO's sheet unchanged. |
 
 SC1 to SC5 fit in the FC roadmap after FC4 (intake) and before FC7 (homologation); SC6 is naturally part of FC7's
@@ -345,10 +370,11 @@ also the best labelled set Andar 42 will have for measuring the rules (the proje
 
 | Id | Decision | Proposed | Who |
 | --- | --- | --- | --- |
-| D-SC1 | What the office calls a conflict here. SIGO flags any mention of a client; a conflict of interest proper is a new matter **adverse** to a client. The rules find mentions; only people know the side. | Keep "mention" as the search, and say so on the task: "pontos de atenção", not "conflito encontrado". | The office's conflitos team |
+| D-SC1 | What the office calls a conflict here. SIGO flags any mention of a client; a conflict of interest proper is a new matter **adverse** to a client. The rules find mentions; only people know the side. | Keep "mention" as the search, and say so on the task: "pontos de atenção", not "conflito encontrado". In an addressee carteira, mentions of the carteira's own client are context, not hits (see the rules). | The office's conflitos team |
 | D-SC2 | May an entry's documents go to the office's model before the conflict is cleared? | No in the first version: local OCR and rules. Revisit if the model is needed to propose parties. | The office; ties to D-04 and D-16 |
 | D-SC3 | Which process number formats occur besides CNJ. | Measure on the SC0 sample; keep only what occurs. | Engineering |
 | D-SC4 | The source of the client base: the "clientes" sheet as it is, or the legal system it seems to come from. | The sheet first (a binding, no new connector); the legal system as a second source of the index when the office adopts it in Andar 42. | The office's IT and product |
 | D-SC5 | Whether a `high` level changes the task: a shorter due time, a required reason to clear. | Not at first; decide after the parallel run, with the numbers. | The office |
 | D-SC6 | Whether entries linked to an existing case are screened too (SIGO screens every message; a known case may bring a new party). | Not at first: a confirmed link already went through the conflict check when its case opened. | The office |
 | D-SC7 | Whether OCR runs in the worker (Tesseract) or a document service. Part of D-16. | Tesseract in the worker image for screening. | Engineering, after SC2 on the sample |
+| D-SC8 | For a carteira whose client is the addressee of the ofícios: which parties the screening looks for (the requesting authority, the person or account targeted, other companies named), and where the carteira's own identities are declared. | The carteira's settings declare its client's names, CNPJs and e-mail domains; the screening looks for every other party; measured on the SC0 sample. | The office's conflitos team |

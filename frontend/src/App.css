@@ -25,9 +25,6 @@
 /* In the header's tab row: smaller, so the row keeps its height on every page. */
 .view-switch-slot .view-toggle { padding: 2px; }
 .view-switch-slot .view-toggle a { padding: 3px 12px; font-size: .875rem; }
-/* A desk of the office that just received a case from another desk. */
-.desk-card:has(.is-receiving) { animation: desk-handoff .9s ease-out; }
-@keyframes desk-handoff { 0% { transform: translateY(-10px) scale(.97); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent); } 60% { transform: translateY(0) scale(1.02); } 100% { transform: none; box-shadow: 0 0 0 14px transparent; } }
 /* The pixel room (FC6b step 8): sprites keep their hard pixels; a plate that just received a case pulses. While the
    room fills the screen, the scrollbar's kept place shows its grass (roomArt's GRASS) rather than a pale strip. */
 html:has(.office-room) { background-color: #9ad57e; }
@@ -44,7 +41,7 @@ html:has(.office-room) { background-color: #9ad57e; }
 .flow-canvas .react-flow__node.flow-node.is-current { box-shadow: 0 0 0 3px var(--color-focus); }
 .flow-canvas .react-flow__edge.is-path .react-flow__edge-path { stroke: var(--color-accent); stroke-width: 2.5; }
 @media (prefers-reduced-motion: reduce) {
-  .desk-card:has(.is-receiving), .room-plate.is-receiving { animation: none; outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  .room-plate.is-receiving { animation: none; outline: 3px solid var(--color-accent); outline-offset: 2px; }
   .flow-canvas .react-flow__edge.is-path .react-flow__edge-path { animation: none; }
   .encounter-balloon { animation: none; }
 }

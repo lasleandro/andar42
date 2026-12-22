@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, BellRing, Bot, Cloud, FolderKanban, HeartPulse, History, IdCard, LayoutGrid, MailPlus, ShieldCheck, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, BellRing, Bot, Cloud, FolderKanban, HeartPulse, History, IdCard, LayoutGrid, MailPlus, ShieldCheck, Sparkles, Users, Wrench, type LucideIcon } from 'lucide-react'
 import { useSession } from '../auth/SessionContext'
 import { configures } from '../auth/roles'
 import { Badge } from '../components/ui/badge'
@@ -12,6 +12,7 @@ import { SIGN_IN_URL } from '../services/session'
 import AiClientsPanel from './AiClientsPanel'
 import DesksPanel from './DesksPanel'
 import InvitationsPanel from './InvitationsPanel'
+import McpToolsPanel from './McpToolsPanel'
 import MembersPanel from './MembersPanel'
 import ModelPanel from './ModelPanel'
 import ProjectsPanel from './ProjectsPanel'
@@ -20,7 +21,7 @@ import TeamProfilePanel from './TeamProfilePanel'
 import TrailPanel from './TrailPanel'
 import WorkspacePanel, { connectionState } from './WorkspacePanel'
 
-type Section = 'members' | 'invitations' | 'roles' | 'team-profile' | 'projects' | 'desks' | 'workspace' | 'model' | 'assistants' | 'trail'
+type Section = 'members' | 'invitations' | 'roles' | 'team-profile' | 'projects' | 'desks' | 'workspace' | 'model' | 'assistants' | 'mcp-tools' | 'trail'
 /** A card of the home; `opens` when it opens another card's section (the Chat alerts, on the Workspace page). */
 type Entry = { id: Section | 'health' | 'chat'; label: MessageKey; description: MessageKey; Icon: LucideIcon; opens?: Section }
 type State = { text: string; good: boolean }
@@ -41,6 +42,7 @@ const GROUPS: { label: MessageKey; entries: Entry[] }[] = [
     { id: 'workspace', label: 'admin.tabs.workspace', description: 'admin.home.workspace', Icon: Cloud },
     { id: 'model', label: 'admin.tabs.model', description: 'admin.home.model', Icon: Bot },
     { id: 'assistants', label: 'admin.tabs.assistants', description: 'admin.home.assistants', Icon: Sparkles },
+    { id: 'mcp-tools', label: 'admin.tabs.mcpTools', description: 'admin.home.mcpTools', Icon: Wrench },
     { id: 'chat', label: 'admin.tabs.chat', description: 'admin.home.chat', Icon: BellRing, opens: 'workspace' },
   ] },
   { label: 'admin.home.group.oversight', entries: [
@@ -73,6 +75,7 @@ function useConnectorStates(projects: Project[]): Partial<Record<Entry['id'], St
     getAiClients().then(screen => {
       const allowed = screen.policy.mode === 'allowlist' ? screen.assistants.filter(a => a.allowed).length : 0
       set('assistants', { good: allowed > 0, text: message(locale, 'admin.connectors.assistants', { count: allowed }) })
+      set('mcp-tools', { good: screen.tools.enabled > 0, text: message(locale, 'admin.connectors.mcpTools', screen.tools) })
     }, () => undefined)
     return () => { live = false }
   }, [projects, locale])
@@ -152,7 +155,8 @@ export default function SettingsPage({ section: initial }: { section: string | n
         {section === 'desks' && <DesksPanel projects={projects} />}
         {section === 'workspace' && <WorkspacePanel projects={projects} />}
         {section === 'model' && <ModelPanel />}
-        {section === 'assistants' && <AiClientsPanel />}
+        {section === 'assistants' && <AiClientsPanel onOpenTools={() => open('mcp-tools')} />}
+        {section === 'mcp-tools' && <McpToolsPanel />}
         {section === 'trail' && <TrailPanel />}
       </div>
     </div>

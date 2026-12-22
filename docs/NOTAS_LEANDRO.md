@@ -17,11 +17,11 @@ Diário do projeto: o que aconteceu, quando, e onde está cada roadmap.
 - **[Encontros na sala](ROADMAPS/ROADMAP_OFFICE_ENCOUNTERS_2026-12-21.md)** (EN): EN0 a EN3 feitos em 21/12. Fica aberto só por causa do EN4 (chat unificado com Google Chat), não planejado.
 - **[Relatórios e dados para o gestor](FINISHED_ROADMAPS/ROADMAP_OFFICE_MANAGER_REPORTS_2026-12-22.md)** (MR): proposto em 22/12, com D-MR1 a D-MR5, D-MR12 e D-MR14 decididos.
   - **Em construção**: já há código MR1, MR3, MR4, MR5 e MR6 no working tree, mas o status do documento ainda diz "nothing built".
-- **[Painel como Quadro e Lista](ROADMAPS/ROADMAP_PAINEL_BOARD_AND_LIST_2026-12-22.md)** (PU): proposto em 22/12, com D-PU1 a D-PU3 decididos. Espera o MR0 para começar.
 - **[Mapa de acessos](ROADMAPS/ROADMAP_ACCESS_MAP_2026-12-22.md)** (AM): proposto em 22/12, nada construído. Os defaults do §4 esperam decisão.
 
 ### Finalizados (`docs/FINISHED_ROADMAPS/`)
 
+- **[Painel como Quadro e Lista](FINISHED_ROADMAPS/ROADMAP_PAINEL_BOARD_AND_LIST_2026-12-22.md)** (PU0 a PU2), 22/12.
 - **[Navegação, dois tipos de papel e perfil da equipe](FINISHED_ROADMAPS/ROADMAP_TEAM_PROFILE_AND_NAV_2026-12-21.md)** (TP0 a TP5), 21/12.
 - **[Eventos do escritório e atribuição de tarefas](FINISHED_ROADMAPS/ROADMAP_OFFICE_EVENTS_AND_ASSIGNMENT_2026-12-21.md)** (EV0 a EV6), 21/12.
 - **[Rede de atores do escritório](FINISHED_ROADMAPS/ROADMAP_OFFICE_ACTOR_NETWORK_2026-12-22.md)** (RA0 a RA4), 22/12.

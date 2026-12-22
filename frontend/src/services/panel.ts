@@ -111,7 +111,24 @@ export type AlertItem = {
 export const DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/'
 
 const scopeQuery = (scope: WorkScope) => scope === 'office' ? '?scope=office' : ''
-export const getQueue = (scope: WorkScope = 'mine') => readData<OfficeItem[]>(`/api/v1/tasks/queue${scopeQuery(scope)}`)
+/** The whole queue, in every project: the route answers a page at a time (50 by default), up to the projection's 500
+ *  items, so its pages are followed to the end (roadmap PU0). */
+export async function getQueue(scope: WorkScope = 'mine'): Promise<{ items: OfficeItem[]; stalled: number }> {
+  const items: OfficeItem[] = []
+  let stalled = 0
+  let offset: number | null = 0
+  while (offset !== null) {
+    const query = [scope === 'office' ? 'scope=office' : '', offset ? `offset=${offset}` : ''].filter(Boolean).join('&')
+    const path = `/api/v1/tasks/queue${query ? `?${query}` : ''}`
+    const response = await apiFetch(path)
+    if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`)
+    const page = await response.json() as { data: OfficeItem[]; next?: number | null; stalled?: number }
+    items.push(...page.data)
+    stalled = page.stalled ?? 0
+    offset = page.next ?? null
+  }
+  return { items, stalled }
+}
 export const getTask = (taskId: number) => readData<TaskDetail>(`/api/v1/tasks/${taskId}`)
 export const getCase = (caseId: number) => readData<CasePage>(`/api/v1/cases/${caseId}`)
 export const searchCases = (search: string) => readData<CaseSummary[]>(`/api/v1/cases?search=${encodeURIComponent(search)}`)

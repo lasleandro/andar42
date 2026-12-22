@@ -77,22 +77,26 @@ describe('the header areas', () => {
     expect(screen.getByRole('menuitem', { name: 'Configuração do escritório' }).getAttribute('href')).toBe('/settings')
   })
 
-  it('shows an operator the start and the office, not the settings', async () => {
+  it('shows an operator the start, the Painel and the office, not the settings (D-PU2)', async () => {
     renderAs(['operator'], '/office')
     await screen.findByRole('navigation', { name: 'Áreas' })
-    expect(areas()).toEqual(['Início', 'Escritório'])
+    expect(areas()).toEqual(['Início', 'Painel', 'Escritório'])
   })
 
-  it('keeps the office current on the Painel and opens the view used last', async () => {
-    renderAs(['operator'], '/panel')
-    const office = within(await screen.findByRole('navigation', { name: 'Áreas' })).getByRole('link', { name: 'Escritório' })
-    expect(office.getAttribute('aria-current')).toBe('page')
-    expect(office.getAttribute('href')).toBe('/panel')
+  it('marks each area current on its own views and opens the view used last in each (D-PU2)', async () => {
+    const tab = async (name: string) => within(await screen.findByRole('navigation', { name: 'Áreas' })).getByRole('link', { name })
+    renderAs(['operator'], '/panel/list')
+    expect((await tab('Painel')).getAttribute('aria-current')).toBe('page')
+    expect((await tab('Escritório')).getAttribute('aria-current')).toBeNull()
+    cleanup()
+    renderAs(['operator'], '/events')
+    expect((await tab('Escritório')).getAttribute('aria-current')).toBe('page')
+    expect((await tab('Painel')).getAttribute('aria-current')).toBeNull()
     cleanup()
     renderAs(['operator'], '/avatar')
-    const again = within(await screen.findByRole('navigation', { name: 'Áreas' })).getByRole('link', { name: 'Escritório' })
-    expect(again.getAttribute('aria-current')).toBeNull()
-    expect(again.getAttribute('href')).toBe('/panel')
+    expect((await tab('Painel')).getAttribute('href')).toBe('/panel/list')
+    expect((await tab('Escritório')).getAttribute('href')).toBe('/events')
+    expect((await tab('Painel')).getAttribute('aria-current')).toBeNull()
   })
 })
 

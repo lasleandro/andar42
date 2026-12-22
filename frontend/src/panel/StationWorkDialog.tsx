@@ -6,6 +6,8 @@ import { message } from '../messages'
 import { getStationWork, type Office, type OfficeItem, type Station, type StationAgent, type StationWork } from '../services/panel'
 import PlatformDialog from '../ui/PlatformDialog'
 import TaskList from './TaskList'
+import { filterWork, NO_FILTER, type WorkFilter } from './workFilter'
+import WorkFilters from './WorkFilters'
 
 const COUNTS = ['open', 'late', 'soon', 'unassigned'] as const
 
@@ -19,6 +21,7 @@ export default function StationWorkDialog({ station, office, userId, onOpen, onA
 }) {
   const { locale } = useLocale()
   const [work, setWork] = useState<StationWork | 'failed' | null>(null)
+  const [filter, setFilter] = useState<WorkFilter>(NO_FILTER)
   useEffect(() => {
     let active = true
     getStationWork(office.project.id, station.key).then(next => { if (active) setWork(next) }, () => { if (active) setWork('failed') })
@@ -39,8 +42,11 @@ export default function StationWorkDialog({ station, office, userId, onOpen, onA
       </ul>
       {loaded.data.length === 0
         ? <p className="text-ink-muted">{message(locale, 'panel.office.area.empty', { station: station.title })}</p>
-        : <TaskList items={loaded.data} selected={null} userId={userId}
-          onSelect={id => { const item = loaded.data.find(i => i.id === id); if (item) onOpen(item) }} />}
+        : <>
+          <WorkFilters items={loaded.data} filter={filter} userId={userId} onChange={setFilter} />
+          <TaskList items={filterWork(loaded.data, filter, userId)} total={loaded.data.length} filter={filter} onFilter={setFilter}
+            selected={null} onSelect={id => { const item = loaded.data.find(i => i.id === id); if (item) onOpen(item) }} />
+        </>}
       {loaded.next !== null && <p className="text-sm text-ink-muted">{message(locale, 'panel.office.area.more', { count: loaded.data.length })}</p>}
     </div>}
     {agents.length > 0 && <section aria-labelledby="area-agents" className="mt-4 flex flex-col gap-2 border-t border-line pt-4">

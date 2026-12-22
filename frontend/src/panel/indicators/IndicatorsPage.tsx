@@ -116,7 +116,15 @@ export default function IndicatorsPage() {
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">{message(locale, 'reports.title')}</h1>
         <p className="mt-2 text-ink-muted">{message(locale, team ? 'reports.lead' : 'reports.mine.lead')}</p>
       </div>
+      {/* The Painel's project select and switch, in the same place and style, so neither moves between its views. */}
       <div className="flex flex-wrap items-center gap-3">
+        {projects.length > 1 && <label className="flex items-center gap-2 text-sm font-bold text-navy">
+          {message(locale, 'panel.office.project')}
+          <NativeSelect value={projectId ?? ''} onChange={event => choose({ project: event.target.value ? Number(event.target.value) : null })} className="bg-surface font-normal">
+            <option value="">{message(locale, 'reports.project.all')}</option>
+            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </NativeSelect>
+        </label>}
         <ViewToggle current="indicators" taskId={null} projectId={projectId} />
       </div>
     </div>
@@ -127,13 +135,6 @@ export default function IndicatorsPage() {
           {PERIODS.map(p => <option key={p} value={p}>{message(locale, `reports.period.${p}`)}</option>)}
         </NativeSelect>
       </label>
-      {projects.length > 1 && <label className="flex flex-col gap-1 text-sm font-bold text-ink-muted">
-        {message(locale, 'panel.office.project')}
-        <NativeSelect value={projectId ?? ''} onChange={event => choose({ project: event.target.value ? Number(event.target.value) : null })}>
-          <option value="">{message(locale, 'reports.project.all')}</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </NativeSelect>
-      </label>}
       {team && <a href={monthlyReportUrl(lastMonth(), projectId, locale)} download
         className="flex items-center gap-1 self-center rounded-control text-sm font-bold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">
         <FileSpreadsheet size={14} aria-hidden="true" />{message(locale, 'reports.export.monthly')}</a>}

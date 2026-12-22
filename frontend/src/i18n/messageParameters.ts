@@ -14,6 +14,8 @@ export type MessageParameters = {
   "admin.desks.template": { "name": MessageValue }
   "admin.desks.save": { "desk": MessageValue }
   "panel.queue.due": { "date": MessageValue }
+  "panel.list.capped": { "count": MessageValue }
+  "panel.board.shown": { "shown": MessageValue; "total": MessageValue }
   "panel.entry.openDocument": { "name": MessageValue }
   "panel.candidates.chooseCase": { "code": MessageValue }
   "panel.candidates.chosen": { "code": MessageValue }
@@ -25,7 +27,6 @@ export type MessageParameters = {
   "panel.draft.revision": { "revision": MessageValue }
   "panel.office.tasks": { "count": MessageValue }
   "panel.office.late": { "count": MessageValue }
-  "panel.office.more": { "count": MessageValue }
   "panel.office.stalled": { "count": MessageValue }
   "panel.office.run.failed": { "run": MessageValue }
   "panel.office.run.suspended": { "run": MessageValue }
@@ -143,13 +144,11 @@ export type MessageParameters = {
   "reports.items.title": { "title": MessageValue }
   "reports.items.count": { "shown": MessageValue; "total": MessageValue }
   "admin.assistants.peopleCount": { "count": MessageValue }
-  "admin.assistants.toolsOff": { "count": MessageValue }
   "admin.assistants.allowSwitch": { "assistant": MessageValue }
   "admin.assistants.ack.title": { "assistant": MessageValue }
   "admin.assistants.ack.text": { "assistant": MessageValue }
   "admin.assistants.panel.intro": { "assistant": MessageValue }
   "admin.assistants.panel.leaves": { "assistant": MessageValue }
-  "admin.assistants.panel.toolSwitch": { "tool": MessageValue }
   "admin.assistants.panel.people": { "count": MessageValue }
   "admin.assistants.panel.since": { "date": MessageValue }
   "admin.assistants.panel.setupPlatform": { "assistant": MessageValue }
@@ -159,6 +158,11 @@ export type MessageParameters = {
   "auth.connected.open": { "client": MessageValue }
   "panel.health.summary.daily": { "day": MessageValue }
   "panel.health.summary.weekly": { "day": MessageValue }
+  "admin.connectors.mcpTools": { "enabled": MessageValue; "total": MessageValue }
+  "admin.assistants.tools": { "enabled": MessageValue; "total": MessageValue }
+  "admin.mcpTools.count": { "enabled": MessageValue; "total": MessageValue }
+  "admin.mcpTools.who": { "action": MessageValue; "roles": MessageValue }
+  "admin.mcpTools.switch": { "tool": MessageValue }
 }
 
 export const messageParameterNames = {
@@ -173,6 +177,8 @@ export const messageParameterNames = {
   "admin.desks.template": ["name"],
   "admin.desks.save": ["desk"],
   "panel.queue.due": ["date"],
+  "panel.list.capped": ["count"],
+  "panel.board.shown": ["shown", "total"],
   "panel.entry.openDocument": ["name"],
   "panel.candidates.chooseCase": ["code"],
   "panel.candidates.chosen": ["code"],
@@ -184,7 +190,6 @@ export const messageParameterNames = {
   "panel.draft.revision": ["revision"],
   "panel.office.tasks": ["count"],
   "panel.office.late": ["count"],
-  "panel.office.more": ["count"],
   "panel.office.stalled": ["count"],
   "panel.office.run.failed": ["run"],
   "panel.office.run.suspended": ["run"],
@@ -303,13 +308,11 @@ export const messageParameterNames = {
   "reports.items.title": ["title"],
   "reports.items.count": ["shown", "total"],
   "admin.assistants.peopleCount": ["count"],
-  "admin.assistants.toolsOff": ["count"],
   "admin.assistants.allowSwitch": ["assistant"],
   "admin.assistants.ack.title": ["assistant"],
   "admin.assistants.ack.text": ["assistant"],
   "admin.assistants.panel.intro": ["assistant"],
   "admin.assistants.panel.leaves": ["assistant"],
-  "admin.assistants.panel.toolSwitch": ["tool"],
   "admin.assistants.panel.people": ["count"],
   "admin.assistants.panel.since": ["date"],
   "admin.assistants.panel.setupPlatform": ["assistant"],
@@ -319,4 +322,9 @@ export const messageParameterNames = {
   "auth.connected.open": ["client"],
   "panel.health.summary.daily": ["day"],
   "panel.health.summary.weekly": ["day"],
+  "admin.connectors.mcpTools": ["enabled", "total"],
+  "admin.assistants.tools": ["enabled", "total"],
+  "admin.mcpTools.count": ["enabled", "total"],
+  "admin.mcpTools.who": ["action", "roles"],
+  "admin.mcpTools.switch": ["tool"],
 } as const

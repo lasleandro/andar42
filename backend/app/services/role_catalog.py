@@ -90,7 +90,7 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
         ("POST", f"{_P}/model-credential/checks"))),
     Action("assistants.manage", "connections", "change", SETTINGS, (
         ("GET", f"{_P}/ai-clients"), ("PUT", f"{_P}/ai-client-policy"), ("PUT", f"{_P}/ai-clients/{{key}}"),
-        ("PUT", f"{_P}/ai-clients/{{key}}/tools/{{tool}}"), ("DELETE", f"{_P}/ai-clients/{{key}}/people/{{user_id}}"),
+        ("GET", f"{_P}/mcp-tools"), ("PUT", f"{_P}/mcp-tools/{{tool}}"), ("DELETE", f"{_P}/ai-clients/{{key}}/people/{{user_id}}"),
         ("POST", f"{_P}/ai-clients/{{key}}/office-clients"), ("POST", f"{_P}/office-clients/{{client_id}}/secret"),
         ("DELETE", f"{_P}/office-clients/{{client_id}}"))),
     Action("health.view", "oversight", "view", PROJECT_ADMINS, (("GET", f"{_P}/projects/{{project_id}}/health"),)),

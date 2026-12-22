@@ -73,8 +73,9 @@ function stubServer(session: unknown = ADMIN, writes: Record<string, () => Respo
     if (path === '/api/v1/projects/5/mappings') return json(200, { data: MAPPINGS })
     if (path === '/api/v1/roles') return json(200, { data: ROLES })
     if (path === '/api/v1/ai-clients') return json(200, { data: { policy: { mode: 'allowlist', egress_acknowledged_at: null },
-      assistants: [{ key: 'claude-ai', name: 'Claude', kind: 'platform', allowed: true, tools: [], people: [], open_url: null }],
-      setup: { mcp_url: 'https://api.test/mcp/', authorization_url: 'https://api.test/authorize', token_url: 'https://api.test/token', scopes: 'andar42:read' } } })
+      assistants: [{ key: 'claude-ai', name: 'Claude', kind: 'platform', allowed: true, people: [], open_url: null }],
+      setup: { mcp_url: 'https://api.test/mcp/', authorization_url: 'https://api.test/authorize', token_url: 'https://api.test/token', scopes: 'andar42:read' },
+      tools: { enabled: 13, total: 14 } } })
     if (path.startsWith('/api/v1/audit/events')) return json(200, path.includes('before=')
       ? { data: [TRAIL[1]], next_cursor: null } : { data: [TRAIL[0]], next_cursor: '41' })
     return json(200, { status: 'ready' })
@@ -294,6 +295,7 @@ describe('connectors (FC6b step 6)', () => {
     await waitFor(() => expect(workspace.textContent).toContain('Só leitura'))
     expect(screen.getByRole('link', { name: /Avisos pelo Chat/ }).textContent).toContain('Dependem do Workspace')
     expect(screen.getByRole('link', { name: /Assistentes de IA/ }).textContent).toContain('1 permitido(s)')
+    expect(screen.getByRole('link', { name: /Ferramentas MCP/ }).textContent).toContain('13 de 14 ligadas')
     await waitFor(() => expect(screen.getByRole('link', { name: /Modelo de IA/ }).textContent).toContain('Com problema'))
   })
 

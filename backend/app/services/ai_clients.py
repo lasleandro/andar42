@@ -2,8 +2,9 @@
 `tenant/AiClientsPage.tsx` and `GET /oauth/chat-clients`.
 
 One row per assistant: the platform's (Claude, ChatGPT) and the hosts an office issues its own client for (Gemini
-Enterprise). Each with whether it is allowed, its tools (from the MCP registry, so a new tool appears with no screen
-change), the people connected with it, and the values its setup asks for.
+Enterprise). Each with whether it is allowed, the people connected with it, and the values its setup asks for. The
+tools are the office's, the same for every assistant (`mcp_tool_access`, the "Ferramentas MCP" screen); the screen
+carries how many are on.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import Settings
-from ..mcp_adapter.tool_registry import SPECS
 from ..models import OAuthClient
 from . import ai_client_policy, mcp_tool_access, oauth_connections, oauth_office_clients
 from .oauth_server import SCOPE
@@ -44,15 +44,9 @@ def assistant_clients(db: Session, tenant_id: int, key: str) -> list[str] | None
     return None
 
 
-def _tools(off: set[str]) -> list[dict]:
-    return [{"name": spec.name, "description": spec.description, "enabled": spec.name not in off}
-            for spec in SPECS.values()]
-
-
 def screen(db: Session, tenant_id: int, settings: Settings, now: datetime) -> dict:
     """What the office's administrator sees."""
     allowed = ai_client_policy.allowed_clients(db)
-    switches = mcp_tool_access.switches(db)
     rows = [{"key": c.client_id, "name": c.client_name, "kind": "platform", "allowed": c.client_id in allowed,
              "client_ids": [c.client_id]} for c in ai_client_policy.platform_clients(db)]
     for host, profile in oauth_office_clients.hosts().items():
@@ -62,11 +56,12 @@ def screen(db: Session, tenant_id: int, settings: Settings, now: datetime) -> di
                      "client_ids": _office_client_ids(db, tenant_id, host), "office_clients": mine})
     people = oauth_connections.people_of(db, [cid for row in rows for cid in row["client_ids"]], now)
     for row in rows:
-        row["tools"] = _tools(switches.get(row["key"], set()))
         row["people"] = sorted({p["user_id"]: p for cid in row.pop("client_ids") for p in people[cid]}.values(),
                                key=lambda p: p["name"].lower())
         row["open_url"] = OPEN_URLS.get(row["key"])
-    return {"policy": ai_client_policy.policy_of(db, tenant_id), "assistants": rows, "setup": endpoints(settings)}
+    tools = mcp_tool_access.catalogue(db)
+    return {"policy": ai_client_policy.policy_of(db, tenant_id), "assistants": rows, "setup": endpoints(settings),
+            "tools": {"enabled": sum(tool["enabled"] for tool in tools), "total": len(tools)}}
 
 
 def chat_clients(db: Session, tenant_id: int, settings: Settings) -> dict:

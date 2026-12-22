@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { ExternalLink, KeyRound, RefreshCw, Trash2, UserMinus, Wrench } from 'lucide-react'
+import { ExternalLink, KeyRound, RefreshCw, Trash2, UserMinus } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog'
-import { Switch } from '../components/ui/switch'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
 import {
-  disconnectPerson, issueOfficeClient, revokeOfficeClient, rotateOfficeClient, setAssistantTool,
+  disconnectPerson, issueOfficeClient, revokeOfficeClient, rotateOfficeClient,
   type AiClientsScreen, type AiSetup, type Assistant, type OfficeClient,
 } from '../services/aiClients'
 import type { WriteResult } from '../services/api'
@@ -22,8 +21,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   </section>
 }
 
-/** One assistant, after Kirya's `AiClientPanel`: what it reads and what leaves, its tools (one switch each, from the
- * MCP registry), the people connected with it, and how to set it up; for Gemini Enterprise, the office's own client. */
+/** One assistant, after Kirya's `AiClientPanel`: what it reads and what leaves, the people connected with it, and how
+ * to set it up; for Gemini Enterprise, the office's own client. Its tools are the office's, on the MCP tools screen. */
 export default function AiClientPanel({ assistant, setup, onScreen, onReload, onClose }: {
   assistant: Assistant; setup: AiSetup; onScreen: (screen: AiClientsScreen) => void; onReload: () => void; onClose: () => void
 }) {
@@ -57,20 +56,6 @@ export default function AiClientPanel({ assistant, setup, onScreen, onReload, on
         <li>{message(locale, 'admin.assistants.panel.reads')}</li>
         <li>{message(locale, 'admin.assistants.panel.leaves', { assistant: assistant.name })}</li>
       </ul>
-
-      <Section title={message(locale, 'admin.assistants.panel.tools')}>
-        <p className="text-sm text-ink-muted">{message(locale, 'admin.assistants.panel.toolsHelp')}</p>
-        <ul className="flex flex-col gap-2">
-          {assistant.tools.map(tool => <li key={tool.name} className="flex items-start justify-between gap-3 rounded-control border border-line p-3">
-            <span className="flex min-w-0 flex-col">
-              <span className="flex items-center gap-2 font-mono text-sm font-bold text-ink"><Wrench size={14} aria-hidden="true" className="text-accent" />{tool.name}</span>
-              <span className="text-sm text-ink-muted">{tool.description}</span>
-            </span>
-            <Switch checked={tool.enabled} disabled={busy} aria-label={message(locale, 'admin.assistants.panel.toolSwitch', { tool: tool.name })}
-              onCheckedChange={enabled => void run(setAssistantTool(assistant.key, tool.name, enabled), onScreen)} />
-          </li>)}
-        </ul>
-      </Section>
 
       <Section title={message(locale, 'admin.assistants.panel.people', { count: assistant.people.length })}>
         {assistant.people.length === 0 && <p className="text-sm text-ink-muted">{message(locale, 'admin.assistants.panel.nobody')}</p>}

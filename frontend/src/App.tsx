@@ -42,11 +42,13 @@ function Page() {
   if (section) {
     return <AppShell title={message(locale, 'admin.title')}><SettingsPage section={section[1] ?? null} /></AppShell>
   }
-  if (path === '/panel') {
-    return <AppShell title={message(locale, 'panel.title')}><PanelPage /></AppShell>
+  // The Painel's layouts and the office's Sala and Rede are one page each, drawn at the same place for all their
+  // addresses, so switching between them keeps what the page read (roadmap PU0 step 4).
+  if (path === '/panel' || path === '/panel/board' || path === '/panel/list') {
+    return <AppShell title={message(locale, 'panel.title')}><PanelPage path={path} /></AppShell>
   }
-  if (path === '/office') {
-    return <AppShell title={message(locale, 'panel.office.title')}><OfficePage /></AppShell>
+  if (path === '/office' || path === '/office/network') {
+    return <AppShell title={message(locale, 'panel.office.title')}><OfficePage path={path} /></AppShell>
   }
   if (path === '/events') {
     return <AppShell title={message(locale, 'panel.events.title')}><EventsPage /></AppShell>

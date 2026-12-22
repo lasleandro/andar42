@@ -256,11 +256,8 @@ dadas ao assistente saem da plataforma e ficam guardadas pelo provedor dele (Goo
 regras desse provedor. A confirmação fica na trilha, com quem confirmou e quando. Retirar a permissão corta o acesso
 do assistente na hora, para todos.
 
-**Ferramentas e configuração.** Cada assistente abre um painel com:
+**Pessoas e configuração.** Cada assistente abre um painel com:
 
-- **Ferramentas:** uma chave por ferramenta. Desligada, ela some da lista daquele assistente e responde como
-  inexistente; os outros assistentes não mudam. Cada pessoa vê, de qualquer forma, só as ferramentas que o papel dela
-  permite.
 - **Pessoas conectadas:** quem conectou o assistente e desde quando, com **Desconectar** para cortar o acesso de uma
   pessoa. Ela pode conectar de novo se o assistente continuar permitido.
 - **Como conectar:** os valores que cada pessoa cola no assistente, cada um com um botão para copiar.
@@ -286,6 +283,23 @@ configuração do Google.
 **O que o assistente lê.** As tarefas e os casos que a pessoa vê, os prazos, o histórico e os números dela; a
 coordenação lê também os números da equipe. Do caso, só os campos que o modelo permite (no de ofícios: a referência,
 o emissor e o número do ofício). Nunca partes, texto de documento, minuta ou e-mail.
+
+## Ferramentas MCP
+
+As ferramentas são o que os assistentes chamam para ler o Andar 42: a fila da pessoa, um caso, o histórico, os
+números do escritório e assim por diante. São as mesmas para o Gemini Enterprise, o Claude e o ChatGPT. Em
+**Ferramentas MCP**, o administrador do escritório ou o gestor de configuração vê todas elas, agrupadas pelo que leem.
+Para cada uma, a página mostra:
+
+- o nome e a descrição, com as palavras que o assistente lê para escolher a ferramenta;
+- **Só lê**: nenhuma ferramenta decide, aprova ou envia;
+- **Quem usa**: o que a ferramenta permite e os papéis que podem usá-la. Uma pessoa só vê as ferramentas que os
+  papéis dela permitem, e cada uma responde só com o que ela já vê na web.
+
+Cada ferramenta tem uma chave, que vale para todos os assistentes do escritório. Desligada, a ferramenta sai da lista
+de todos eles a partir da próxima pergunta, e uma chamada a ela é recusada como se não existisse. A página
+**Assistentes de IA** mostra quantas estão ligadas, com um link para esta página. Uma ferramenta nova da plataforma
+aparece aqui ligada, sem mudança na tela.
 
 ## O que fica registrado
 

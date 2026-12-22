@@ -4,9 +4,14 @@ Para quem faz o trabalho do dia a dia no Andar 42: a controladoria, a verificaç
 respostas e quem aprova o envio. No painel você vê as tarefas e os avisos que esperam por você, entende de onde cada
 um veio e decide.
 
-O Painel é uma das vistas do escritório. Clique em **Escritório**, na barra abaixo do topo, e escolha **Painel** na
-chave **Painel / Escritório / Eventos**, à direita da mesma barra. A aba **Escritório** abre a vista que você usou por último neste
-navegador, e fica marcada também na página de um caso. O Painel aparece para todos que trabalham no escritório; as tarefas que você vê dependem dos seus papéis (veja a
+A barra abaixo do topo tem três abas: **Início**, **Painel** e **Escritório**.
+
+- O **Painel** reúne tudo o que é sobre tarefas, em três vistas: **Quadro**, **Lista** e **Indicadores**.
+- O **Escritório** mostra onde o trabalho acontece, também em três vistas: **Sala**, **Rede** e **Eventos**.
+
+A chave à direita da barra troca de vista dentro da aba em que você está. Cada aba abre a vista que você usou por
+último nela, neste navegador. A aba **Painel** fica marcada também na página de um caso. O Painel e o Escritório
+aparecem para todos que trabalham no escritório; as tarefas que você vê dependem dos seus papéis (veja a
 [configuração do escritório](ADMINISTRATION_GUIDE_PTBR_2026-12-21.md)).
 
 ## Como o trabalho chega
@@ -24,8 +29,22 @@ Nada é escrito no Drive ou na planilha de registro antes de alguém liberar o c
 
 ## A fila
 
-O **Painel** mostra a sua fila como uma tabela: as tarefas abertas que você pode decidir, de todas as mesas, as que
-vencem primeiro no alto. Cada linha traz a tarefa e a entrada de onde ela veio, o caso e o processo, a mesa, a
+O **Painel** mostra o trabalho em aberto de dois jeitos, com os mesmos dados e as mesmas ferramentas: o **Quadro** e a
+**Lista**. No alto ficam, sempre no mesmo lugar:
+
+- o **projeto**, quando você tem mais de um. Na Lista há também **Todos os projetos**; o Quadro mostra um projeto
+  por vez, porque as colunas são as mesas daquele projeto;
+- **Toda a equipe / Minhas tarefas**, para quem gerencia: **Toda a equipe** mostra o trabalho de todos, e **Minhas
+  tarefas** só o que você pode decidir. Quem gerencia começa em **Toda a equipe**; os outros veem sempre as suas
+  tarefas. O navegador lembra a escolha;
+- a chave **Quadro / Lista / Indicadores**.
+
+Abaixo vêm três números: as tarefas **Abertas**, as **Atrasadas** e as execuções **Paradas**.
+
+Na primeira visita, quem gerencia abre o Quadro e os outros abrem a Lista; depois o Painel abre na última vista que
+você usou. Numa tela estreita, como a de um celular, o Painel abre sempre na Lista.
+
+**A Lista** mostra as tarefas como uma tabela, as que vencem primeiro no alto. Cada linha traz a tarefa e a entrada de onde ela veio, o caso e o processo, a mesa, a
 função que a decide, **com quem** ela está (a pessoa, ou **Fila** enquanto ninguém a assumiu), o vencimento e a
 situação:
 
@@ -36,25 +55,38 @@ situação:
 | **No prazo** | Ainda há tempo. |
 | **Simulação** | O projeto ainda está em simulação: a tarefa é real, mas o Andar 42 só anota o que escreveria no Drive e na planilha. |
 
-Para achar o que importa agora:
+**O Quadro** mostra uma coluna por mesa, na ordem do fluxo. O alto de cada coluna traz o estado da mesa (por exemplo
+**Livre** ou **Com falha**), o agente que trabalha nela e quantas tarefas ela tem, quantas atrasadas. Dentro da coluna,
+as tarefas atrasadas vêm primeiro e depois as que vencem antes. Uma execução parada aparece como um cartão na mesa
+onde parou. O trabalho que não pertence a nenhuma mesa fica na coluna **Sem mesa**, que só aparece quando há algo
+nela. Os cartões não se arrastam: uma tarefa muda de mesa quando alguém a decide.
+
+Para achar o que importa agora (os filtros e a busca valem para o Quadro e para a Lista, e continuam ao trocar de
+um para o outro):
 
 - os **filtros rápidos** mostram só as **Minhas** (as que estão com você), as **Do departamento** (as que esperam na
   fila de uma função sua, sem ninguém), as atrasadas, as que vencem hoje ou as que aguardam aprovação, com quantas há
   em cada um;
 - **Buscar nesta lista** procura pelo nome da tarefa, o assunto da entrada, o código do caso, o processo ou a mesa;
-- clique no título de uma coluna para ordenar por ela, e de novo para inverter;
-- **Salvar esta visão** guarda os filtros e a ordem com um nome, que aparece em **Minhas visões**. As visões ficam
-  neste navegador.
+- na Lista, clique no título de uma coluna para ordenar por ela, e de novo para inverter;
+- na Lista, **Salvar esta visão** guarda os filtros e a ordem com um nome, que aparece em **Minhas visões**. As visões
+  ficam neste navegador.
 
-Clique numa tarefa para abri-la ao lado da tabela (abaixo dela em telas menores) e decidi-la.
+Com um filtro ligado, o alto de cada coluna do Quadro diz quantas tarefas o filtro deixa ver, por exemplo "1 de 2 com
+o filtro". Em **Todos os projetos**, a Lista mostra até 500 tarefas; se houver mais, ela avisa, e um filtro ou um
+projeto mostra as outras.
+
+Clique numa tarefa, no Quadro ou na Lista, para abri-la ao lado e decidi-la (numa tela menor, ela abre por cima;
+**Fechar** volta ao trabalho). O endereço guarda a tarefa aberta, para enviar a um colega.
 
 A fila se atualiza sozinha enquanto a página está aberta. Se um colega decidir uma tarefa antes de você, ela some da
 sua fila.
 
 ## O escritório
 
-O mesmo trabalho da fila também pode ser visto como um escritório. Clique em **Escritório**, na barra abaixo do
-topo, ou use a chave **Painel / Escritório / Eventos**, à direita dessa barra. Cada mesa é uma etapa do trabalho:
+O mesmo trabalho do Painel também pode ser visto como um escritório. Clique em **Escritório**, na barra abaixo do
+topo, e escolha **Sala** ou **Rede** na chave **Sala / Rede / Eventos**, à direita dessa barra. Cada mesa é uma etapa
+do trabalho:
 
 | Mesa | O que passa por ela |
 | --- | --- |
@@ -85,7 +117,8 @@ num mapa, a roda do mouse aproxima e afasta no ponto onde está o cursor; o gest
 botões **+** e **−**, no canto de baixo à esquerda, aproximam e afastam em passos; o terceiro botão volta a mostrar o
 prédio inteiro. Quando a sala está muito afastada, os nomes aparecem só ao
 passar o mouse. O navegador lembra
-onde você deixou a vista. Numa tela estreita, como a de um celular, o escritório abre direto nos cartões.
+onde você deixou a vista. Numa tela estreita, como a de um celular, a Sala não aparece e o escritório abre direto
+na **Rede**.
 
 **Andar pela sala.** O seu personagem fica de pé ao lado da sua mesa. Clique na sala e use as setas para andar; as
 paredes e as mesas estão no caminho, e cada sala se entra pela porta do corredor do meio. Ao lado de uma placa, Enter
@@ -116,8 +149,7 @@ tarefas, a mesma do Painel, com **Com quem**, prazo e situação, filtros e busc
 com o link para o que está fazendo. Clicar numa tarefa que é sua abre a tarefa para decidir; uma tarefa de outra
 pessoa abre o caso. A tabela e as contagens mostram só os casos que você pode ver.
 
-Prefere uma lista? Em **Cartões**, cada mesa é um cartão com o estado, as contagens e as próximas três tarefas, com o
-código do caso e o vencimento. O navegador lembra a sua escolha.
+Prefere ver as mesas lado a lado, com as tarefas de cada uma? Use o **Quadro**, no Painel (veja **A fila**).
 
 Em **Rede**, o escritório aparece como uma rede de atores, em três colunas: à esquerda as **Pessoas**, que decidem,
 cada uma com o seu rosto e o nome embaixo; no meio os **Agentes**, que executam, uma linha por mesa; à direita os
@@ -161,18 +193,18 @@ O botão **Equipe** abre a equipe inteira, estação por estação: as pessoas e
 agente faz. Cada um mostra também a profissão e a senioridade que o escritório lhe deu (por exemplo **Advogado** e
 **Sênior**), e os filtros **Profissão** e **Senioridade** mostram só quem tem esse perfil. O perfil só descreve a
 pessoa ou o agente: quem decide cada tarefa continua sendo definido pelos papéis. O cartão de cada lugar na sala
-mostra o mesmo perfil. Em **Cartões**, as mesmas estações aparecem abaixo das etapas.
+mostra o mesmo perfil.
 
 O administrador do escritório também muda as pessoas de estação pela sala; veja o guia de administração.
 
-A fila e o escritório contam o mesmo trabalho. Se você está com uma tarefa aberta e troca de vista, ela continua
-aberta na outra.
+O Painel e o Escritório contam o mesmo trabalho. Se você está com uma tarefa aberta e troca de vista (do Quadro para
+a Lista, ou da Sala para o Quadro), ela continua aberta na outra.
 
 
 ## Eventos
 
 A terceira vista do escritório, **Eventos**, conta o que aconteceu no trabalho, em frases: quem fez o quê, em qual
-mesa e em qual caso. Escolha **Eventos** na chave **Painel / Escritório / Eventos**. Por exemplo:
+mesa e em qual caso. Escolha **Eventos** na chave **Sala / Rede / Eventos**, na aba **Escritório**. Por exemplo:
 
 - "Um e-mail de vara@tribunal.jus.br chegou";
 - "Triador encaminhou “Verificação de conflito” para Conflitos";
@@ -385,7 +417,7 @@ encontrado.
 
 ## Indicadores
 
-Em **Indicadores** (ao lado da fila e do escritório), o painel mostra os números do escritório num período: casos
+Em **Indicadores** (a terceira vista do Painel, ao lado do Quadro e da Lista), o painel mostra os números do escritório num período: casos
 abertos e concluídos, prazos cumpridos, em risco e vencidos, o trabalho em aberto por idade e onde os casos esperam.
 Escolha o **Período** (hoje, últimos 7 ou 30 dias, este mês, mês passado) e, se houver mais de um, o projeto.
 

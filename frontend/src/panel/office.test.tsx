@@ -62,7 +62,8 @@ function stubServer(offices = [OFFICE], session: unknown = SESSION, stations: un
     if (path === '/api/v1/auth/session') return json(session)
     if (path === '/api/v1/auth/tenants') return json({ data: [] })
     if (path === '/api/v1/office') return json({ data: [{ id: 2, name: 'Ofícios', template_key: 'juridico_oficios' }] })
-    if (path === '/api/v1/office/2') return json({ data: offices[Math.min(reads++, offices.length - 1)] })
+    // A manager reads the whole team's office (D-PU5); the test's office is the same for both scopes.
+    if (path === '/api/v1/office/2' || path === '/api/v1/office/2?scope=office') return json({ data: offices[Math.min(reads++, offices.length - 1)] })
     if (path === '/api/v1/office/2/team') return json({ data: TEAM })
     if (path === '/api/v1/office/2/stations') return json({ data: stations })
     if (path.startsWith('/api/v1/office/2/network?')) return json({ data: { days: 7, since: '2026-12-14T12:00:00+00:00', desks: TEAM,
@@ -114,14 +115,10 @@ describe('office', () => {
     expect(window.location.search).toBe('?desk=recepcao&task=40')
   })
 
-  it('previews each desk\'s next tasks and opens one of the person\'s tasks on its desk', async () => {
+  it('opens one of the person\'s tasks on its desk from the side column over the room', async () => {
     stubServer()
     renderAt('/office')
     await room()
-    fireEvent.click(screen.getByRole('button', { name: 'Cartões' }))
-    const group = await screen.findByRole('group', { name: 'Mesas do escritório' })
-    expect(group.textContent).toContain('Verificação de conflito')
-    expect(window.localStorage.getItem('andar42.office.look')).toBe('cards')
 
     const mine = (await screen.findByRole('heading', { name: 'Minhas tarefas' })).closest('[data-slot="card"]') as HTMLElement
     fireEvent.click(within(mine).getByRole('link', { name: /Triagem da entrada/ }))
@@ -134,7 +131,7 @@ describe('office', () => {
     stubServer()
     renderAt('/office')
     expect(await screen.findByRole('img', { name: /Desenho da sala/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sala' }).getAttribute('aria-pressed')).toBe('true')
+    expect(toggle().getByRole('link', { name: 'Sala', current: 'page' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: 'Escritório: Ofícios' })).toBeTruthy()
 
     fireEvent.click(desks().getByRole('button', { name: /Recepção/ }))
@@ -144,15 +141,20 @@ describe('office', () => {
     expect(open.getByText('Automação')).toBeTruthy()
   })
 
-  it('opens the actor network from the office and keeps the choice (roadmap RA2)', async () => {
+  it('opens the actor network at its own address from the Escritório\'s switch, the tab keeping it (roadmap RA2, PU2)', async () => {
     stubServer()
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)  // jsdom has no scrolling
     renderAt('/office')
     await room()
-    fireEvent.click(screen.getByRole('button', { name: 'Rede' }))
+    expect(toggle().getAllByRole('link').map(link => link.textContent)).toEqual(['Sala', 'Rede', 'Eventos'])
+    fireEvent.click(toggle().getByRole('link', { name: 'Rede' }))
     const net = within(await screen.findByRole('group', { name: 'Rede do escritório: pessoas, agentes e sistemas' }))
     expect(await net.findByRole('button', { name: 'Triador, Recepção' })).toBeTruthy()
     expect(screen.getByText('4 ação(ões) no período, do que você pode ver')).toBeTruthy()
-    expect(window.localStorage.getItem('andar42.office.look')).toBe('network')
+    expect(window.location.pathname + window.location.search).toBe('/office/network?project=2')
+    expect(toggle().getByRole('link', { name: 'Rede', current: 'page' })).toBeTruthy()
+    expect(within(screen.getByRole('navigation', { name: 'Áreas' })).getByRole('link', { name: 'Escritório' }).getAttribute('href'))
+      .toBe('/office/network')
 
     // The side column floats over the network, folded at first.
     const unfold = screen.getByRole('button', { name: 'Hoje no escritório', expanded: false })
@@ -180,20 +182,21 @@ describe('office', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('switches between the panel and the office from the header, in the same page', async () => {
+  it('switches between the Lista and the Quadro from the header, in the same page, with the task kept', async () => {
     stubServer()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)  // jsdom has no scrolling
-    renderAt('/panel')
+    renderAt('/panel/list')
     fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
     const header = screen.getByRole('banner')
-    const switcher = within(header).getByRole('navigation', { name: 'Ver o trabalho como' })
-    fireEvent.click(within(switcher).getByRole('link', { name: 'Escritório' }))
+    expect(toggle().getAllByRole('link').map(link => link.textContent)).toEqual(['Quadro', 'Lista', 'Indicadores'])
+    fireEvent.click(toggle().getByRole('link', { name: 'Quadro' }))
 
-    expect(window.location.pathname + window.location.search).toBe('/office?task=40')
-    expect(await screen.findByRole('heading', { name: 'Triagem da entrada' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Quadro do trabalho por mesa' })).toBeTruthy()
+    expect(window.location.pathname).toBe('/panel/board')
+    expect(new URLSearchParams(window.location.search).get('task')).toBe('40')
+    expect(screen.getByRole('heading', { name: 'Triagem da entrada' })).toBeTruthy()
     expect(header.isConnected).toBe(true)
-    const office = within(within(header).getByRole('navigation', { name: 'Ver o trabalho como' }))
-    expect(office.getByRole('link', { name: 'Escritório', current: 'page' })).toBeTruthy()
+    expect(toggle().getByRole('link', { name: 'Quadro', current: 'page' })).toBeTruthy()
   })
 
   it('holds the room\'s ground while the office is read, without the page\'s title and lead', async () => {
@@ -203,22 +206,21 @@ describe('office', () => {
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/v1/office/2')).toBe(true))
     expect(within(screen.getByRole('banner')).getByRole('navigation', { name: 'Ver o trabalho como' })).toBeTruthy()
     expect(document.querySelector('section[aria-busy="true"]')).not.toBeNull()
-    expect(await screen.findByRole('button', { name: 'Sala' })).toBeTruthy()  // the toolbar holds its place while the room loads
+    expect(toggle().getByRole('link', { name: 'Sala', current: 'page' })).toBeTruthy()  // the switch holds its place while the room loads
     expect(screen.queryByText(/Cada mesa é uma etapa do trabalho/)).toBeNull()
   })
 
-  it('keeps the selected task when the person switches between the panel and the office (H15)', async () => {
+  it('keeps the selected task in the views\' links and in an address opened later (H15)', async () => {
     stubServer()
-    renderAt('/panel')
+    renderAt('/panel/list')
     fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
-    const toOffice = toggle().getByRole('link', { name: 'Escritório' })
-    expect(toOffice.getAttribute('href')).toBe('/office?task=40')
+    expect(toggle().getByRole('link', { name: 'Quadro' }).getAttribute('href')).toBe('/panel/board?task=40')
     cleanup()
 
     renderAt('/office?task=40')
     expect(await screen.findByRole('heading', { name: 'Triagem da entrada' })).toBeTruthy()
     expect(desks().getByRole('button', { name: /Recepção/ }).getAttribute('aria-pressed')).toBe('true')
-    expect(toggle().getByRole('link', { name: 'Painel' }).getAttribute('href')).toBe('/panel?task=40')
+    expect(toggle().getByRole('link', { name: 'Sala' }).getAttribute('href')).toBe('/office?project=2&task=40')
     cleanup()
 
     renderAt('/panel?task=40')
@@ -293,13 +295,13 @@ describe('office', () => {
     expect(view().scale).toBe(before.scale)
   })
 
-  it('opens on the cards on a narrow screen, where the room cannot be read (OR0)', async () => {
+  it('opens on the Rede on a narrow screen, where the room cannot be read, staying in the Escritório (OR0, PU2)', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     stubServer()
     renderAt('/office')
-    expect((await screen.findByRole('button', { name: 'Cartões' })).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.queryByRole('button', { name: 'Sala' })).toBeNull()
-    expect(await screen.findByRole('heading', { name: 'Equipes' })).toBeTruthy()
+    expect(await screen.findByRole('group', { name: 'Rede do escritório: pessoas, agentes e sistemas' })).toBeTruthy()
+    expect(window.location.pathname).toBe('/office/network')
+    expect(toggle().getAllByRole('link').map(link => link.textContent)).toEqual(['Rede', 'Eventos'])
     expect(screen.queryByRole('group', { name: /^Sala do escritório\./ })).toBeNull()
   })
 

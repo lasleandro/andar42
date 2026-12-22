@@ -1,76 +1,109 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AvatarHead } from '../avatars/AvatarHead'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { X } from 'lucide-react'
 import { useSession } from '../auth/SessionContext'
+import { manages, seesHealth } from '../auth/roles'
+import { OtherOffices } from '../auth/TenantSwitcher'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { NativeSelect } from '../components/ui/native-select'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { getAlerts, getQueue, type AlertItem, type OfficeItem, type QueueTask } from '../services/panel'
+import { getOfficeProjects, type OfficeProject } from '../services/panel'
 import { SIGN_IN_URL } from '../services/session'
 import Alerts from './Alerts'
-import { formatDateTime, RiskChip, SimulationChip, SourceIcon } from './labels'
+import Board from './Board'
+import DayNumbers from './DayNumbers'
 import ScopeSwitch, { useWorkScope } from './ScopeSwitch'
 import TaskAssignCard from './TaskAssignCard'
 import TaskList from './TaskList'
 import TaskReview from './TaskReview'
+import { usePainel, WORK_LIMIT, type WorkProject } from './usePainel'
+import { useWide } from './useWide'
 import ViewToggle, { numberParam, setParams } from './ViewToggle'
-import { cn } from '../lib/utils'
+import { filterWork, NO_FILTER, type WorkFilter } from './workFilter'
+import WorkFilters from './WorkFilters'
 
-/** How often the queue is read again while the page is visible: the panel's live updates. */
-export const REFRESH_MS = 15_000
+export { REFRESH_MS } from './usePainel'
 
-export function QueueItem({ task, selected, onSelect }: { task: QueueTask; selected: boolean; onSelect: () => void }) {
-  const { locale } = useLocale()
-  return <button type="button" aria-pressed={selected} onClick={onSelect}
-    className={cn('flex w-full flex-col gap-1.5 rounded-control border border-line bg-surface px-4 py-3.5 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-[0_6px_18px_color-mix(in_srgb,var(--color-ink)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0',
-      selected && 'border-accent bg-mint-soft')}>
-    <span className="flex flex-wrap items-center gap-2">
-      <RiskChip risk={task.risk} locale={locale} />
-      {task.simulation && <SimulationChip locale={locale} />}
-    </span>
-    <span className="font-bold text-ink">{task.title}</span>
-    {task.entry && <span className="flex items-center gap-1 text-sm text-ink-muted">
-      <SourceIcon source={task.entry.source} />{task.entry.subject}
-    </span>}
-    <span className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-      {message(locale, 'panel.queue.due', { date: formatDateTime(locale, task.due_at) })}
-      {task.assignee ? <span className="flex items-center gap-1 font-bold text-ink"><AvatarHead avatar={task.assignee.avatar} size={20} />{task.assignee.name}</span>
-        : <span>{message(locale, 'panel.list.inQueue')}</span>}
-    </span>
-  </button>
+export type Layout = 'board' | 'list'
+const LAYOUT_KEY = 'andar42.painel.layout'
+const PROJECT_KEY = 'andar42.painel.project'
+export const LAYOUT_PATH: Record<Layout, string> = { board: '/panel/board', list: '/panel/list' }
+
+/** The layout `/panel` opens (D-PU4): the one last used; the first time, the Quadro for a manager and the Lista for
+ *  everyone else; always the Lista on a narrow screen. */
+function firstLayout(roles: string[], wide: boolean): Layout {
+  if (!wide) return 'list'
+  const kept = window.localStorage.getItem(LAYOUT_KEY)
+  if (kept === 'board' || kept === 'list') return kept
+  return manages(roles) ? 'board' : 'list'
 }
 
-/** The person's open tasks as a list view (FC6b step 2), the task they picked decided beside it. */
-export default function PanelPage() {
+function pathLayout(path: string): Layout | null {
+  if (path === LAYOUT_PATH.board) return 'board'
+  if (path === LAYOUT_PATH.list) return 'list'
+  return null
+}
+
+/** The project the Quadro opens on when the address names none: the last one chosen, or the first. */
+function keptProject(projects: OfficeProject[]): number | null {
+  const kept = Number(window.localStorage.getItem(PROJECT_KEY))
+  return projects.find(p => p.id === kept)?.id ?? projects[0]?.id ?? null
+}
+
+/** The Painel (roadmap PU): the open work, read once and drawn as a board by desk (Quadro) or as a table (Lista), with
+ *  one toolbar for the project, the scope and the filters, and the chosen task beside it. */
+export default function PanelPage({ path }: { path: string }) {
   const { locale } = useLocale()
   const { session } = useSession()
-  const [queue, setQueue] = useState<OfficeItem[] | 'failed' | null>(null)
+  const wide = useWide()
+  const roles = session?.roles ?? []
+  const [layout, setLayout] = useState<Layout>(() => pathLayout(path) ?? firstLayout(roles, wide))
+  const [projects, setProjects] = useState<OfficeProject[] | null>(null)
+  const [chosenProject, setChosenProject] = useState<number | null>(() => numberParam('project'))
   const [selected, setSelected] = useState<number | null>(() => numberParam('task'))
-  const [alerts, setAlerts] = useState<AlertItem[]>([])
-  const [scope, setScope] = useWorkScope(session?.roles ?? [])
+  const [filter, setFilter] = useState<WorkFilter>(NO_FILTER)
+  const [scope, setScope] = useWorkScope(roles)
   const signedIn = Boolean(session)
 
-  const refresh = useCallback(() => {
-    getQueue(scope).then(setQueue, () => setQueue('failed'))
-    getAlerts().then(setAlerts, () => setAlerts([]))
-  }, [scope])
-  useEffect(() => { if (signedIn) refresh() }, [signedIn, refresh])
+  // The address names the layout, kept as the one last used; `/panel` settles, once the roles are known, on the one
+  // D-PU4 gives, without keeping it (a narrow screen's Lista is not a choice).
   useEffect(() => {
-    if (!signedIn) return
-    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') refresh() }, REFRESH_MS)
-    return () => window.clearInterval(timer)
-  }, [signedIn, refresh])
+    if (!session) return
+    const named = pathLayout(path)
+    const next = named ?? firstLayout(session.roles, wide)
+    setLayout(next)
+    if (named) window.localStorage.setItem(LAYOUT_KEY, named)
+    if (window.location.pathname !== LAYOUT_PATH[next]) {
+      window.history.replaceState(null, '', `${LAYOUT_PATH[next]}${window.location.search}`)
+    }
+  }, [path, session, wide])
+  useEffect(() => {
+    if (signedIn) getOfficeProjects().then(setProjects, () => setProjects([]))
+  }, [signedIn])
+
+  // The Lista reads every project unless one is chosen; the Quadro needs one project's desks.
+  const boardProject = projects === null ? null : chosenProject ?? keptProject(projects)
+  const project: WorkProject | null = layout === 'list' ? chosenProject ?? 'all' : boardProject
+  const { work, alerts, refresh } = usePainel(project, scope, signedIn)
+  useEffect(() => { if (layout === 'board' && boardProject !== null) setParams({ project: boardProject }) }, [layout, boardProject])
+
   const select = useCallback((taskId: number | null) => {
     setSelected(taskId)
     setParams({ task: taskId })
   }, [])
+  const items = useMemo(() => work && work !== 'failed' ? work.items : [], [work])
+  const shown = useMemo(() => filterWork(items, filter, session?.user.id ?? null), [items, filter, session])
 
   if (session === undefined) return null
   if (session === null) return <Button asChild className="w-fit"><a href={SIGN_IN_URL}>{message(locale, 'auth.signIn')}</a></Button>
 
-  function decided() {
+  function chooseProject(value: string) {
+    const id = value === 'all' ? null : Number(value)
+    setChosenProject(id)
+    if (id !== null) window.localStorage.setItem(PROJECT_KEY, String(id))
+    setParams({ project: id })
     select(null)
-    refresh()
   }
 
   function changeScope(next: typeof scope) {
@@ -78,7 +111,15 @@ export default function PanelPage() {
     select(null)
   }
 
-  const selectedItem = Array.isArray(queue) ? queue.find(item => item.id === selected) : undefined
+  function closed() {
+    select(null)
+    refresh()
+  }
+
+  const loaded = work && work !== 'failed' ? work : null
+  const selectedItem = items.find(item => item.id === selected)
+  const noProject = layout === 'board' && projects !== null && projects.length === 0
+  const projectValue = layout === 'list' ? String(chosenProject ?? 'all') : String(boardProject ?? '')
 
   return <section className="flex flex-col gap-6">
     <div className="flex flex-wrap items-end justify-between gap-4">
@@ -87,25 +128,47 @@ export default function PanelPage() {
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">{message(locale, 'panel.title')}</h1>
         <p className="mt-2 text-ink-muted">{message(locale, 'panel.lead')}</p>
       </div>
+      {/* The scope comes first, so the project and the switch stay where Indicadores has them. */}
       <div className="flex flex-wrap items-center gap-3">
         <ScopeSwitch roles={session.roles} scope={scope} onChange={changeScope} />
-        <ViewToggle current="panel" taskId={selected} />
+        {projects !== null && projects.length > 1 && <label className="flex items-center gap-2 text-sm font-bold text-navy">
+          {message(locale, 'panel.office.project')}
+          <NativeSelect value={projectValue} onChange={event => chooseProject(event.target.value)} className="bg-surface font-normal">
+            {layout === 'list' && <option value="all">{message(locale, 'panel.project.all')}</option>}
+            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </NativeSelect>
+        </label>}
+        <ViewToggle current={layout} taskId={selected} projectId={layout === 'board' ? boardProject : chosenProject} />
       </div>
     </div>
     <Alerts alerts={alerts} onAcknowledged={refresh} />
-    <div className={selected === null ? 'flex flex-col gap-6' : 'grid gap-6 2xl:grid-cols-[minmax(0,1fr)_32rem]'}>
+    {noProject && <Card className="text-ink-muted"><p>{message(locale, 'panel.office.noProject')}</p><OtherOffices /></Card>}
+    {!noProject && <div className={selected === null ? 'flex flex-col gap-6' : 'grid gap-6 2xl:grid-cols-[minmax(0,1fr)_32rem]'}>
       <Card className="min-w-0 gap-4 p-5">
-        {queue === 'failed' && <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>}
-        {/* Until the first reading, the card keeps its place without saying the list is empty. */}
-        {queue === null && <div aria-busy="true" className="min-h-48" />}
-        {Array.isArray(queue) && <TaskList items={queue} selected={selected} onSelect={select} userId={session.user.id} />}
+        <div className="max-w-xl">
+          <DayNumbers open={items.length} late={items.filter(item => item.risk === 'late').length} stalled={loaded?.stalled ?? 0} scope={scope} />
+        </div>
+        <WorkFilters items={items} filter={filter} userId={session.user.id} onChange={setFilter} />
+        {work === 'failed' && <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>}
+        {/* Until the first reading, the card keeps its place without saying the work is empty. */}
+        {work === null && <div aria-busy="true" className="min-h-48" />}
+        {loaded && loaded.items.length >= WORK_LIMIT && <p role="status" className="text-sm text-warning">
+          {message(locale, 'panel.list.capped', { count: WORK_LIMIT })}</p>}
+        {loaded?.office && layout === 'board' && <Board office={loaded.office} items={shown} selected={selected} onSelect={select}
+          showHealth={seesHealth(session.roles)} />}
+        {loaded && layout === 'list' && <TaskList items={shown} total={items.length} filter={filter} onFilter={setFilter}
+          selected={selected} onSelect={select} />}
         {selected === null && <p className="text-sm text-ink-muted">{message(locale, 'panel.select')}</p>}
       </Card>
-      {selected !== null && <Card className="min-w-0 p-6 2xl:sticky 2xl:top-4 2xl:self-start">
+      {selected !== null && <Card className="fixed top-0 right-0 bottom-0 z-40 w-full max-w-[32rem] min-w-0 overflow-y-auto rounded-none p-6 shadow-2xl 2xl:sticky 2xl:top-4 2xl:right-auto 2xl:bottom-auto 2xl:z-auto 2xl:max-h-[calc(100vh-2rem)] 2xl:max-w-none 2xl:self-start 2xl:rounded-panel 2xl:shadow-none">
         {selectedItem && !selectedItem.decidable
           ? <TaskAssignCard item={selectedItem} onAssigned={refresh} onClose={() => select(null)} />
-          : <TaskReview taskId={selected} onDecided={decided} />}
+          : <>
+            <Button variant="ghost" size="sm" className="w-fit self-end" onClick={() => select(null)}>
+              <X size={16} aria-hidden="true" />{message(locale, 'panel.assignCard.close')}</Button>
+            <TaskReview taskId={selected} onDecided={closed} />
+          </>}
       </Card>}
-    </div>
+    </div>}
   </section>
 }

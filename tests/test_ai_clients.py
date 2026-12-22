@@ -1,5 +1,5 @@
 """Every member through their assistant (roadmap MR5 steps 1 and 2): the office's policy and its acknowledgment, the
-office's own Gemini Enterprise client at `/token`, a tool switched off for one assistant, and the connections a person
+office's own Gemini Enterprise client at `/token`, a tool switched off for every assistant, and the connections a person
 and an administrator see and end. Through the HTTP stack, as an assistant goes (`mcp_session`): about 0.5 s a test."""
 
 from __future__ import annotations
@@ -121,22 +121,29 @@ def test_ai_clients_the_offices_gemini_client_proves_its_secret_and_pkce(shop, a
 
 
 @postgres
-def test_ai_clients_a_tool_switched_off_leaves_that_assistants_list_only(shop, app):
+def test_ai_clients_a_tool_switched_off_leaves_every_assistants_list(shop, app):
     _, ana = shop.person("operator", function_key="conflitos")
     allow(app, shop.admin_headers, "claude-ai")
     allow(app, shop.admin_headers, "chatgpt")
     claude, chatgpt = connect(app, "claude-ai", ana, CLAUDE), connect(app, "chatgpt", ana, CHATGPT)
+    catalogue = app.get("/api/v1/mcp-tools", headers=shop.admin_headers).json()["data"]
+    mine = next(tool for tool in catalogue if tool["name"] == "list_my_tasks")
+    assert (mine["family"], mine["action"], mine["read_only"], mine["enabled"]) == ("my_work", "assistant.work", True, True)
+    assert "operator" in mine["roles"] and len(catalogue) == len({tool["name"] for tool in catalogue})
 
-    switched = app.put("/api/v1/ai-clients/chatgpt/tools/list_my_tasks", json={"enabled": False}, headers=shop.admin_headers)
-    tools = {a["key"]: {t["name"]: t["enabled"] for t in a["tools"]} for a in switched.json()["data"]["assistants"]}
-    assert tools["chatgpt"]["list_my_tasks"] is False and tools["claude-ai"]["list_my_tasks"] is True
-    assert "list_my_tasks" not in tool_names(app, chatgpt) and "list_my_tasks" in tool_names(app, claude)
+    switched = app.put("/api/v1/mcp-tools/list_my_tasks", json={"enabled": False}, headers=shop.admin_headers)
+    assert {t["name"]: t["enabled"] for t in switched.json()["data"]}["list_my_tasks"] is False
+    assert "list_my_tasks" not in tool_names(app, chatgpt) and "list_my_tasks" not in tool_names(app, claude)
     assert call(app, chatgpt, "list_my_tasks")["isError"] is True
     assert _trail(shop, "mcp.tool_refused")[-1].resource_id == "list_my_tasks"
-    assert app.put("/api/v1/ai-clients/chatgpt/tools/no_such_tool", json={"enabled": False},
-                   headers=shop.admin_headers).status_code == 404
-    assert app.put("/api/v1/ai-clients/no-such-assistant/tools/list_my_tasks", json={"enabled": False},
-                   headers=shop.admin_headers).status_code == 404
+    assert _trail(shop, "mcp.tool_switched")[-1].details == {"enabled": False}
+    screen = app.get("/api/v1/ai-clients", headers=shop.admin_headers).json()["data"]
+    assert screen["tools"] == {"enabled": len(catalogue) - 1, "total": len(catalogue)}
+    assert app.put("/api/v1/mcp-tools/list_my_tasks", json={"enabled": True}, headers=shop.admin_headers).status_code == 200
+    assert "list_my_tasks" in tool_names(app, claude)
+    assert app.put("/api/v1/mcp-tools/no_such_tool", json={"enabled": False}, headers=shop.admin_headers).status_code == 404
+    _, operator_headers = shop.person("operator", function_key="conflitos")
+    assert app.get("/api/v1/mcp-tools", headers=operator_headers).status_code == 403
 
 
 @postgres

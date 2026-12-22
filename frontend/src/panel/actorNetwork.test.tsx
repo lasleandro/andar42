@@ -54,7 +54,7 @@ const drawing = async () => {
 const panel = () => within(screen.getByRole('complementary', { name: /^Ator escolhido/ }))
 
 describe('the office actor network (roadmap RA2 to RA4)', () => {
-  beforeEach(() => { window.history.replaceState(null, '', '/office?look=network') })
+  beforeEach(() => { window.history.replaceState(null, '', '/office/network') })
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
   it('draws people with their faces and names, agents and the systems they touch, with each line\'s words', async () => {
@@ -130,7 +130,7 @@ describe('the office actor network (roadmap RA2 to RA4)', () => {
 
   it('opens the system named in the address with the agents that use it', async () => {
     stubServer()
-    window.history.replaceState(null, '', '/office?look=network&actor=system:drive')
+    window.history.replaceState(null, '', '/office/network?actor=system:drive')
     show()
     await drawing()
     expect(panel().getByRole('heading', { name: 'Drive' })).toBeTruthy()
