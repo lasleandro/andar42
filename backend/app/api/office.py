@@ -19,7 +19,7 @@ from ..core.access import Principal, get_principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Case, Entry, Project
-from ..services import actor_network, event_feed, network, panel, projection, station_work, stations, team
+from ..services import actor_network, data_center, event_feed, network, panel, projection, station_work, stations, team
 from .guards import work_scope
 
 router = APIRouter(prefix="/api/v1/office", tags=["office"])
@@ -100,6 +100,15 @@ def project_network(project_id: int, days: int = Query(7), locale: Literal["pt-B
     now = datetime.now(timezone.utc)
     return {"data": network.office_network(db, principal, project, days, now, runs)
             | actor_network.actor_network(db, principal, project, days, now, locale, case_id, runs)}
+
+
+@router.get("/{project_id}/data-center")
+def project_data_center(project_id: int, after: int | None = Query(None, ge=0), principal: Principal = Depends(get_principal),
+                        db: Session = Depends(get_db)) -> dict:
+    """The room's data center (roadmap DC0): a rack per outside system the project's agents work in and per AI
+    assistant the office allows, and the agents' trips to them since `after`, as the person may see them."""
+    project = _visible_project(db, principal, project_id)
+    return {"data": data_center.data_center(db, principal, project, after)}
 
 
 class EventsQuery(BaseModel):

@@ -21,11 +21,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core.access import Principal
-from ..flows.catalog import INTERNAL, MODEL_SYSTEM, SYSTEMS_BY_CONNECTION, WORKSPACE, Capability
+from ..flows.catalog import SYSTEMS_BY_CONNECTION, Capability
 from ..flows.definition import ConnectorCall, FlowDefinition
 from ..flows.registry import PRODUCT_CATALOG
-from ..models import Case, Connection, FlowRun, FlowTask, FlowVersion, OfficeEvent, Project, User
-from . import avatars, desks, event_feed, model_calls, team
+from ..models import Case, FlowRun, FlowTask, OfficeEvent, Project, User
+from . import avatars, desks, event_feed, team
+from .data_center import published_definitions, system_states
 from .event_vocabulary import (DEFAULT_LOCALE, LOCALES, decision_phrase, node_phrase, node_place, term_label,
                                vocabulary)
 from .projection import visible_runs
@@ -34,14 +35,6 @@ from .stations import template_stations
 #: An entry's source, by the system it is read from.
 SOURCE_SYSTEMS = {"gmail": "gmail", "sheet": "sheets"}
 _NOT_DONE = ("unknown", "denied")
-
-
-def _definitions(db: Session, project: Project) -> list[FlowDefinition]:
-    """The latest published version of each of the project's flows."""
-    latest: dict[str, FlowVersion] = {}
-    for version in db.query(FlowVersion).filter(FlowVersion.project_id == project.id).order_by(FlowVersion.version):
-        latest[version.flow_key] = version
-    return [FlowDefinition.model_validate(v.definition) for v in latest.values()]
 
 
 def _nodes(definitions: list[FlowDefinition]) -> dict[str, tuple[str, Any]]:
@@ -75,17 +68,6 @@ def _person(user_id: int, rows: dict[int, tuple], viewer: int) -> dict[str, Any]
     email, avatar = rows[user_id]
     return {"user_id": user_id, "name": team.display_name(email, user_id), "you": user_id == viewer,
             "avatar": dict(avatar) if avatar else avatars.derived(user_id), "removed": False}
-
-
-def _system_states(db: Session, project: Project, systems: set[str]) -> list[dict[str, str]]:
-    """Each system shown, with its connection's state; never the key or the account."""
-    connection = db.scalars(select(Connection).where(Connection.project_id == project.id,
-                                                     Connection.kind == WORKSPACE)).first()
-    workspace = "missing" if connection is None else ("paused" if connection.paused else connection.state)
-    model = "ok" if model_calls.credential(db, project.tenant_id) else "missing"
-    state = {INTERNAL: "ok", MODEL_SYSTEM: model} | {s: workspace for s in SYSTEMS_BY_CONNECTION[WORKSPACE]}
-    order = [s for kinds in SYSTEMS_BY_CONNECTION.values() for s in kinds] + [MODEL_SYSTEM]
-    return [{"key": s, "state": state.get(s, "ok")} for s in order if s in systems]
 
 
 class _Words:
@@ -139,7 +121,7 @@ def actor_network(db: Session, principal: Principal, project: Project, days: int
     words = _Words(project.template_key, locale if locale in LOCALES else DEFAULT_LOCALE)
     layout = desks.layout(project)
     desk_of = {node: desk["key"] for desk in layout["desks"] for node in desk["nodes"]}
-    definitions = _definitions(db, project)
+    definitions = published_definitions(db, project)
     nodes = _nodes(definitions)
     rows = _events(db, principal, project, now - timedelta(days=days), case_id)
 
@@ -225,7 +207,7 @@ def actor_network(db: Session, principal: Principal, project: Project, days: int
         "tasks": list(lines.values()),
         "touchpoints": touchpoints,
         "arrivals": arrived,
-        "systems": _system_states(db, project, shown),
+        "systems": system_states(db, project, shown),
         "actions": sum(row[-1] for row in rows),
         "case_id": case_id,
         "case_code": db.scalar(select(Case.code).where(Case.id == case_id)) if case_id is not None else None,

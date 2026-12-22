@@ -42,17 +42,20 @@ grant sees no office.
 
 ## The virtual office
 
-The work is shown in two areas of the top bar (`AreaNav.tsx`), each with its own views behind one switch
-(`ViewToggle.tsx`), as the [Painel board and list roadmap](FINISHED_ROADMAPS/ROADMAP_PAINEL_BOARD_AND_LIST_2026-12-22.md)
-settled:
+The work is shown in the tabs of the top bar (`AreaNav.tsx`), as the
+[Painel board and list roadmap](FINISHED_ROADMAPS/ROADMAP_PAINEL_BOARD_AND_LIST_2026-12-22.md) settled (D-PU2):
 
-| Area | Views and addresses | Page |
+| Tab | Addresses | Page |
 | --- | --- | --- |
-| **Painel** | Quadro `/panel/board`, Lista `/panel/list`, Indicadores `/indicators` | `PanelPage.tsx`, `indicators/IndicatorsPage.tsx` |
-| **Escritório** | Sala `/office`, Rede `/office/network`, Eventos `/events` | `OfficePage.tsx`, `EventsPage.tsx` |
+| **Painel** | Quadro `/panel/board`, Lista `/panel/list`, Indicadores `/indicators`, behind a switch centred under each page's header (`ViewToggle.tsx`) | `PanelPage.tsx`, `indicators/IndicatorsPage.tsx` |
+| **Escritório** | `/office`, the room; not offered below 768 px | `OfficePage.tsx` |
+| **Rede** | `/office/network` | `OfficePage.tsx` |
+| **Eventos** | `/events` | `EventsPage.tsx` |
 
-Each tab opens the view last used in it (`andar42.painel.view`, `andar42.office.view`), and the Painel tab is also
-current on a case page.
+Only the Painel has a switch, as its views draw the same work; each other tab is one page. The Painel tab opens the
+view last used (`andar42.painel.view`) and is also current on a case page. A tab's click takes the address's
+`?project=` along, and `?task=` between the Painel and the Escritório (H15); it reads them when clicked, since pages
+change their address in place.
 
 **The Painel.** `/panel` settles on a layout: below 768 px always the Lista; otherwise the one kept in
 `andar42.painel.layout`, or by role on the first visit (the Quadro for managers, the Lista for everyone else).
@@ -70,19 +73,19 @@ up to the server's cap of 500 items. Switching layouts does not read again; the 
   when the person cannot decide it. The task and the project are kept in the address (`?project=`, `?task=`).
 - Managers see "Toda a equipe" by default (`scope=office`, `ScopeSwitch.tsx`); the choice is kept per browser.
 
-**The Escritório.** `/office` (`OfficePage.tsx`) is the Sala; `/office/network` is the Rede. Below 768 px the Sala
-is not offered and `/office` opens the Rede. A side column shows the day's numbers and the person's next five
+**The Escritório and the Rede.** `OfficePage.tsx` draws both: `/office` is the room, `/office/network` the Rede.
+Below 768 px the Escritório tab is not offered and `/office` opens the Rede. A side column shows the day's numbers and the person's next five
 tasks, as links that open the task on its desk.
 
 - Choosing a desk lists its tasks and stalled runs; choosing a task opens the same `TaskReview` as the Painel. The
   desk, the task and the project are kept in the address (`?project=`, `?desk=`, `?task=`).
-- The switch carries the selected task across views: from the Quadro or the Lista, the Sala opens on that task's
-  desk with the task open; and back (H15, `office.test.tsx`).
+- The Escritório tab carries the selected task: from the Quadro or the Lista, the room opens on that task's desk
+  with the task open; and back (H15, `office.test.tsx`).
 - Both areas read the projection again every 15 seconds while the page is visible. When a run turns up on a
   different desk from the one it was last seen on, the plate that received it plays a short arrival animation and a
   polite live region says "Um caso passou de Recepção para Cadastro." With reduced motion the animation becomes a
   still outline.
-- The pixel room (FC6b step 8, `src/avatars/PixelRoom.tsx`) is the Sala. The canvas is decoration (`role="img"`
+- The pixel room (FC6b step 8, `src/avatars/PixelRoom.tsx`) is the Escritório's room. The canvas is decoration (`role="img"`
   with a summary); the plates over it are the desks' buttons, so tests and assistive technology see the desks. Who sits at a desk comes
   from `GET /api/v1/office/{id}/team` (`services/team.py`): a person whose grant on the project can take a task of
   one of the desk's nodes, the desk's specialist first. Each desk's agent (name, `ai` or `rules`, what it does) is in

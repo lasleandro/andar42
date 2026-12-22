@@ -1,7 +1,12 @@
 import { cn } from '../lib/utils'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import type { WorkScope } from '../services/panel'
+import type { Office, WorkScope } from '../services/panel'
+
+/** The office's day in numbers, from one reading: its open tasks, the late ones and the stalled runs. */
+export function officeNumbers(office: Office): { open: number; late: number; stalled: number } {
+  return { open: office.items.length, late: office.desks.reduce((sum, desk) => sum + desk.late, 0), stalled: office.stalled.length }
+}
 
 function Stat({ label, value, alarm }: { label: string; value: number; alarm?: boolean }) {
   return <div className="flex flex-col rounded-control bg-surface-raised px-3 py-2">

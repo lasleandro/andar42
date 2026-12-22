@@ -173,6 +173,14 @@ export type Office = {
 export type OfficeProject = { id: number; name: string; template_key: string | null }
 
 export const getOfficeProjects = () => readData<OfficeProject[]>('/api/v1/office')
+/** A rack of the room's data center (roadmap DC0): an outside system the project's agents work in, with its connection's
+ *  state, or an AI assistant the office allows, with when it was last called. */
+export type Rack = { key: string; kind: 'system'; state: string } | { key: string; kind: 'ai_client'; label: string; state: string; last_call_at: string | null }
+/** An agent's step outside the platform: its desk, the system it acted on and how it ended. */
+export type Trip = { id: number; at: string; desk: string; system: string; outcome: string | null; simulation: boolean }
+export type DataCenter = { racks: Rack[]; trips: Trip[]; cursor: number }
+export const getDataCenter = (projectId: number, after: number | null) =>
+  readData<DataCenter>(`/api/v1/office/${projectId}/data-center${after === null ? '' : `?after=${after}`}`)
 export const getOffice = (projectId: number, scope: WorkScope = 'mine') => readData<Office>(`/api/v1/office/${projectId}${scopeQuery(scope)}`)
 export const getTeam = (projectId: number) => readData<TeamDesk[]>(`/api/v1/office/${projectId}/team`)
 /** A member of a station (roadmap OR1): a person, seated by one of their grants, or an agent, seated by its desk. */

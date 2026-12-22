@@ -40,13 +40,17 @@ const STATIONS = [
   { key: 'controladoria', title: 'Controladoria', roles: ['controladoria'], separate_from: [], members: [
     { ...BIA, grant_id: 7, role: 'controladoria' },
     { kind: 'agent', key: 'arquivo', name: 'Leitor', agent: LEITOR, desk: 'arquivo', desk_title: 'Arquivo', profession: 'Paralegal', seniority: null },
-    { kind: 'agent', key: 'recepcao', name: 'Triador', agent: RULES, desk: 'recepcao', desk_title: 'Recepção' }] },
+    { kind: 'agent', key: 'recepcao', name: 'Triador', agent: RULES, desk: 'recepcao', desk_title: 'Recepção' },
+    { kind: 'agent', key: 'cadastro', name: 'Cadastrador', agent: { ...RULES, name: 'Cadastrador' }, desk: 'cadastro', desk_title: 'Cadastro' }] },
   { key: 'redacao', title: 'Redação', roles: ['redacao'], separate_from: ['aprovacao'], members: [] },
   { key: 'aprovacao', title: 'Aprovação', roles: ['external_approver'], separate_from: ['redacao'], members: [
     { ...BIA, grant_id: 8, role: 'external_approver' }] },
 ]
 
 const NO_MESSAGES = { data: [], next_cursor: null, unread: 0 }
+// The data center (DC0): two systems and an assistant; no trips at the first reading.
+const DATA_CENTER = { racks: [{ key: 'drive', kind: 'system', state: 'ok' }, { key: 'model', kind: 'system', state: 'missing' },
+  { key: 'claude-ai', kind: 'ai_client', label: 'Claude', state: 'ok', last_call_at: null }], trips: [], cursor: 10 }
 // The Controladoria's open work (EN3): the triage, with Bia; the counts are of every row the reader sees.
 const AREA_WORK = { data: [{ ...TRIAGE, assignee_user_id: 1, assignee: { user_id: 1, name: 'Bia', avatar: AVATAR } }], next: null,
   counts: { open: 1, late: 1, soon: 0, unassigned: 0 } }
@@ -54,8 +58,10 @@ const ROUTED = { id: 3, at: new Date().toISOString(), verb: 'routed', object_typ
   actor: { kind: 'agent', key: 'recepcao', name: 'Triador', agent_kind: 'rules' }, term: null, phrase: null, task_title: 'Verificação de conflito',
   to: { role: 'conflitos', label: 'Conflitos', person: null }, desk: { key: 'recepcao', title: 'Recepção' }, case: null }
 
-function stubServer(offices = [OFFICE], session: unknown = SESSION, stations: unknown = STATIONS, inbox: unknown = NO_MESSAGES) {
+function stubServer(offices = [OFFICE], session: unknown = SESSION, stations: unknown = STATIONS, inbox: unknown = NO_MESSAGES,
+  centers: unknown[] = [DATA_CENTER]) {
   let reads = 0
+  let centerReads = 0
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
     if (path === '/api/v1/access-grants/7/function' && init?.method === 'PUT') return json({ data: { id: 7 } })
@@ -65,6 +71,7 @@ function stubServer(offices = [OFFICE], session: unknown = SESSION, stations: un
     // A manager reads the whole team's office (D-PU5); the test's office is the same for both scopes.
     if (path === '/api/v1/office/2' || path === '/api/v1/office/2?scope=office') return json({ data: offices[Math.min(reads++, offices.length - 1)] })
     if (path === '/api/v1/office/2/team') return json({ data: TEAM })
+    if (path.startsWith('/api/v1/office/2/data-center')) return json({ data: centers[Math.min(centerReads++, centers.length - 1)] })
     if (path === '/api/v1/office/2/stations') return json({ data: stations })
     if (path.startsWith('/api/v1/office/2/network?')) return json({ data: { days: 7, since: '2026-12-14T12:00:00+00:00', desks: TEAM,
       total: 0, edges: [], case_id: null, case_code: null, people: [], tasks: [], touchpoints: [], arrivals: [], systems: [],
@@ -92,17 +99,19 @@ function renderAt(path: string) {
 const desks = () => within(screen.getByRole('group', { name: 'Mesas do escritório' }))
 const room = () => screen.findByRole('group', { name: /^Sala do escritório\./ })
 const toggle = () => within(screen.getByRole('navigation', { name: 'Ver o trabalho como' }))
+const tabs = () => within(screen.getByRole('navigation', { name: 'Áreas' }))
+const noSwitch = () => expect(screen.queryByRole('navigation', { name: 'Ver o trabalho como' })).toBeNull()
 
 beforeEach(() => { window.localStorage.clear() })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); window.history.replaceState(null, '', '/') })
 
 describe('office', () => {
-  it('shows each desk with its state and counts, and a desk lists its tasks and its stalled runs', async () => {
+  it('hangs each step\'s sign on its agent\'s desk with its state and no counts, and a desk lists its tasks and its stalled runs', async () => {
     stubServer()
     renderAt('/office')
     const recepcao = await screen.findByRole('button', { name: /Recepção/ })
     expect(recepcao.textContent).toContain('Aguardando dados')
-    expect(recepcao.textContent).toContain('1 atrasada(s)')
+    expect(desks().getAllByRole('button').map(sign => sign.textContent).join(' ')).not.toMatch(/tarefa|atrasada/)
     expect(desks().getByRole('button', { name: /Arquivo/ }).textContent).toContain('Com falha')
 
     fireEvent.click(desks().getByRole('button', { name: /Arquivo/ }))
@@ -131,7 +140,8 @@ describe('office', () => {
     stubServer()
     renderAt('/office')
     expect(await screen.findByRole('img', { name: /Desenho da sala/ })).toBeTruthy()
-    expect(toggle().getByRole('link', { name: 'Sala', current: 'page' })).toBeTruthy()
+    expect(tabs().getByRole('link', { name: 'Escritório', current: 'page' })).toBeTruthy()
+    noSwitch()  // only the Painel has views to switch (D-PU2)
     expect(screen.getByRole('heading', { level: 1, name: 'Escritório: Ofícios' })).toBeTruthy()
 
     fireEvent.click(desks().getByRole('button', { name: /Recepção/ }))
@@ -141,20 +151,18 @@ describe('office', () => {
     expect(open.getByText('Automação')).toBeTruthy()
   })
 
-  it('opens the actor network at its own address from the Escritório\'s switch, the tab keeping it (roadmap RA2, PU2)', async () => {
+  it('opens the actor network at its own address from its tab, the project kept (roadmap RA2, D-PU2)', async () => {
     stubServer()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)  // jsdom has no scrolling
-    renderAt('/office')
+    renderAt('/office?project=2')
     await room()
-    expect(toggle().getAllByRole('link').map(link => link.textContent)).toEqual(['Sala', 'Rede', 'Eventos'])
-    fireEvent.click(toggle().getByRole('link', { name: 'Rede' }))
+    fireEvent.click(tabs().getByRole('link', { name: 'Rede' }))
     const net = within(await screen.findByRole('group', { name: 'Rede do escritório: pessoas, agentes e sistemas' }))
     expect(await net.findByRole('button', { name: 'Triador, Recepção' })).toBeTruthy()
     expect(screen.getByText('4 ação(ões) no período, do que você pode ver')).toBeTruthy()
     expect(window.location.pathname + window.location.search).toBe('/office/network?project=2')
-    expect(toggle().getByRole('link', { name: 'Rede', current: 'page' })).toBeTruthy()
-    expect(within(screen.getByRole('navigation', { name: 'Áreas' })).getByRole('link', { name: 'Escritório' }).getAttribute('href'))
-      .toBe('/office/network')
+    expect(tabs().getByRole('link', { name: 'Rede', current: 'page' })).toBeTruthy()
+    expect(screen.getByText('Quem passa o trabalho a quem: as pessoas decidem, os agentes executam e os sistemas guardam o que foi feito.')).toBeTruthy()
 
     // The side column floats over the network, folded at first.
     const unfold = screen.getByRole('button', { name: 'Hoje no escritório', expanded: false })
@@ -169,7 +177,7 @@ describe('office', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Equipe' }))
     const dialog = await screen.findByRole('dialog', { name: 'A equipe do escritório' })
     const controladoria = within(await within(dialog).findByRole('list', { name: 'Quem trabalha em Controladoria' }))
-    expect(controladoria.getAllByRole('listitem').map(li => li.textContent?.split(/Você|Equipe|Agente|Automação/)[0])).toEqual(['Bia', 'Leitor', 'Triador'])
+    expect(controladoria.getAllByRole('listitem').map(li => li.textContent?.split(/Você|Equipe|Agente|Automação/)[0])).toEqual(['Bia', 'Leitor', 'Triador', 'Cadastrador'])
     expect(controladoria.getByText('Agente de IA')).toBeTruthy()
     expect(within(dialog).getByRole('list', { name: 'Quem trabalha em Aprovação' }).textContent).toContain('Bia')
     expect(controladoria.getAllByText('Advogada')).toHaveLength(1)
@@ -204,27 +212,69 @@ describe('office', () => {
     vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => path === '/api/v1/office/2' ? new Promise(() => undefined) : served(path, init)))
     renderAt('/office')
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/v1/office/2')).toBe(true))
-    expect(within(screen.getByRole('banner')).getByRole('navigation', { name: 'Ver o trabalho como' })).toBeTruthy()
     expect(document.querySelector('section[aria-busy="true"]')).not.toBeNull()
-    expect(toggle().getByRole('link', { name: 'Sala', current: 'page' })).toBeTruthy()  // the switch holds its place while the room loads
-    expect(screen.queryByText(/Cada mesa é uma etapa do trabalho/)).toBeNull()
+    expect(tabs().getByRole('link', { name: 'Escritório', current: 'page' })).toBeTruthy()
+    expect(screen.queryByText(/Quem passa o trabalho a quem/)).toBeNull()
   })
 
-  it('keeps the selected task in the views\' links and in an address opened later (H15)', async () => {
+  it('takes the selected task to the Escritório\'s tab and keeps it in the views\' links (H15)', async () => {
     stubServer()
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)  // jsdom has no scrolling
     renderAt('/panel/list')
     fireEvent.click(await screen.findByRole('button', { name: /Triagem da entrada/ }))
     expect(toggle().getByRole('link', { name: 'Quadro' }).getAttribute('href')).toBe('/panel/board?task=40')
-    cleanup()
+    fireEvent.click(tabs().getByRole('link', { name: 'Escritório' }))
 
-    renderAt('/office?task=40')
     expect(await screen.findByRole('heading', { name: 'Triagem da entrada' })).toBeTruthy()
+    expect(window.location.pathname + window.location.search).toBe('/office?task=40')
     expect(desks().getByRole('button', { name: /Recepção/ }).getAttribute('aria-pressed')).toBe('true')
-    expect(toggle().getByRole('link', { name: 'Sala' }).getAttribute('href')).toBe('/office?project=2&task=40')
     cleanup()
 
     renderAt('/panel?task=40')
     expect(await screen.findByRole('heading', { name: 'Triagem da entrada' })).toBeTruthy()
+  })
+
+  it('walks a hand-off: the sending desk\'s robot carries the case to the next desk and comes back to its seat (DC2)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    stubServer([OFFICE, MOVED])
+    renderAt('/office')
+    await screen.findByRole('button', { name: /Cadastro/ })
+    const floor = document.querySelector('[data-room]') as HTMLElement
+    expect(floor.getAttribute('data-walking')).toBeNull()  // the first reading moves nobody
+    vi.advanceTimersByTime(REFRESH_MS)
+
+    await waitFor(() => expect(floor.getAttribute('data-walking')).toBe('recepcao'))
+    vi.advanceTimersByTime(60_000)
+    await waitFor(() => expect(floor.getAttribute('data-walking')).toBeNull())
+  })
+
+  it('walks nobody under reduced motion: the desk that received the case only lights up (DC2)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') || query.includes('min-width'), media: query, addEventListener() {}, removeEventListener() {} }))
+    stubServer([OFFICE, MOVED])
+    renderAt('/office')
+    await screen.findByRole('button', { name: /Cadastro/ })
+    vi.advanceTimersByTime(REFRESH_MS)
+
+    await waitFor(() => expect(desks().getByRole('button', { name: /Cadastro/ }).className).toContain('is-receiving'))
+    expect(document.querySelector('[data-room]')?.getAttribute('data-walking')).toBeNull()
+  })
+
+  it('walks an agent to its system\'s rack for a step outside, and runs an assistant\'s rack on a new call (DC3)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const trip = { id: 11, at: new Date().toISOString(), desk: 'arquivo', system: 'drive', outcome: 'unknown', simulation: false }
+    const called = DATA_CENTER.racks.map(rack => rack.kind === 'ai_client' ? { ...rack, last_call_at: new Date().toISOString() } : rack)
+    const fetchMock = stubServer([OFFICE], SESSION, STATIONS, NO_MESSAGES, [DATA_CENTER, { racks: called, trips: [trip], cursor: 11 }])
+    renderAt('/office')
+    const center = within(await screen.findByRole('list', { name: /^Data center/ }))
+    await center.findByTitle('Drive: conexão ativa')
+    vi.advanceTimersByTime(REFRESH_MS)
+
+    await waitFor(() => expect(document.querySelector('[data-room]')?.getAttribute('data-walking')).toBe('arquivo'))
+    expect(fetchMock.mock.calls.some(([path]) => path === '/api/v1/office/2/data-center?after=10')).toBe(true)
+    expect(center.getByTitle('Drive: conexão ativa').hasAttribute('data-busy')).toBe(true)
+    expect(center.getByTitle('Claude: conexão ativa').hasAttribute('data-busy')).toBe(true)
+    expect(center.getByTitle('Modelo: sem conexão').hasAttribute('data-busy')).toBe(false)
   })
 
   it('announces a case that moved to another desk and marks the desk that received it', async () => {
@@ -295,13 +345,14 @@ describe('office', () => {
     expect(view().scale).toBe(before.scale)
   })
 
-  it('opens on the Rede on a narrow screen, where the room cannot be read, staying in the Escritório (OR0, PU2)', async () => {
+  it('opens on the Rede on a narrow screen, where the room cannot be read and its tab is not offered (OR0, D-PU2)', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     stubServer()
     renderAt('/office')
     expect(await screen.findByRole('group', { name: 'Rede do escritório: pessoas, agentes e sistemas' })).toBeTruthy()
     expect(window.location.pathname).toBe('/office/network')
-    expect(toggle().getAllByRole('link').map(link => link.textContent)).toEqual(['Rede', 'Eventos'])
+    expect(tabs().getAllByRole('link').map(link => link.textContent)).toEqual(['Início', 'Painel', 'Rede', 'Eventos'])
+    expect(tabs().getByRole('link', { name: 'Rede', current: 'page' })).toBeTruthy()
     expect(screen.queryByRole('group', { name: /^Sala do escritório\./ })).toBeNull()
   })
 
@@ -354,7 +405,7 @@ describe('office', () => {
     for (let step = 0; step < 3; step++) fireEvent.keyDown(floor, { key: 'ArrowRight' })
 
     const balloon = await screen.findByRole('menu', { name: 'Ações com Leitor' })
-    expect(within(balloon).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Nada', 'Deixar recado', 'Ver o que está fazendo'])
+    expect(within(balloon).getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Nada', 'Deixar recado', 'Ver o que está fazendo', 'Ver a etapa'])
     expect(document.activeElement?.textContent).toBe('Nada')
     fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
@@ -366,6 +417,26 @@ describe('office', () => {
     fireEvent.keyDown(floor, { key: 'ArrowRight' })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Ver o que está fazendo' }))
     expect(await screen.findByText('Estação Controladoria')).toBeTruthy()
+  })
+
+  it('opens the step of an agent\'s desk from its balloon, as its sign does (DC1)', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    stubServer()
+    renderAt('/office')
+    fireEvent.click(await screen.findByRole('button', { name: /^Leitor,/ }))
+    fireEvent.click(within(await screen.findByRole('menu', { name: 'Ações com Leitor' })).getByRole('menuitem', { name: 'Ver a etapa' }))
+    expect(await screen.findByRole('heading', { name: 'Arquivo' })).toBeTruthy()
+    expect(window.location.search).toBe('?desk=arquivo')
+  })
+
+  it('shows the data center\'s racks with their connection\'s state, and the day\'s numbers on the kitchen TV (DC1)', async () => {
+    stubServer()
+    renderAt('/office')
+    const center = within(await screen.findByRole('list', { name: /^Data center/ }))
+    expect(await center.findByTitle('Drive: conexão ativa')).toBeTruthy()
+    expect(center.getByTitle('Modelo: sem conexão')).toBeTruthy()
+    expect(center.getByTitle('Claude: conexão ativa')).toBeTruthy()
+    expect(document.querySelector('[data-tv]')?.textContent).toBe('211')  // two open, one late, one stalled
   })
 
   it('opens the balloon over a colleague clicked, with Google Chat shown but not offered yet (EN0, EN4)', async () => {
@@ -470,7 +541,7 @@ describe('office', () => {
   it('opens an area\'s open work from its name, with its counts, its table and its agents, and opens a task of the person\'s (EN3)', async () => {
     stubServer()
     renderAt('/office')
-    fireEvent.click(await screen.findByRole('button', { name: /^Controladoria · 3/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Controladoria · 4/ }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Controladoria' }))
     const counts = within(dialog.getByRole('list', { name: 'Resumo da área' }))
     expect(counts.getAllByRole('listitem').map(item => item.textContent)).toEqual(['1em aberto', '1atrasadas', '0vencem em breve', '0na fila'])

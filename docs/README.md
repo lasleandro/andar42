@@ -86,20 +86,22 @@ The [Painel board and list roadmap](FINISHED_ROADMAPS/ROADMAP_PAINEL_BOARD_AND_L
 Painel's table and the office's **Cartões** look drew the same work, from the same projection, behind two switches
 nested one in the other. It made them one **Painel** with two layouts over one reading: **Quadro**, a board with a
 column per desk in the flow's order, each headed by the desk's state, agent and counts, with stalled runs on top; and
-**Lista**, the table as it was. The top bar now has two areas, each view in one of them only: the **Painel**, the work
-(Quadro, Lista, Indicadores), and the **Escritório**, the place (Sala, Rede, Eventos). Cards are never dragged: the
+**Lista**, the table as it was. The top bar now has five tabs: Início, the **Painel**, the work, with
+its views (Quadro, Lista, Indicadores) behind one switch, then the **Escritório** (the room), the **Rede** and the
+**Eventos**, each one page. Cards are never dragged: the
 flow moves a case from desk to desk, and the board only shows where it is.
 It builds on the team's scope of the manager reports roadmap (MR0), so a manager's board shows the whole office.
 Built on 2026-12-22; its progress section says where the build departs from the plan, and the
-[office flow view, health and MCP](OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md) reference describes the two areas.
+[office flow view, health and MCP](OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md) reference describes the tabs.
 
-The [office data center and kitchen roadmap](ROADMAPS/ROADMAP_OFFICE_DATA_CENTER_AND_KITCHEN_2026-12-22.md) gives the
-room's top row, whose step counters repeat the Painel's counts, to the office's link with the outside world. A
+The [office data center and kitchen roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_DATA_CENTER_AND_KITCHEN_2026-12-22.md) gave the
+room's top row, whose step counters repeated the Painel's counts, to the office's link with the outside world. A
 **data center** holds one rack per external system the project's flows touch (Gmail, Drive, Sheets, Docs, the AI
 model) and per AI provider the office allows (Claude, ChatGPT, ...), each lit by its connection's state. A **kitchen** has a TV with the
-day's numbers. The steps become signs on their agents' desks, and the agents **walk**: to the next desk on a
+day's numbers. The steps became signs on their agents' desks, and the agents **walk**: to the next desk on a
 hand-off, and to a rack when a step acts on that system. Every walk is a real event the reader may already see in
-Eventos, read by one new read-only route under the office. Proposed, not started.
+Eventos, read by one read-only route under the office (`/api/v1/office/{id}/data-center`). Built. How to read it:
+the [panel guide](PLATFORM_GUIDE/PANEL_GUIDE_PTBR_2026-12-21.md) (O escritório).
 
 ## How a flow runs
 

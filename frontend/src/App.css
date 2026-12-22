@@ -22,9 +22,6 @@
 .view-toggle a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; color: var(--color-ink-muted); font-weight: 600; text-decoration: none; }
 .view-toggle a[aria-current="page"] { color: var(--color-on-accent); background: var(--color-accent); }
 .view-toggle a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-/* In the header's tab row: smaller, so the row keeps its height on every page. */
-.view-switch-slot .view-toggle { padding: 2px; }
-.view-switch-slot .view-toggle a { padding: 3px 12px; font-size: .875rem; }
 /* The pixel room (FC6b step 8): sprites keep their hard pixels; a plate that just received a case pulses. While the
    room fills the screen, the scrollbar's kept place shows its grass (roomArt's GRASS) rather than a pale strip. */
 html:has(.office-room) { background-color: #9ad57e; }

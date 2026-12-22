@@ -1,5 +1,5 @@
 import { useCallback, type CSSProperties, type Ref } from 'react'
-import { Activity, MessageSquarePlus, MessagesSquare, X } from 'lucide-react'
+import { Activity, MessageSquarePlus, MessagesSquare, Signpost, X } from 'lucide-react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { Badge } from '../components/ui/badge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu'
@@ -9,9 +9,10 @@ import type { StationMember } from '../services/panel'
 import MemberLine from './MemberLine'
 import type { AgentState } from './PixelRoom'
 
-export type EncounterChoice = 'message' | 'activity'
+export type EncounterChoice = 'message' | 'activity' | 'desk'
 
-/** The action balloon over a colleague's seat (roadmap EN0): walk on, leave a message, or see what they are doing.
+/** The action balloon over a colleague's seat (roadmap EN0): walk on, leave a message, or see what they are doing; at
+ * an agent's seat, also open the step whose sign hangs on its desk (DC1).
  * Chatting through Google Chat (EN4) is shown to people, not offered yet. "Nada" is chosen when it opens, so one press
  * walks on (D-EN1). */
 export default function EncounterMenu({ member, state, anchor, menuRef, returnFocus, onChoose, onClose }: {
@@ -43,6 +44,8 @@ export default function EncounterMenu({ member, state, anchor, menuRef, returnFo
         {message(locale, 'panel.office.encounter.message')}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => onChoose('activity')}><Activity size={16} aria-hidden="true" className="text-accent" />
         {message(locale, 'panel.office.encounter.activity')}</DropdownMenuItem>
+      {member.kind === 'agent' && <DropdownMenuItem onSelect={() => onChoose('desk')}><Signpost size={16} aria-hidden="true" className="text-accent" />
+        {message(locale, 'panel.office.encounter.desk')}</DropdownMenuItem>}
       {member.kind === 'person' && <DropdownMenuItem disabled title={message(locale, 'panel.office.encounter.chatSoon')}>
         <MessagesSquare size={16} aria-hidden="true" />{message(locale, 'panel.office.encounter.chat')}
         <Badge variant="outline" className="ml-auto">{message(locale, 'panel.office.encounter.soon')}</Badge></DropdownMenuItem>}

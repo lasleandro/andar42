@@ -4,14 +4,16 @@ Para quem faz o trabalho do dia a dia no Andar 42: a controladoria, a verificaç
 respostas e quem aprova o envio. No painel você vê as tarefas e os avisos que esperam por você, entende de onde cada
 um veio e decide.
 
-A barra abaixo do topo tem três abas: **Início**, **Painel** e **Escritório**.
+A barra abaixo do topo tem cinco abas: **Início**, **Painel**, **Escritório**, **Rede** e **Eventos**.
 
-- O **Painel** reúne tudo o que é sobre tarefas, em três vistas: **Quadro**, **Lista** e **Indicadores**.
-- O **Escritório** mostra onde o trabalho acontece, também em três vistas: **Sala**, **Rede** e **Eventos**.
+- O **Painel** reúne tudo o que é sobre tarefas, em três vistas: **Quadro**, **Lista** e **Indicadores**. A chave logo
+  abaixo do título, ao centro, troca de vista, e a aba abre a vista que você usou por último, neste navegador. Ela fica marcada
+  também na página de um caso.
+- O **Escritório** é a sala onde a equipe trabalha; a **Rede**, quem passa o trabalho a quem; os **Eventos**, o que
+  aconteceu, em frases.
 
-A chave à direita da barra troca de vista dentro da aba em que você está. Cada aba abre a vista que você usou por
-último nela, neste navegador. A aba **Painel** fica marcada também na página de um caso. O Painel e o Escritório
-aparecem para todos que trabalham no escritório; as tarefas que você vê dependem dos seus papéis (veja a
+Ao trocar de aba, o projeto escolhido vai junto, e a tarefa aberta também, do Painel para o Escritório e de volta. As
+abas aparecem para todos que trabalham no escritório; as tarefas que você vê dependem dos seus papéis (veja a
 [configuração do escritório](ADMINISTRATION_GUIDE_PTBR_2026-12-21.md)).
 
 ## Como o trabalho chega
@@ -37,7 +39,7 @@ O **Painel** mostra o trabalho em aberto de dois jeitos, com os mesmos dados e a
 - **Toda a equipe / Minhas tarefas**, para quem gerencia: **Toda a equipe** mostra o trabalho de todos, e **Minhas
   tarefas** só o que você pode decidir. Quem gerencia começa em **Toda a equipe**; os outros veem sempre as suas
   tarefas. O navegador lembra a escolha;
-- a chave **Quadro / Lista / Indicadores**.
+- a chave **Quadro / Lista / Indicadores**, abaixo do título, ao centro.
 
 Abaixo vêm três números: as tarefas **Abertas**, as **Atrasadas** e as execuções **Paradas**.
 
@@ -85,8 +87,7 @@ sua fila.
 ## O escritório
 
 O mesmo trabalho do Painel também pode ser visto como um escritório. Clique em **Escritório**, na barra abaixo do
-topo, e escolha **Sala** ou **Rede** na chave **Sala / Rede / Eventos**, à direita dessa barra. Cada mesa é uma etapa
-do trabalho:
+topo. Cada mesa é uma etapa do trabalho:
 
 | Mesa | O que passa por ela |
 | --- | --- |
@@ -106,23 +107,43 @@ com o personagem que escolheram, os agentes como robôs do mesmo tamanho, com o 
 o lilás, o **Leitor**, lê o ofício com o modelo de IA e sugere; um robô cinza está parado. Quem tem duas funções tem
 mesa nas duas estações.
 
-No saguão, no alto do prédio, cada **etapa** do fluxo é um balcão com uma placa: o ícone do estado dela, **Com
-falha** (uma execução parou nela), **Aguardando aprovação**, **Aguardando dados** ou **Livre** (o nome aparece ao
-passar o mouse), quantas tarefas suas estão nela e quantas estão atrasadas. Quando um caso passa de uma etapa para
-outra, uma pasta voa até o balcão que o recebe. Se você
-pediu ao sistema menos movimento, a sala fica parada.
+Cada **etapa** do fluxo tem uma placa na frente da mesa do seu agente: o nome da etapa e o ícone do estado dela,
+**Com falha** (uma execução parou nela), **Aguardando aprovação**, **Aguardando dados** ou **Livre** (o nome do estado
+aparece ao passar o mouse). Clicar na placa abre a etapa, com as pessoas, o agente e as tarefas dela. As contagens de
+tarefas e de atrasos ficam no **Painel**, no Quadro.
+
+No alto do prédio ficam dois cômodos, um de cada lado do corredor:
+
+- O **data center**, à esquerda, tem um rack para cada sistema de fora com que os agentes do projeto trabalham
+  (Gmail, Drive, Planilhas, Docs, o modelo de IA) e um para cada assistente de IA que o escritório liberou (Claude,
+  ChatGPT, Gemini Enterprise), um por fornecedor. As luzes do rack dizem o estado da conexão, como na Rede: verdes
+  quando ela está ativa, amarelas quando está pausada ou ainda não foi verificada, vermelhas quando falha e cinzas
+  quando não há conexão. A placa sobre o rack diz o nome e, ao passar o mouse, o estado.
+- A **copa**, à direita, tem mesa, café, água e uma TV com os números do dia (abertas, atrasadas e paradas), os mesmos
+  de "Hoje no escritório". O seu personagem pode ir até lá.
+
+**A sala se mexe com o trabalho.** Quando um caso passa de uma etapa para outra, o robô da mesa que o entregou leva a
+pasta até a mesa seguinte e volta para o seu lugar. Quando um agente age num sistema de fora (guarda um documento no
+Drive, registra a planilha, envia um e-mail, lê o ofício com o modelo), o robô vai até o rack desse sistema, as luzes
+do rack correm e ele volta. Se o passo não deu certo, as luzes piscam em amarelo e o robô volta com o balão vermelho.
+Um robô de uma execução de simulação anda com a etiqueta "simulação". Quando um assistente de IA consulta o escritório,
+as luzes do rack dele correm, sem robô: a consulta vem de fora. Cada movimento é algo que aconteceu de verdade e que
+você também vê em **Eventos**; ele aparece alguns segundos depois (a sala lê o trabalho a cada 15 segundos), e
+escritório sem movimento é sala parada. No máximo quatro robôs andam ao mesmo tempo; quando há mais, só a placa ou o
+rack se acende. Se você pediu ao sistema menos movimento, ninguém anda: a placa que recebe o caso e o rack se
+acendem.
 
 Para se mover na sala, arraste o chão com o botão esquerdo ou o direito (ou use Shift com a roda do mouse). Como
 num mapa, a roda do mouse aproxima e afasta no ponto onde está o cursor; o gesto de pinça no trackpad também. Os
 botões **+** e **−**, no canto de baixo à esquerda, aproximam e afastam em passos; o terceiro botão volta a mostrar o
 prédio inteiro. Quando a sala está muito afastada, os nomes aparecem só ao
 passar o mouse. O navegador lembra
-onde você deixou a vista. Numa tela estreita, como a de um celular, a Sala não aparece e o escritório abre direto
-na **Rede**.
+onde você deixou a vista. Numa tela estreita, como a de um celular, a sala não cabe: a aba **Escritório** não
+aparece, e o endereço do escritório abre a **Rede**.
 
 **Andar pela sala.** O seu personagem fica de pé ao lado da sua mesa. Clique na sala e use as setas para andar; as
-paredes e as mesas estão no caminho, e cada sala se entra pela porta do corredor do meio. Ao lado de uma placa, Enter
-abre as tarefas da etapa; ao chegar ao lado de um colega, abre-se o balão de ações (veja abaixo); ao lado da sua
+paredes, as mesas e os racks estão no caminho, e cada sala, o data center e a copa se entram pela porta do corredor
+do meio. Ao chegar ao lado de um colega, abre-se o balão de ações (veja abaixo); ao lado da sua
 própria mesa, Enter abre a sua fila no painel. Shift com as setas move a vista. Um controle de videogame ligado ao
 computador também anda: o direcional ou o analógico esquerdo movem o personagem, o botão de baixo (A, ou X no controle
 de PlayStation) faz o que o Enter faz, e o botão da direita (B, ou bolinha) faz o que o Esc faz. Se o navegador não
@@ -131,7 +152,8 @@ servidor. Andar nunca é o único caminho: as placas e as mesas também são bot
 
 **Encontrar um colega.** Quando o seu personagem para ao lado de alguém da equipe, pessoa ou agente, um balão de
 ações aparece sobre a mesa dessa pessoa. Ele tem **Nada** (fecha o balão e você continua andando), **Deixar recado**
-e **Ver o que está fazendo**. Para pessoas, aparece também **Conversar no Google Chat**, marcado "Em breve": a conversa
+e **Ver o que está fazendo**. Para agentes, aparece também **Ver a etapa**, que abre a etapa cuja placa está na mesa
+do agente, como clicar na placa. Para pessoas, aparece também **Conversar no Google Chat**, marcado "Em breve": a conversa
 pelo Google Chat sem sair do Andar 42 ainda não está disponível. Com o balão aberto, as setas (ou o direcional) sobem
 e descem pelas opções, Enter (ou A) escolhe, e Esc (ou B) fecha. "Nada" já vem escolhido, então passar por um colega
 custa um toque só; o balão não abre de novo para a mesma pessoa até você se afastar dela. Clicar num colega abre o
@@ -151,7 +173,7 @@ pessoa abre o caso. A tabela e as contagens mostram só os casos que você pode 
 
 Prefere ver as mesas lado a lado, com as tarefas de cada uma? Use o **Quadro**, no Painel (veja **A fila**).
 
-Em **Rede**, o escritório aparece como uma rede de atores, em três colunas: à esquerda as **Pessoas**, que decidem,
+Na aba **Rede**, o escritório aparece como uma rede de atores, em três colunas: à esquerda as **Pessoas**, que decidem,
 cada uma com o seu rosto e o nome embaixo; no meio os **Agentes**, que executam, uma linha por mesa; à direita os
 **Sistemas**, onde cada ação acontece, com o lugar nas palavras do escritório ("Drive · pasta do caso", "Gmail · envio
 da resposta"). Cada linha diz o que foi feito e quantas vezes:
@@ -198,13 +220,13 @@ mostra o mesmo perfil.
 O administrador do escritório também muda as pessoas de estação pela sala; veja o guia de administração.
 
 O Painel e o Escritório contam o mesmo trabalho. Se você está com uma tarefa aberta e troca de vista (do Quadro para
-a Lista, ou da Sala para o Quadro), ela continua aberta na outra.
+a Lista) ou de aba (do Painel para o Escritório), ela continua aberta.
 
 
 ## Eventos
 
-A terceira vista do escritório, **Eventos**, conta o que aconteceu no trabalho, em frases: quem fez o quê, em qual
-mesa e em qual caso. Escolha **Eventos** na chave **Sala / Rede / Eventos**, na aba **Escritório**. Por exemplo:
+A aba **Eventos** conta o que aconteceu no trabalho, em frases: quem fez o quê, em qual mesa e em qual caso. Por
+exemplo:
 
 - "Um e-mail de vara@tribunal.jus.br chegou";
 - "Triador encaminhou “Verificação de conflito” para Conflitos";

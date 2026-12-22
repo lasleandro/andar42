@@ -13,7 +13,7 @@ import { EventsRefused, getOfficeProjects, getProjectEvents, getStations, getTea
 import { SIGN_IN_URL } from '../services/session'
 import { EventList } from './EventFeed'
 import { labelOr } from './labels'
-import ViewToggle, { numberParam, setParams } from './ViewToggle'
+import { numberParam, setParams } from './ViewToggle'
 
 /** How often the view asks for what is new while the page is visible (roadmap EV4). */
 export const EVENTS_REFRESH_MS = 30_000
@@ -182,7 +182,6 @@ export default function EventsPage() {
             {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </NativeSelect>
         </label>}
-        <ViewToggle current="events" taskId={null} projectId={project?.id ?? null} />
       </div>
     </div>
     {projects === 'failed' && <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>}

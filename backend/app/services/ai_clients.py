@@ -64,16 +64,24 @@ def screen(db: Session, tenant_id: int, settings: Settings, now: datetime) -> di
             "tools": {"enabled": sum(tool["enabled"] for tool in tools), "total": len(tools)}}
 
 
+def allowed_assistants(db: Session, tenant_id: int) -> list[dict]:
+    """The assistants the office allows, one per provider, with the client ids each stands for; none when the
+    office's policy is `off`. Never the people connected."""
+    if ai_client_policy.effective_mode(db, tenant_id) == "off":
+        return []
+    allowed = ai_client_policy.allowed_clients(db)
+    rows = [{"key": c.client_id, "name": c.client_name, "kind": "platform", "client_ids": [c.client_id]}
+            for c in ai_client_policy.platform_clients(db) if c.client_id in allowed]
+    issued = oauth_office_clients.office_clients(db, tenant_id)
+    for host, profile in oauth_office_clients.hosts().items():
+        if any(c["host"] == host for c in issued):
+            rows.append({"key": host, "name": profile["client_name"], "kind": "office",
+                         "client_ids": _office_client_ids(db, tenant_id, host)})
+    return rows
+
+
 def chat_clients(db: Session, tenant_id: int, settings: Settings) -> dict:
     """What a member needs to connect their own assistant: the allowed ones, with the MCP address and client ID."""
-    if ai_client_policy.effective_mode(db, tenant_id) == "off":
-        return {"clients": [], "mcp_url": endpoints(settings)["mcp_url"]}
-    allowed = ai_client_policy.allowed_clients(db)
-    clients = [{"client_id": c.client_id, "client_name": c.client_name, "kind": "platform",
-                "open_url": OPEN_URLS.get(c.client_id)}
-               for c in ai_client_policy.platform_clients(db) if c.client_id in allowed]
-    for host, profile in oauth_office_clients.hosts().items():
-        if any(c["host"] == host for c in oauth_office_clients.office_clients(db, tenant_id)):
-            clients.append({"client_id": None, "client_name": profile["client_name"], "kind": "office",
-                            "open_url": OPEN_URLS.get(host)})
+    clients = [{"client_id": a["key"] if a["kind"] == "platform" else None, "client_name": a["name"], "kind": a["kind"],
+                "open_url": OPEN_URLS.get(a["key"])} for a in allowed_assistants(db, tenant_id)]
     return {"clients": clients, "mcp_url": endpoints(settings)["mcp_url"]}

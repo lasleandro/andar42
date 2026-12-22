@@ -16,8 +16,8 @@ import { Card, CardHeader, CardTitle } from '../components/ui/card'
 import { cn } from '../lib/utils'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { getOffice, getOfficeProjects, getStations, getTeam, type Desk, type Office, type OfficeItem, type OfficeProject,
-  type Station, type StationMember, type TeamDesk } from '../services/panel'
+import { getDataCenter, getOffice, getOfficeProjects, getStations, getTeam, type Desk, type Office, type OfficeItem, type OfficeProject,
+  type Rack, type Station, type StationMember, type TeamDesk, type Trip } from '../services/panel'
 import { openPage } from '../services/router'
 import { SIGN_IN_URL } from '../services/session'
 import { STATES } from './deskStates'
@@ -29,9 +29,9 @@ import StationWorkDialog from './StationWorkDialog'
 import ScopeSwitch, { useWorkScope } from './ScopeSwitch'
 import TaskAssignCard from './TaskAssignCard'
 import TaskReview from './TaskReview'
-import DayNumbers from './DayNumbers'
+import DayNumbers, { officeNumbers } from './DayNumbers'
 import { useWide } from './useWide'
-import ViewToggle, { numberParam, setParams } from './ViewToggle'
+import { numberParam, setParams } from './ViewToggle'
 import { NativeSelect } from '../components/ui/native-select'
 
 type Handoff = { from: string; to: string }
@@ -73,12 +73,11 @@ function TaskLine({ item }: { item: OfficeItem }) {
  *  scope (roadmap MR0) the numbers are the team's, said so under them; the next tasks stay the ones they decide. */
 function SideColumn({ office, showHealth, onOpen }: { office: Office; showHealth: boolean; onOpen: (item: OfficeItem) => void }) {
   const { locale } = useLocale()
-  const late = office.desks.reduce((sum, desk) => sum + desk.late, 0)
   const mine = office.items.filter(item => item.decidable).sort(byDue).slice(0, MINE_SHOWN)
   return <aside className="flex flex-col gap-6">
     <Card className="gap-3 p-5">
       <CardHeader><CardTitle className="text-base">{message(locale, 'panel.office.today')}</CardTitle></CardHeader>
-      <DayNumbers open={office.items.length} late={late} stalled={office.stalled.length} scope={office.scope} />
+      <DayNumbers {...officeNumbers(office)} scope={office.scope} />
       {showHealth && <Button asChild variant="link" className="w-fit px-0">
         <a href="/project-health"><HeartPulse size={16} aria-hidden="true" />{message(locale, 'panel.office.health')}</a></Button>}
     </Card>
@@ -162,9 +161,9 @@ function useHeaderBottom(active: boolean): number {
   return bottom
 }
 
-/** The project's office, the Escritório's place views (roadmap PU2): the Sala, the room where the team sits by station
- * and the cases pass over the flow's steps (`/office`), or the Rede, who passes work to whom (`/office/network`). On a
- * narrow screen, where the room cannot be read (OR0), `/office` opens the Rede. */
+/** The project's office, two tabs of the top bar (roadmap PU, D-PU2): the Escritório, the room where the team sits by
+ * station and the cases pass over the flow's steps (`/office`), and the Rede, who passes work to whom
+ * (`/office/network`). On a narrow screen, where the room cannot be read (OR0), `/office` opens the Rede. */
 export default function OfficePage({ path }: { path: string }) {
   const { locale } = useLocale()
   const { session } = useSession()
@@ -176,6 +175,10 @@ export default function OfficePage({ path }: { path: string }) {
   const [handoffs, setHandoffs] = useState<Handoff[]>([])
   const [team, setTeam] = useState<TeamDesk[]>([])
   const [stations, setStations] = useState<Station[]>([])
+  const [racks, setRacks] = useState<Rack[]>([])
+  const [trips, setTrips] = useState<Trip[]>([])
+  // The data center's cursor (DC0): the trips after it are what the next reading brings.
+  const tripCursor = useRef<number | null>(null)
   const [seat, setSeat] = useState<{ member: StationMember; station: Station } | null>(null)
   const [area, setArea] = useState<Station | null>(null)
   const [move, setMove] = useState<SeatMove | null>(null)
@@ -206,6 +209,11 @@ export default function OfficePage({ path }: { path: string }) {
       seen.current = new Map([...seen.current, ...current])
       setOffice(next)
     }, () => setOffice('failed'))
+    getDataCenter(project.id, tripCursor.current).then(center => {
+      tripCursor.current = center.cursor
+      setRacks(center.racks)
+      if (center.trips.length) setTrips(center.trips)
+    }, () => undefined)
   }, [project, scope])
   const loadTeam = useCallback(() => {
     if (!project) return
@@ -239,6 +247,8 @@ export default function OfficePage({ path }: { path: string }) {
     setProjectId(id)
     setOffice(null)
     setStations([])
+    setRacks([])
+    tripCursor.current = null
     seen.current = new Map()
     chooseDesk(null)
     setParams({ project: id })
@@ -309,7 +319,7 @@ export default function OfficePage({ path }: { path: string }) {
   const heading = <h1 className="sr-only">{message(locale, 'panel.office.title')}{project ? `: ${project.name}` : ''}</h1>
   const toolbar = <div className="flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
     {project && <span aria-hidden="true" className="rounded-full border border-line bg-surface/95 px-3 py-1.5 text-sm font-extrabold text-navy shadow-sm">
-      {project.name} <span className="font-bold text-accent">· {message(locale, 'panel.office.title')}</span></span>}
+      {project.name}</span>}
     {projects !== 'failed' && projects !== null && projects.length > 1 && <label className="flex items-center gap-2 text-sm font-bold text-navy">
       {message(locale, 'panel.office.project')}
       <NativeSelect value={project?.id ?? ''} onChange={event => chooseProject(Number(event.target.value))} className="bg-surface font-normal">
@@ -318,7 +328,6 @@ export default function OfficePage({ path }: { path: string }) {
     </label>}
     {loaded && <TeamDialog stations={stations} />}
     <ScopeSwitch roles={session.roles} scope={scope} onChange={setScope} />
-    <ViewToggle current={network ? 'network' : 'office'} taskId={task} projectId={project?.id ?? null} />
   </div>
   // Over the room, the toolbar sits where the page's column starts (`.shell-main`), clear of the side column.
   const roomToolbar = <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-[5vw] pt-7">
@@ -357,7 +366,7 @@ export default function OfficePage({ path }: { path: string }) {
     // `maxWidth`: the page's column width (`.shell-main > *`) does not apply to the room, which spans the screen.
     return <section className="office-room fixed inset-x-0 bottom-0 z-30" style={{ top: headerBottom, maxWidth: 'none' }}>
       {heading}
-      <PixelRoom office={loaded} stations={stations} selected={shownDesk} handoffs={handoffs} storageKey={`andar42.office.room.${loaded.project.id}`}
+      <PixelRoom office={loaded} stations={stations} racks={racks} trips={trips} selected={shownDesk} handoffs={handoffs} storageKey={`andar42.office.room.${loaded.project.id}`}
         onSelectDesk={chooseDesk} onSeat={chooseSeat} onOwnSeat={() => openPage('/panel')} onMessage={leaveMessage} mail={mail} onStation={setArea} canMove={canMove} onMove={askMove}
         controls={<>
           {roomToolbar}
@@ -382,7 +391,7 @@ export default function OfficePage({ path }: { path: string }) {
   return <section className="flex flex-col gap-6" style={network ? { maxWidth: 'none' } : undefined}>
     {heading}
     {toolbar}
-    <p className="-mt-2 text-ink-muted">{message(locale, 'panel.office.lead')}</p>
+    {network && <p className="-mt-2 text-ink-muted">{message(locale, 'panel.network.lead')}</p>}
     {(projects === 'failed' || office === 'failed') && <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>}
     {projects !== null && projects !== 'failed' && projects.length === 0 && <Card className="text-ink-muted">
       <p>{message(locale, 'panel.office.noProject')}</p><OtherOffices /></Card>}

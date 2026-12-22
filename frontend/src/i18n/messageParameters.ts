@@ -83,7 +83,6 @@ export type MessageParameters = {
   "admin.roles.diagram": { "role": MessageValue }
   "admin.roles.atDesk": { "desk": MessageValue }
   "admin.roles.after": { "decision": MessageValue }
-  "panel.office.room.nearStep": { "desk": MessageValue }
   "panel.office.seat.person": { "name": MessageValue; "station": MessageValue }
   "panel.office.seat.agent": { "name": MessageValue; "kind": MessageValue; "station": MessageValue }
   "panel.office.seat.station": { "station": MessageValue }
@@ -247,7 +246,6 @@ export const messageParameterNames = {
   "admin.roles.diagram": ["role"],
   "admin.roles.atDesk": ["desk"],
   "admin.roles.after": ["decision"],
-  "panel.office.room.nearStep": ["desk"],
   "panel.office.seat.person": ["name", "station"],
   "panel.office.seat.agent": ["name", "kind", "station"],
   "panel.office.seat.station": ["station"],

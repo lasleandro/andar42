@@ -146,3 +146,28 @@ export function drawRobot(g: CanvasRenderingContext2D, kind: RobotKind, x: numbe
     g.fillRect(x + col * scale, y + row * scale, scale, scale)
   }))
 }
+
+/** The robot's head as it faces (DC2): its face to the viewer, its back, or its face turned to one side. Rows 4 to 7
+ * of `ROBOT`; the rest of the robot is the same from every side. */
+const ROBOT_HEADS: Record<Facing, string[]> = {
+  down: ROBOT.slice(4, 8),
+  up: ['.bbbbbbbbbb.', '.bbbbbbbbbb.', '.bbbbbbbbbb.', '.bbbbbbbbbb.'],
+  left: ['.bssssssssb.', '.besssssssb.', '.bssssssssb.', '.bmmssssssb.'],
+  right: ['.bssssssssb.', '.bssssssseb.', '.bssssssssb.', '.bssssssmmb.'],
+}
+/** Its feet through a step: standing, the left foot forward, standing, the right foot forward. */
+const ROBOT_FEET = ['...oo..oo...', '...oo.......', '...oo..oo...', '.......oo...']
+export const ROBOT_WALK_FRAMES = ROBOT_FEET.length
+
+/** A robot walking (DC2), facing where it goes, at frame `frame` of its step; it rises a pixel between steps. */
+export function drawWalkingRobot(g: CanvasRenderingContext2D, kind: RobotKind, facing: Facing, frame: number, x: number, y: number, scale = 1) {
+  const step = frame % ROBOT_WALK_FRAMES
+  const grid = [...ROBOT.slice(0, 4), ...ROBOT_HEADS[facing], ...ROBOT.slice(8, 15), ROBOT_FEET[step]]
+  const colours = ROBOT_COLOURS[kind]
+  const rise = step % 2 ? scale : 0
+  grid.forEach((line, row) => [...line].forEach((ch, col) => {
+    if (ch === '.') return
+    g.fillStyle = colours[ch]
+    g.fillRect(x + col * scale, y + row * scale - rise, scale, scale)
+  }))
+}

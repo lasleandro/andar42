@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-22
 **Status:** Finished on 2026-12-22: PU0 to PU2 built (§7, with where the build departs from the plan). Every
-decision in §4 (D-PU1 to D-PU11) taken by the product lead on 2026-12-22, D-PU2 revised the same day (two areas in the
-top bar instead of one flat switch). Adapted on 2026-12-22 to what the office manager reports roadmap built: the
+decision in §4 (D-PU1 to D-PU11) taken by the product lead on 2026-12-22, D-PU2 revised twice the same day (two areas in the
+top bar instead of one flat switch; then, after the build, the Escritório's views as tabs of their own, §7.2). Adapted on 2026-12-22 to what the office manager reports roadmap built: the
 team's scope, the card for a task the manager cannot decide, and the "Indicadores" view were there, so the phase
 planned for the scope (PU3) was folded into PU0 and PU1.
 **Related:** [project document](../Andar-42-Projeto-v2-0_2026-12-21.md) (§Painel para organizar o dia, which asks for
@@ -208,7 +208,7 @@ D-PU11 by confirming the defaults recommended that day.
 | # | Decision | Default | Needed by | Who |
 | --- | --- | --- | --- | --- |
 | D-PU1 | Whether the Painel and the Cartões look become one screen. | Decided: one Painel with two layouts, Quadro and Lista; the Cartões look goes. | PU0 | Product (decided) |
-| D-PU2 | How the views are switched. | Decided, then revised on 2026-12-22: two areas in the top bar, Painel (Quadro · Lista · Indicadores) and Escritório (Sala · Rede · Eventos), each with its views in the header's switch. First decided as one flat switch of six views; grouped instead by what each area is about, the work or the place, with no view in both, the nesting that confused before (the same tasks under Painel and under Escritório › Cartões) does not come back. | PU2 | Product (decided) |
+| D-PU2 | How the views are switched. | Decided, then revised twice on 2026-12-22. **As built:** the top bar has five tabs, Início · Painel · Escritório · Rede · Eventos; only the Painel keeps a switch (Quadro · Lista · Indicadores), as its views draw the same work. The Escritório opens the room, so "Sala" is no longer a word of the interface (the tab, the Sala button and the "Ofícios · Escritório" label said "office" three times). Before that: two areas in the top bar, Painel (Quadro · Lista · Indicadores) and Escritório (Sala · Rede · Eventos), each with its views in the header's switch. First decided as one flat switch of six views; grouped instead by what each area is about, the work or the place, with no view in both, the nesting that confused before (the same tasks under Painel and under Escritório › Cartões) does not come back. | PU2 | Product (decided) |
 | D-PU3 | The screen's name. | Decided: "Painel", the name of the project document and the commercial proposal; Quadro and Lista are its layouts. | PU0 | Product (decided) |
 | D-PU4 | Which layout opens first. | Decided: By role on the first visit (managers, `manages`, the Quadro; everyone else the Lista), then the layout last used; the Lista below 768 px. A layout chosen from the data (for example the board when the tasks span two desks) was set aside: the screen would change shape from day to day. | PU2 | Product (decided) |
 | D-PU5 | A manager's scope when none is kept yet. | Decided: "Toda a equipe" in every view, then the scope last used. MR0 built "Minhas tarefas" as everyone's first scope; on the board, a manager's first layout, their own scope is usually empty. The scope stays one choice for every view, as MR0 built it: a scope per layout would make the choice change under the person when they switch. | PU2 | Product (decided) |
@@ -216,7 +216,7 @@ D-PU11 by confirming the defaults recommended that day.
 | D-PU7 | Where "Indicadores" (MR2) goes. | Decided: a view of the Painel, beside the Quadro and the Lista, offered to every member as MR2 built it (the team's numbers for managers, "Meus números" for the others), at `/indicators`. It keeps its own period filter and exports. | PU2 | Product (decided) |
 | D-PU8 | Whether a desk with no card keeps its column. | Decided: Yes, at the same width and marked "Livre": the board keeps the flow's shape, the same in the Sala and the Rede. Hiding empty columns can come later if operators ask. | PU1 | Product (decided) |
 | D-PU9 | The paths. | Decided: `/panel/board` and `/panel/list` for the layouts, `/panel` for the one remembered; `/indicators` as MR2 built it (the e-mail summary links to it); `/office` for the Sala, `/office/network` for the Rede, `/events` as today. Every link to `/panel` and `/panel?task=` keeps working, the assistant's included; a link into the Rede (the access map's, for one) uses `/office/network`. | PU0, PU2 | Engineering (decided) |
-| D-PU10 | Where "Eventos" goes. | Decided: it stays as it is, a view of the Escritório, beside the Sala and the Rede. | PU2 | Product (decided) |
+| D-PU10 | Where "Eventos" goes. | Decided: it stays as it is, out of the Painel; since the second revision of D-PU2, a tab of its own beside the Escritório and the Rede. | PU2 | Product (decided) |
 | D-PU11 | Which area a case page belongs to. | Decided: The Painel: a case is opened from a task, and its "back" already leads to `/panel`. | PU2 | Product (decided) |
 
 ## 5. Tests
@@ -276,7 +276,26 @@ the Painel tab on a case, the Rede at its own address, the area tabs and their r
 | PU2 | The Indicadores' project select and scope where the Painel's are; its period and exports at the end of the row. | The project select moved into the header, beside the switch, in the Painel's style; the scope switch moved to the start of the Painel's group, so the project and the switch stay still across Quadro, Lista and Indicadores. The Indicadores page shows no scope switch, and its period and exports keep their own row under the header. | Its numbers are scoped by its own tabs (Visão geral, Equipe, Meus números), as MR2 built them; a scope switch there would change nothing. A second row adds controls without moving the shared ones. |
 | PU2 | The area dialog of a station. | It keeps its own quick filters and search, apart from the Painel's. | It is a dialog over the Sala, not a view of the Painel. |
 
-### 7.2 Not checked
+### 7.2 After the build: the Escritório's views as tabs
+
+On 2026-12-22, looking at the built Rede, the product lead found "Escritório" and "Sala" redundant and moved the
+Rede and the Eventos to the top bar (D-PU2, second revision):
+
+- `AreaNav.tsx` lists Início · Painel · Escritório · Rede · Eventos. A tab's click takes the address's `?project=`
+  along, and `?task=` between the Painel and the Escritório, so the task carried by the old switch (H15) still is.
+  The Escritório tab is not offered below 768 px, where the room cannot be read; the Rede is the way in there.
+  `andar42.office.view` is no longer read: each of those tabs is one page.
+- `ViewToggle.tsx` keeps only the Painel's three views; the room's toolbar and the Eventos' header lose the switch.
+  Then, at the product lead's request, the switch left the header's tab row (its slot in `AppHeader.tsx` is gone):
+  each of the three pages draws it centred right under its title block, in the same place.
+- The project's label over the room says only the project's name ("Ofícios", not "Ofícios · Escritório").
+- The Rede had the room's line ("Cada mesa é uma etapa do trabalho...") under its toolbar; it has its own now
+  (`panel.network.lead`). `panel.view.room` and `panel.office.lead` are gone.
+- Tests: `shell.test.tsx` (the five tabs and which is current) and `office.test.tsx` (the Rede from its tab with the
+  project kept, the task taken to the Escritório's tab, the narrow screen without the Escritório tab, no switch over
+  the room).
+
+### 7.3 Not checked
 
 - **Nothing was looked at in a browser.** The checks are the tests and the type check; no screenshot was taken of the
   Quadro, of the switch between the Lista and the Quadro, or of the narrow screens. The product lead's rule that

@@ -8,11 +8,9 @@ import InboxButton from './inbox/InboxButton'
 import { useLocale } from './localeContext'
 import { message } from './messages'
 import CaseSearch from './panel/CaseSearch'
-import { VIEW_SWITCH_SLOT } from './panel/ViewToggle'
 
 /** The global header: the product and the office's menu (other offices, its settings), the search over the office's
- * cases, the messages left for the person (roadmap EN1), the day's work areas with the office's view switch at their
- * right, and the account menu with the person, the platform's settings, the language and the session. */
+ * cases, the messages left for the person (roadmap EN1), the day's work areas, and the account menu with the person, the platform's settings, the language and the session. */
 export default function AppHeader({ title }: { title: string }) {
   const { locale } = useLocale()
   const { session } = useSession()
@@ -28,9 +26,8 @@ export default function AppHeader({ title }: { title: string }) {
       <div className="ml-auto flex items-center gap-1">{session && seesWork(session.roles) && <InboxButton />}<SessionMenu /></div>
     </div>
     {session && <div className="border-t border-line">
-      <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-[5vw] 2xl:px-0">
+      <div className="mx-auto flex max-w-[1320px] items-center gap-4 px-[5vw] 2xl:px-0">
         <AreaNav roles={session.roles} />
-        <div id={VIEW_SWITCH_SLOT} className="view-switch-slot flex-none" />
       </div>
     </div>}
   </header>

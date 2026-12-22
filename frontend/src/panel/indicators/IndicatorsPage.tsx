@@ -116,7 +116,7 @@ export default function IndicatorsPage() {
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">{message(locale, 'reports.title')}</h1>
         <p className="mt-2 text-ink-muted">{message(locale, team ? 'reports.lead' : 'reports.mine.lead')}</p>
       </div>
-      {/* The Painel's project select and switch, in the same place and style, so neither moves between its views. */}
+      {/* The Painel's project select, in the same place and style, so it does not move between its views. */}
       <div className="flex flex-wrap items-center gap-3">
         {projects.length > 1 && <label className="flex items-center gap-2 text-sm font-bold text-navy">
           {message(locale, 'panel.office.project')}
@@ -125,9 +125,9 @@ export default function IndicatorsPage() {
             {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </NativeSelect>
         </label>}
-        <ViewToggle current="indicators" taskId={null} projectId={projectId} />
       </div>
     </div>
+    <ViewToggle current="indicators" taskId={null} projectId={projectId} />
     <div className="flex flex-wrap items-end gap-4">
       <label className="flex flex-col gap-1 text-sm font-bold text-ink-muted">
         {message(locale, 'reports.period.label')}

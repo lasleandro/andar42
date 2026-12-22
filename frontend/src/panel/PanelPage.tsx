@@ -128,7 +128,7 @@ export default function PanelPage({ path }: { path: string }) {
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">{message(locale, 'panel.title')}</h1>
         <p className="mt-2 text-ink-muted">{message(locale, 'panel.lead')}</p>
       </div>
-      {/* The scope comes first, so the project and the switch stay where Indicadores has them. */}
+      {/* The scope comes first, so the project stays where Indicadores has it. */}
       <div className="flex flex-wrap items-center gap-3">
         <ScopeSwitch roles={session.roles} scope={scope} onChange={changeScope} />
         {projects !== null && projects.length > 1 && <label className="flex items-center gap-2 text-sm font-bold text-navy">
@@ -138,9 +138,9 @@ export default function PanelPage({ path }: { path: string }) {
             {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </NativeSelect>
         </label>}
-        <ViewToggle current={layout} taskId={selected} projectId={layout === 'board' ? boardProject : chosenProject} />
       </div>
     </div>
+    <ViewToggle current={layout} taskId={selected} projectId={layout === 'board' ? boardProject : chosenProject} />
     <Alerts alerts={alerts} onAcknowledged={refresh} />
     {noProject && <Card className="text-ink-muted"><p>{message(locale, 'panel.office.noProject')}</p><OtherOffices /></Card>}
     {!noProject && <div className={selected === null ? 'flex flex-col gap-6' : 'grid gap-6 2xl:grid-cols-[minmax(0,1fr)_32rem]'}>
