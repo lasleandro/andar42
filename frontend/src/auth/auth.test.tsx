@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import App from '../App'
 import { LocaleProvider } from '../locale'
 import { ToastProvider } from '../ui/ToastContext'
-import { reloadPage } from '../services/navigation'
+import { reloadPage, replacePage } from '../services/navigation'
 
 vi.mock('../services/navigation', () => ({ reloadPage: vi.fn(), replacePage: vi.fn() }))
 
@@ -98,6 +98,18 @@ async function openOfficeMenu() {
 }
 
 describe('office menu', () => {
+  it.each([
+    ['a member of two offices', { ...SESSION, roles: ['operator'] }, TWO_OFFICES, true],
+    ['an operator with one office', { ...SESSION, roles: ['operator'], user: { ...SESSION.user, platform_operator: true } }, [TWO_OFFICES[0]], true],
+    ['a member of one office who configures it', SESSION, [TWO_OFFICES[0]], false],
+  ])('links to all the offices for %s only when they have several or operate the platform', async (_who, session, tenants, shown) => {
+    stubServer(session, 204, tenants)
+    renderApp()
+    await openOfficeMenu()
+    const link = screen.queryByRole('menuitem', { name: 'Ver todos os escritórios' })
+    expect(link?.getAttribute('href') ?? null).toBe(shown ? '/offices' : null)
+  })
+
   it('offers an administrator with one office only the office\'s settings', async () => {
     stubServer(SESSION, 204, [TWO_OFFICES[0]])
     renderApp()
@@ -143,13 +155,13 @@ describe('development administrator sign-in', () => {
     expect(screen.queryByRole('heading', { name: 'Conta de administrador (desenvolvimento)' })).toBeNull()
   })
 
-  it('signs in with the e-mail and password and reloads the page', async () => {
+  it('signs in with the e-mail and password and opens the offices', async () => {
     const fetchMock = stubServer(null, 204, [], 200, 204)
     renderApp()
     fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'admin@andar42.local' } })
     fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'a-long-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }))
-    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(replacePage).toHaveBeenCalledWith('/offices'))
     const [, init] = fetchMock.mock.calls.find(([path, request]) => path === '/api/v1/auth/local' && request?.method === 'POST')!
     expect(JSON.parse(init!.body as string)).toEqual({ email: 'admin@andar42.local', password: 'a-long-password' })
   })

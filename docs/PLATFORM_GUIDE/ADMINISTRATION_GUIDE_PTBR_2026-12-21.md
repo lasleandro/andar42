@@ -29,6 +29,12 @@ escritório inteiro; os outros papéis valem para um projeto, ou só para uma ca
 
 Quem não tem papel nenhum entra no Andar 42, mas não vê dados de nenhum projeto.
 
+Quem participa de mais de um escritório cai, depois de entrar, na tela **Escritórios**, que lista cada um com os
+papéis da pessoa nele; **Abrir** leva à página inicial do escritório escolhido. A mesma tela abre pelo nome do
+escritório, no topo da página, em **Ver todos os escritórios**. Como os papéis valem só no seu escritório, a página
+inicial pode mostrar cartões diferentes em cada um: por exemplo, **Configuração do escritório** só aparece onde a
+pessoa é administradora do escritório ou gestora de configuração.
+
 **O gestor de configuração** é para quem cuida da instalação, em geral a TI do escritório. Ele não vê casos, tarefas,
 minutas, prazos nem o escritório. Na saúde do projeto, vê os problemas sem o código dos casos, e na trilha, só o que
 diz respeito à configuração. Ele dá aos colegas os papéis dos projetos, mas não pode dar o papel de administrador,

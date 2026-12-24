@@ -20,7 +20,8 @@ export default function AppHeader({ title }: { title: string }) {
       <a href="/" className="flex flex-none items-center gap-2 text-lg font-extrabold text-accent">
         <ArchLogo />{message(locale, 'shared.product.name')}
       </a>
-      {session ? <span className="flex-none text-sm text-ink-muted"><OfficeMenu currentName={session.tenant.display_name} roles={session.roles} /></span>
+      {session ? <span className="flex-none text-sm text-ink-muted"><OfficeMenu currentName={session.tenant.display_name} roles={session.roles}
+        operator={Boolean(session.user.platform_operator)} /></span>
         : <span className="text-sm font-semibold text-ink-muted">{title}</span>}
       {session && seesWork(session.roles) && <div className="flex flex-1 justify-center"><CaseSearch /></div>}
       <div className="ml-auto flex items-center gap-1">{session && seesWork(session.roles) && <InboxButton />}<SessionMenu /></div>

@@ -21,13 +21,14 @@ from ..core import crypto
 from ..core.access import Principal, get_principal, load_principal, public
 from ..core.database import get_db
 from ..error_responses import api_error
-from ..models import Tenant, TenantMembership, User
+from ..models import Tenant, User
 from ..services import avatars, google_signin, platform_admin, sessions
 from ..services.audit import record_event
 from ..services.csrf import require_csrf_header
 from ..services.identity import SignInRefused, record_refusal, sign_in_with_google
 from ..services.rate_limit import check_rate_limit
 from ..services.request_context import resolve_client_address
+from ..services.tenant_choices import lands_on_selection, tenant_choices
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +53,11 @@ def _limit(request: Request, buckets: dict, max_requests: int) -> None:
 RETURN_TO = re.compile(r"^/oauth/consent\?request_id=[0-9a-f]{32}$")
 
 
-def _back_to_app(reason: str | None = None, return_to: str | None = None) -> RedirectResponse:
+def _back_to_app(reason: str | None = None, return_to: str | None = None, offices: bool = False) -> RedirectResponse:
+    """`offices`: open the tenant selection page (roadmap TS1) rather than the home page, unless `return_to` names a
+    page to come back to."""
     base = get_settings().frontend_url.rstrip("/")
-    page = return_to if return_to and RETURN_TO.fullmatch(return_to) else "/"
+    page = return_to if return_to and RETURN_TO.fullmatch(return_to) else ("/offices" if offices else "/")
     return RedirectResponse(f"{base}{page}" if reason is None else f"{base}/?signin={reason}",
                             status_code=status.HTTP_303_SEE_OTHER)
 
@@ -98,7 +101,8 @@ def google_callback(request: Request, code: str | None = None, state: str | None
         record_refusal(db, refusal)
         db.commit()
         return _without_flow(_back_to_app(refusal.reason))
-    response = _without_flow(_back_to_app(return_to=flow.get("return_to")))
+    offices = lands_on_selection(db, signed_in.user_id)
+    response = _without_flow(_back_to_app(return_to=flow.get("return_to"), offices=offices))
     sessions.set_session_cookies(response, signed_in.user_id, signed_in.tenant_id, signed_in.session_version)
     return response
 
@@ -182,15 +186,9 @@ def current_session(principal: Principal = Depends(get_principal), db: Session =
 
 @router.get("/tenants")
 def my_tenants(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    """The tenants this person can switch to (their active memberships), the current one marked. A person has few;
-    the list is capped all the same."""
-    rows = (db.query(Tenant.id, Tenant.display_name)
-            .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
-            .filter(TenantMembership.user_id == principal.user_id, TenantMembership.status == "active",
-                    Tenant.status == "active")
-            .order_by(Tenant.display_name, Tenant.id).limit(MAX_TENANTS_LISTED))
-    return {"data": [{"id": tenant_id, "display_name": name, "current": tenant_id == principal.tenant_id}
-                     for tenant_id, name in rows]}
+    """The tenants this person can switch to (their active memberships), the current one marked, with their roles in
+    each (roadmap TS0). A person has few; the list is capped all the same."""
+    return {"data": tenant_choices(db, principal.user_id, principal.tenant_id, MAX_TENANTS_LISTED)}
 
 
 class TenantSwitch(BaseModel):

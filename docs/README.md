@@ -80,6 +80,12 @@ of role, platform roles held by the person and office roles held through a membe
 the platform role in the console. It adds each office's lists of professions and seniorities, and a profile for every
 member and agent that only describes and never authorizes. It also makes the Painel a view of the office.
 
+The [tenant selection screen roadmap](FINISHED_ROADMAPS/ROADMAP_TENANT_SELECTION_SCREEN_2026-12-23.md) builds on that split. A
+page "Escritórios", shown after sign-in to anyone with several offices and to every operator, lists the offices the
+person belongs to with their roles in each, which explains why the start page shows different cards from office to
+office. For operators it also lists the other offices with the console's actions only, so being a platform operator
+still opens no office's data. It is built.
+
 The [office manager reports roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_MANAGER_REPORTS_2026-12-22.md) gives the person who
 runs the office the numbers over a period that the live views do not: deadlines met, time to triage, where cases
 wait, open load by age, rework, and each team member's work. Each indicator is defined once in a catalogue owned by

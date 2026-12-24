@@ -3,7 +3,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { KeyRound, LogIn } from 'lucide-react'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { reloadPage } from '../services/navigation'
+import { replacePage } from '../services/navigation'
 import { getSession, localSignIn, localSignInAvailable } from '../services/session'
 import { Field } from '../ui/controls'
 import { Input } from '../components/ui/input'
@@ -27,7 +27,8 @@ export default function LocalSignInCard() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (await localSignIn(email, password)) reloadPage()
+    // The development administrator is a platform operator, who starts on the offices (roadmap TS1).
+    if (await localSignIn(email, password)) replacePage('/offices')
     else setFailed(true)
   }
 

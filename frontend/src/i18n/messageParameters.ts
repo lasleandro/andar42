@@ -4,6 +4,10 @@ export type MessageValue = string | number
 export type MessageParameters = {
   "home.status.reason.unknown": { "code": MessageValue }
   "auth.tenant.goTo": { "office": MessageValue }
+  "offices.openOf": { "office": MessageValue }
+  "offices.administerOf": { "office": MessageValue }
+  "offices.confirmSuspend": { "office": MessageValue }
+  "offices.confirmResume": { "office": MessageValue }
   "admin.members.access": { "email": MessageValue }
   "admin.members.removeGrant": { "role": MessageValue }
   "admin.members.addGrantTo": { "email": MessageValue }
@@ -296,6 +300,10 @@ export const messageParameterNames = {
   "panel.office.run.suspended": ["run"],
   "panel.office.handoff": ["from", "to"],
   "auth.tenant.goTo": ["office"],
+  "offices.openOf": ["office"],
+  "offices.administerOf": ["office"],
+  "offices.confirmSuspend": ["office"],
+  "offices.confirmResume": ["office"],
   "panel.health.problems": ["count"],
   "panel.health.run": ["run"],
   "panel.health.alert": ["code"],

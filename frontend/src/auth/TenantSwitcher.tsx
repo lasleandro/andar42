@@ -1,13 +1,14 @@
 import { Button } from '../components/ui/button'
 import { useEffect, useState } from 'react'
-import { Building2, ChevronDown, Settings } from 'lucide-react'
+import { Building2, ChevronDown, LayoutGrid, Settings } from 'lucide-react'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { reloadPage } from '../services/navigation'
+import { reloadPage, replacePage } from '../services/navigation'
+import { followLink } from '../services/router'
 import { listTenants, switchTenant, type TenantChoice } from '../services/session'
 import { useToast } from '../ui/ToastContext'
 import { configures } from './roles'
@@ -23,15 +24,17 @@ export function useTenants(): TenantChoice[] {
   return tenants
 }
 
-/** Move the session to another office and reload the page; a toast when the switch is refused. */
-export function useTenantSwitch(): { switching: boolean; switchTo: (tenantId: number) => Promise<void> } {
+/** Move the session to another office and reload the page, or open `landing` in its place; a toast when the switch
+ * is refused. */
+export function useTenantSwitch(): { switching: boolean; switchTo: (tenantId: number, landing?: string) => Promise<void> } {
   const toast = useToast()
   const [switching, setSwitching] = useState(false)
 
-  async function switchTo(tenantId: number) {
+  async function switchTo(tenantId: number, landing?: string) {
     setSwitching(true)
     if (await switchTenant(tenantId)) {
-      reloadPage()
+      if (landing) replacePage(landing)
+      else reloadPage()
       return
     }
     setSwitching(false)
@@ -41,16 +44,18 @@ export function useTenantSwitch(): { switching: boolean; switchTo: (tenantId: nu
   return { switching, switchTo }
 }
 
-/** The office's menu, on its name in the header: the person's other offices, to switch to one (the page reloads), and
- * the office's settings for those who configure it. Only the name when there is neither. */
-export default function OfficeMenu({ currentName, roles }: { currentName: string; roles: string[] }) {
+/** The office's menu, on its name in the header: the person's other offices, to switch to one (the page reloads), the
+ * page with all of them (roadmap TS4) for those with several or who operate the platform, and the office's settings
+ * for those who configure it. Only the name when there is none of these. */
+export default function OfficeMenu({ currentName, roles, operator = false }: { currentName: string; roles: string[]; operator?: boolean }) {
   const { locale } = useLocale()
   const tenants = useTenants()
   const { switching, switchTo } = useTenantSwitch()
   const switches = tenants.length > 1
+  const offices = switches || operator
   const settings = configures(roles)
 
-  if (!switches && !settings) return <strong>{currentName}</strong>
+  if (!offices && !settings) return <strong>{currentName}</strong>
   const current = tenants.find(tenant => tenant.current)
   return <DropdownMenu>
     <DropdownMenuTrigger disabled={switching}
@@ -66,7 +71,10 @@ export default function OfficeMenu({ currentName, roles }: { currentName: string
           {tenants.map(tenant => <DropdownMenuRadioItem key={tenant.id} value={String(tenant.id)}>{tenant.display_name}</DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
       </>}
-      {switches && settings && <DropdownMenuSeparator />}
+      {offices && <DropdownMenuItem asChild>
+        <a href="/offices" onClick={followLink}><LayoutGrid size={16} aria-hidden="true" />{message(locale, 'offices.seeAll')}</a>
+      </DropdownMenuItem>}
+      {offices && settings && <DropdownMenuSeparator />}
       {settings && <DropdownMenuItem asChild>
         <a href="/settings"><Settings size={16} aria-hidden="true" />{message(locale, 'admin.nav')}</a>
       </DropdownMenuItem>}

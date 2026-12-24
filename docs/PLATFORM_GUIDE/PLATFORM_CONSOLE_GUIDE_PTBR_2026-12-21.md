@@ -29,6 +29,25 @@ encontradas.
 
 No ambiente de desenvolvimento, o administrador de desenvolvimento (do `.env`) é operador.
 
+## A tela Escritórios
+
+Depois de entrar, o operador cai na tela **Escritórios** (`/offices`). Ela também abre pelo nome do escritório, no
+topo da página, em **Ver todos os escritórios**. A tela tem duas listas:
+
+- **Meus escritórios**: os escritórios em que você é membro, cada um com os seus papéis nele. **Abrir** leva à página
+  inicial daquele escritório. Os papéis explicam por que a página inicial ("Por onde você quer começar?") muda de
+  um escritório para outro: o cartão **Configuração do escritório** só aparece onde você é administrador do
+  escritório ou gestor de configuração, e o cartão **Configuração da plataforma** aparece em todos, porque o papel
+  de operador é seu, não do escritório.
+- **Outros escritórios**: os escritórios ativos ou suspensos em que você não é membro. Eles não têm **Abrir**:
+  ser operador não dá acesso aos dados de um escritório. O menu **Administrar** de cada um faz o que o console já
+  faz sem esses dados: **Suspender** ou **Reativar** (com confirmação), **Instalações** (abre a aba já nesse
+  escritório) e **Modelos**. Os escritórios encerrados não aparecem.
+
+Os escritórios em que você é membro também têm o menu **Administrar**, ao lado de **Abrir**, sem **Suspender** no
+escritório em que você está. Para trabalhar dentro de um escritório a pedido do cliente, peça ao administrador dele
+um convite: com ele, o escritório passa para **Meus escritórios**, com os papéis que o administrador der.
+
 ## Criar um escritório
 
 Na aba **Escritórios**, em **Novo escritório**, informe o nome, a chave (letras minúsculas, números e hífen), o domínio do Google Workspace do

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import SettingsPage from './admin/SettingsPage'
 import AppShell from './AppShell'
 import StartPage from './home/StartPage'
+import OfficesPage from './home/OfficesPage'
 import { SessionProvider } from './auth/SessionContext'
 import { InboxProvider } from './inbox/InboxContext'
 import { WordsProvider } from './words/WordsContext'
@@ -70,6 +71,9 @@ function Page() {
   }
   if (path === '/avatar/credits') {
     return <AppShell title={message(locale, 'avatar.credits.title')}><CreditsPage /></AppShell>
+  }
+  if (path === '/offices') {
+    return <AppShell title={message(locale, 'offices.title')}><OfficesPage /></AppShell>
   }
   if (path === '/platform') {
     return <AppShell title={message(locale, 'admin.platform.title')}><PlatformPage /></AppShell>

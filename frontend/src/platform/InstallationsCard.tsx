@@ -33,7 +33,11 @@ const later = (template: StoredTemplate | undefined, version: string | undefined
 export default function InstallationsCard({ tenants }: { tenants: PlatformTenant[] }) {
   const { locale } = useLocale()
   const toast = useToast()
-  const [tenantId, setTenantId] = useState(tenants[0]?.id ?? 0)
+  // The Escritórios page opens this tab on one tenant (`?tenant=`, roadmap TS3); otherwise the first.
+  const [tenantId, setTenantId] = useState(() => {
+    const asked = Number(new URLSearchParams(window.location.search).get('tenant'))
+    return tenants.some(t => t.id === asked) ? asked : tenants[0]?.id ?? 0
+  })
   const [projects, setProjects] = useState<Project[] | 'failed'>([])
   const [templates, setTemplates] = useState<StoredTemplate[]>([])
   const [form, setForm] = useState(EMPTY)

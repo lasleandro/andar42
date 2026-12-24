@@ -1,5 +1,5 @@
 import type { Avatar } from '../avatars/sprites'
-import { apiFetch } from './api'
+import { apiFetch, readData } from './api'
 
 export type Session = {
   user: { id: number; email: string; avatar?: Avatar; platform_operator?: boolean }
@@ -37,7 +37,11 @@ export async function signOut(): Promise<boolean> {
   }
 }
 
-export type TenantChoice = { id: number; display_name: string; current: boolean }
+/** An office of this person, with their roles in it (roadmap TS0). */
+export type TenantChoice = { id: number; display_name: string; current: boolean; roles: string[] }
+
+/** The offices this person can work in; fails when the list cannot be read (the Escritórios page says so). */
+export const readTenants = () => readData<TenantChoice[]>('/api/v1/auth/tenants')
 
 /** The offices this person can work in. Empty when the list cannot be read. */
 export async function listTenants(): Promise<TenantChoice[]> {

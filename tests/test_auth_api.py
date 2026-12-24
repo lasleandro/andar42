@@ -17,9 +17,10 @@ from backend.app import main
 from backend.app.api import auth
 from backend.app.config import Settings
 from backend.app.core.access import Principal, get_principal
-from backend.app.core.database import get_db, set_tenant_context
+from backend.app.core.database import get_db, set_tenant_context, set_user_context
 from backend.app.models import AuditEvent, Project, Tenant, User, UserInvitation
 from backend.app.services import google_signin, sessions
+from backend.app.services.tenant_choices import tenant_choices
 
 pytestmark = pytest.mark.postgres
 
@@ -192,3 +193,38 @@ def test_auth_switch_to_a_tenant_without_membership_or_csrf_is_refused(client, f
                            headers=_csrf(client) if with_csrf else {})
     assert response.status_code == 403 and response.json()["detail"]["code"] == code
     assert client.get("/api/v1/auth/session").json()["tenant"]["id"] == home.id
+
+
+def test_auth_tenants_lists_the_roles_of_each_membership_and_keeps_the_session_tenant(client, fake_google, pg_engine):
+    home = _tenant(pg_engine, invite="ana", grants=[{"role": "tenant_admin"}], project="Home project")
+    other = _tenant(pg_engine, invite=f"ana@{home.google_hosted_domain}", project="Other project")
+    _sign_in(client, fake_google, home.google_hosted_domain)
+    rows = client.get("/api/v1/auth/tenants").json()["data"]
+    assert {row["id"]: row["roles"] for row in rows} == {home.id: ["tenant_admin"], other.id: []}
+    user_id = client.get("/api/v1/auth/session").json()["user"]["id"]
+    with sessionmaker(bind=pg_engine)() as db:  # the request's tenant is bound again after the other tenants are read
+        set_user_context(db, user_id)
+        set_tenant_context(db, home.id)
+        tenant_choices(db, user_id, home.id, limit=10)
+        assert list(db.scalars(select(Project.name))) == ["Home project"]
+
+
+@pytest.mark.parametrize("offices, operator, page", [(2, False, "/offices"), (1, True, "/offices"), (1, False, "/")],
+                         ids=["two-offices", "operator", "one-office"])
+def test_auth_sign_in_lands_on_the_offices_for_operators_and_members_of_several(client, fake_google, pg_engine, offices,
+                                                                                operator, page):
+    home = _tenant(pg_engine, invite="ana")
+    if offices == 2:
+        _tenant(pg_engine, invite=f"ana@{home.google_hosted_domain}")
+    _sign_in(client, fake_google, home.google_hosted_domain)
+    with sessionmaker(bind=pg_engine)() as db:
+        user = db.scalars(select(User).where(User.email == f"ana@{home.google_hosted_domain}")).one()
+        user.platform_operator = operator
+        db.commit()
+    client.cookies.clear()
+    assert _sign_in(client, fake_google, home.google_hosted_domain).headers["location"] == f"http://app.test{page}"
+
+
+def test_auth_consent_page_to_return_to_wins_over_the_offices(auth_settings):
+    asked = "/oauth/consent?request_id=" + "a" * 32
+    assert auth._back_to_app(return_to=asked, offices=True).headers["location"] == f"http://app.test{asked}"

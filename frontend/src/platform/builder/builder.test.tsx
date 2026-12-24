@@ -120,6 +120,12 @@ describe('installations in a tenant (WB4)', () => {
       body: { tenant_name: 'Escritório Modelo', notes: null, version: '2' }, ifMatch: undefined }]))
   })
 
+  it('starts on the tenant named in the address, as the offices page opens it', async () => {
+    stubServer()
+    renderAt('/platform?tab=installations&tenant=3')
+    expect(((await screen.findByLabelText('Cliente')) as HTMLSelectElement).value).toBe('3')
+  })
+
   it('installs a published version as a new project', async () => {
     const calls = stubServer()
     renderAt('/platform?tab=installations')
