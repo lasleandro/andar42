@@ -5,6 +5,7 @@ import App from '../App'
 import { LocaleProvider } from '../locale'
 import { ToastProvider } from '../ui/ToastContext'
 import { REFRESH_MS } from './PanelPage'
+import { FOUNDER_WORDS } from '../test/words'
 
 const SESSION = { user: { id: 1, email: 'bia@escritorio.test' }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles: [] }
 const ENTRY = { id: 9, source: 'sheet', sender: null, subject: 'L1', received_at: '2026-12-21T12:00:00+00:00', status: 'started',
@@ -86,6 +87,7 @@ function stubServer(writes: Record<string, () => Response> & { queue?: () => Res
     if (path in reads) return json(200, { data: reads[path] })
     if (path === '/api/v1/auth/session') return json(200, SESSION)
     if (path === '/api/v1/auth/tenants') return json(200, { data: [] })
+    if (path.startsWith('/api/v1/words?')) return json(200, { data: FOUNDER_WORDS })
     if (path === '/api/v1/tasks/queue') return json(200, { data: queue, next: null })
     if (path === '/api/v1/tasks/40') return json(200, { data: detail })
     if (path === '/api/v1/tasks/41') return json(200, { data: CONFIRM })

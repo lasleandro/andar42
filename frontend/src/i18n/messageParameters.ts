@@ -10,9 +10,59 @@ export type MessageParameters = {
   "admin.invitations.revokeOf": { "email": MessageValue }
   "admin.invitations.validUntil": { "date": MessageValue }
   "admin.projects.newCarteiraIn": { "project": MessageValue }
-  "admin.desks.name": { "desk": MessageValue }
-  "admin.desks.template": { "name": MessageValue }
-  "admin.desks.save": { "desk": MessageValue }
+  "admin.projects.version": { "version": MessageValue }
+  "admin.projects.missing": { "kinds": MessageValue }
+  "admin.builder.canvas": { "flow": MessageValue }
+  "admin.builder.problems": { "count": MessageValue }
+  "admin.builder.inspector": { "node": MessageValue }
+  "admin.builder.removeCondition": { "n": MessageValue }
+  "admin.builder.field.ref": { "n": MessageValue }
+  "admin.builder.runStatus": { "status": MessageValue; "outcome": MessageValue }
+  "admin.builder.filesChanged": { "files": MessageValue }
+  "admin.builder.refused": { "details": MessageValue }
+  "admin.builder.published": { "version": MessageValue }
+  "admin.builder.draftOf": { "version": MessageValue }
+  "admin.builder.revision": { "revision": MessageValue }
+  "admin.builder.addingAfter": { "node": MessageValue; "exit": MessageValue }
+  "admin.builder.exitGoesTo": { "exit": MessageValue }
+  "admin.builder.addAfterExit": { "exit": MessageValue }
+  "admin.builder.insertOn": { "exit": MessageValue }
+  "admin.builder.removeLink": { "exit": MessageValue }
+  "admin.builder.form.removeOf": { "name": MessageValue }
+  "admin.builder.form.knownRoles": { "roles": MessageValue }
+  "admin.builder.form.transitionsFrom": { "state": MessageValue }
+  "admin.builder.form.sample": { "phrase": MessageValue }
+  "admin.builder.form.missingWords": { "keys": MessageValue }
+  "admin.builder.form.flowWords": { "flow": MessageValue }
+  "admin.builder.form.typeWords": { "type": MessageValue }
+  "admin.builder.form.removeRow": { "n": MessageValue }
+  "panel.draft.save": { "noun": MessageValue }
+  "panel.event.draft.prepared": { "noun": MessageValue }
+  "panel.event.draft.written": { "noun": MessageValue }
+  "panel.event.draft.linked": { "noun": MessageValue }
+  "panel.case.noDraft": { "noun": MessageValue }
+  "admin.builder.removedNodes": { "nodes": MessageValue }
+  "admin.builder.changeCounts": { "added": MessageValue; "removed": MessageValue; "changed": MessageValue; "routes": MessageValue; "words": MessageValue }
+  "admin.builder.tasksHint": { "tasks": MessageValue }
+  "admin.builder.settings.missingFor": { "steps": MessageValue }
+  "admin.builder.settings.readBy": { "steps": MessageValue }
+  "admin.builder.settings.identity": { "key": MessageValue; "version": MessageValue }
+  "admin.builder.settings.addSection": { "section": MessageValue }
+  "admin.templates.draft": { "version": MessageValue }
+  "admin.templates.openDraft": { "version": MessageValue }
+  "admin.templates.newDraft": { "version": MessageValue }
+  "admin.templates.onlyFor": { "name": MessageValue }
+  "admin.installations.upgradeTo": { "version": MessageValue }
+  "admin.installations.withdrawOf": { "name": MessageValue }
+  "admin.installations.typeTenant": { "name": MessageValue }
+  "admin.installations.confirm.install": { "template": MessageValue; "version": MessageValue; "name": MessageValue }
+  "admin.installations.confirm.upgrade": { "name": MessageValue; "version": MessageValue }
+  "admin.installations.confirm.undo": { "name": MessageValue }
+  "admin.installations.confirm.withdraw": { "name": MessageValue }
+  "admin.labels.field": { "word": MessageValue }
+  "admin.labels.reset": { "word": MessageValue }
+  "admin.labels.preview.decided": { "term": MessageValue }
+  "admin.labels.preview.tasks": { "name": MessageValue }
   "panel.queue.due": { "date": MessageValue }
   "panel.list.capped": { "count": MessageValue }
   "panel.board.shown": { "shown": MessageValue; "total": MessageValue }
@@ -173,9 +223,59 @@ export const messageParameterNames = {
   "admin.invitations.revokeOf": ["email"],
   "admin.invitations.validUntil": ["date"],
   "admin.projects.newCarteiraIn": ["project"],
-  "admin.desks.name": ["desk"],
-  "admin.desks.template": ["name"],
-  "admin.desks.save": ["desk"],
+  "admin.projects.version": ["version"],
+  "admin.projects.missing": ["kinds"],
+  "admin.builder.canvas": ["flow"],
+  "admin.builder.settings.missingFor": ["steps"],
+  "admin.builder.settings.readBy": ["steps"],
+  "admin.builder.settings.identity": ["key", "version"],
+  "admin.builder.settings.addSection": ["section"],
+  "admin.builder.problems": ["count"],
+  "admin.builder.inspector": ["node"],
+  "admin.builder.removeCondition": ["n"],
+  "admin.builder.field.ref": ["n"],
+  "admin.builder.runStatus": ["status", "outcome"],
+  "admin.builder.filesChanged": ["files"],
+  "admin.builder.refused": ["details"],
+  "admin.builder.published": ["version"],
+  "admin.builder.draftOf": ["version"],
+  "admin.builder.revision": ["revision"],
+  "admin.builder.addingAfter": ["node", "exit"],
+  "admin.builder.exitGoesTo": ["exit"],
+  "admin.builder.addAfterExit": ["exit"],
+  "admin.builder.insertOn": ["exit"],
+  "admin.builder.removeLink": ["exit"],
+  "admin.builder.form.removeOf": ["name"],
+  "admin.builder.form.knownRoles": ["roles"],
+  "admin.builder.form.transitionsFrom": ["state"],
+  "admin.builder.form.sample": ["phrase"],
+  "admin.builder.form.missingWords": ["keys"],
+  "admin.builder.form.flowWords": ["flow"],
+  "admin.builder.form.typeWords": ["type"],
+  "admin.builder.form.removeRow": ["n"],
+  "panel.draft.save": ["noun"],
+  "panel.event.draft.prepared": ["noun"],
+  "panel.event.draft.written": ["noun"],
+  "panel.event.draft.linked": ["noun"],
+  "panel.case.noDraft": ["noun"],
+  "admin.builder.removedNodes": ["nodes"],
+  "admin.builder.changeCounts": ["added", "removed", "changed", "routes", "words"],
+  "admin.builder.tasksHint": ["tasks"],
+  "admin.templates.draft": ["version"],
+  "admin.templates.openDraft": ["version"],
+  "admin.templates.newDraft": ["version"],
+  "admin.templates.onlyFor": ["name"],
+  "admin.installations.upgradeTo": ["version"],
+  "admin.installations.withdrawOf": ["name"],
+  "admin.installations.typeTenant": ["name"],
+  "admin.installations.confirm.install": ["template", "version", "name"],
+  "admin.installations.confirm.upgrade": ["name", "version"],
+  "admin.installations.confirm.undo": ["name"],
+  "admin.installations.confirm.withdraw": ["name"],
+  "admin.labels.field": ["word"],
+  "admin.labels.reset": ["word"],
+  "admin.labels.preview.decided": ["term"],
+  "admin.labels.preview.tasks": ["name"],
   "panel.queue.due": ["date"],
   "panel.list.capped": ["count"],
   "panel.board.shown": ["shown", "total"],

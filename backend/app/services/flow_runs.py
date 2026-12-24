@@ -19,9 +19,10 @@ from ..core.crypto.tokens import content_digest
 from ..flows.definition import DefinitionError, FlowDefinition, parse_definition
 from ..flows.registry import project_catalog, project_connections
 from ..flows.validator import Problem, validate
-from ..models import Carteira, Entry, FlowRun, FlowVersion, FlowWakeup, Project
+from ..models import Carteira, Entry, FlowEffect, FlowRun, FlowTask, FlowVersion, FlowWakeup, NodeActivation, Project
 from .audit import record_event
 from .event_vocabulary import ontology_problems, problems as vocabulary_problems
+from .templates import template_ref
 
 
 class FlowRefused(Exception):
@@ -49,10 +50,10 @@ def publish(db: Session, principal: Principal, project_id: int, text: str) -> Fl
     project = db.get(Project, project_id)
     # The template's words for the flow's events must name what the flow has (roadmap EV0 step 3).
     problems += [{"rule": "vocabulary", "node": None, "detail": detail}
-                 for detail in vocabulary_problems(project.template_key if project else None, definition, catalog.capabilities)]
+                 for detail in vocabulary_problems(template_ref(project), definition, catalog.capabilities)]
     # And the words of the template's declared types (roadmap ON0 step 4).
     problems += [{"rule": "vocabulary", "node": None, "detail": detail}
-                 for detail in ontology_problems(project.template_key if project else None)]
+                 for detail in ontology_problems(template_ref(project))]
     if problems:
         raise FlowRefused(error_codes.FLOW_INVALID, problems)
     latest = db.query(func.max(FlowVersion.version)).filter(
@@ -127,3 +128,21 @@ def start_for_entries(db: Session, tenant_id: int, project_id: int, flow_key: st
         open_run(db, tenant_id, None, published, None, {"entry": str(entry.id)}, simulation, f"entry:{entry.id}")
         entry.status = "started"
     return len(entries)
+
+
+def run_body(db: Session, run: FlowRun) -> dict[str, Any]:
+    """A run: its status, its path, its tasks and its effects (intended, for a simulation)."""
+    version = db.get(FlowVersion, run.flow_version_id)
+    path = db.query(NodeActivation).filter(NodeActivation.run_id == run.id).order_by(NodeActivation.id).all()
+    tasks = db.query(FlowTask).filter(FlowTask.run_id == run.id).order_by(FlowTask.id).all()
+    effects = db.query(FlowEffect).filter(FlowEffect.run_id == run.id).order_by(FlowEffect.id).all()
+    return {
+        "id": run.id, "project_id": run.project_id, "carteira_id": run.carteira_id, "flow_version_id": version.id,
+        "flow_key": version.flow_key,
+        "version": version.version, "status": run.status, "outcome": run.outcome, "simulation": run.simulation,
+        "path": [{"node": a.node, "visit": a.visit, "entered_at": a.entered_at.isoformat()} for a in path],
+        "tasks": [{"id": t.id, "node": t.node, "visit": t.visit, "role": t.role, "status": t.status,
+                   "decision": t.decision} for t in tasks],
+        "effects": [{"node": e.node, "visit": e.visit, "capability": e.capability, "status": e.status,
+                     "receipt": e.receipt} for e in effects],
+    }

@@ -1,10 +1,10 @@
-"""Projects from a template, and their carteiras, through the API (roadmap FC2 step 8). Real database."""
+"""A tenant's projects and their carteiras, through the API (roadmap FC2 step 8). The Andar 42 team installs
+templates (roadmap WB4, D-WB1): a tenant administrator lists projects with their version and history, and creates
+carteiras, never projects. Real database."""
 
 import uuid
 
 import pytest
-
-from backend.app.services.templates import TEMPLATES
 
 pytestmark = pytest.mark.postgres
 URL = "/api/v1/projects"
@@ -14,43 +14,35 @@ def _key() -> dict:
     return {"Idempotency-Key": uuid.uuid4().hex}
 
 
-def _create(api_client, headers, project_key="oficios", template_key="oficios"):
-    return api_client.post(URL, json={"template_key": template_key, "project_key": project_key, "name": "Ofícios"},
-                           headers={**headers, **_key()})
+def test_projects_listed_with_their_template_version_and_carteiras(api_client, make_member, add_project):
+    tenant, _, admin = make_member(("tenant_admin",))
+    project = add_project(tenant)
 
-
-def test_projects_created_from_the_template_with_a_carteira_are_listed(api_client, make_member):
-    _, _, admin = make_member(("tenant_admin",))
-    project = _create(api_client, admin).json()["data"]
-    assert (project["template_key"], project["template_version"]) == ("oficios", "1")
-    carteira = api_client.post(f"{URL}/{project['id']}/carteiras", json={"name": "Trabalhista"}, headers={**admin, **_key()})
-    assert carteira.status_code == 201
+    carteira = api_client.post(f"{URL}/{project}/carteiras", json={"name": "Trabalhista"}, headers={**admin, **_key()})
     listed = api_client.get(URL, headers=admin).json()["data"]
-    assert [(row["project_key"], [c["name"] for c in row["carteiras"]]) for row in listed] == [("oficios", ["Trabalhista"])]
+
+    assert carteira.status_code == 201
+    assert [(row["project_key"], row["template_version"], [c["name"] for c in row["carteiras"]]) for row in listed] == [
+        ("oficios", "1", ["Trabalhista"])]
+    assert listed[0]["history"] == [] and listed[0]["template_name"] == "Ofícios e controladoria"
 
 
-@pytest.mark.parametrize("project_key, template_key, status_code", [
-    ("oficios", "oficios", 409),
-    ("outro", "unknown", 400),
-    ("Not A Key", "oficios", 422),
-], ids=["key-taken", "unknown-template", "malformed-key"])
-def test_projects_creation_refusals(api_client, make_member, project_key, template_key, status_code):
-    _, _, admin = make_member(("tenant_admin",))
-    _create(api_client, admin)
-    assert _create(api_client, admin, project_key, template_key).status_code == status_code
+@pytest.mark.parametrize("roles", [("tenant_admin",), ("settings_admin",)])
+def test_projects_creation_from_a_template_is_retired_for_the_tenant(api_client, make_member, roles):
+    _, _, admin = make_member(roles)
+
+    created = api_client.post(URL, json={"template_key": "oficios", "project_key": "oficios", "name": "Ofícios"},
+                              headers={**admin, **_key()})
+
+    assert created.status_code == 403 and created.json()["detail"]["code"] == "ACCESS_DENIED"
 
 
-def test_projects_carteira_on_another_tenants_project_is_not_found(api_client, make_member):
-    _, _, owner = make_member(("tenant_admin",))
+def test_projects_carteira_on_another_tenants_project_is_not_found(api_client, make_member, add_project):
+    owner_tenant, _, _ = make_member(("tenant_admin",))
     _, _, stranger = make_member(("tenant_admin",))
-    project = _create(api_client, owner).json()["data"]
-    response = api_client.post(f"{URL}/{project['id']}/carteiras", json={"name": "Cível"}, headers={**stranger, **_key()})
+    project = add_project(owner_tenant)
+
+    response = api_client.post(f"{URL}/{project}/carteiras", json={"name": "Cível"}, headers={**stranger, **_key()})
+
     assert response.status_code == 404
     assert api_client.get(URL, headers=stranger).json()["data"] == []
-
-
-def test_projects_templates_are_offered_to_administrators_only(api_client, make_member):
-    tenant, _, admin = make_member(("tenant_admin",))
-    _, _, member = make_member((), tenant_id=tenant)
-    assert [t["key"] for t in api_client.get(f"{URL}/templates", headers=admin).json()["data"]] == sorted(TEMPLATES)
-    assert api_client.get(f"{URL}/templates", headers=member).status_code == 403

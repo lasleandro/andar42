@@ -15,13 +15,13 @@ from sqlalchemy.orm import Session
 from ..core.access import Principal
 from ..models import AccessGrant, Case, DeclaredObject, Evidence, Project
 from . import objects
-from .event_vocabulary import attribute_label, link_label, state_label, term_label, type_term
-from .templates import template_ontology
+from .labels import Words
+from .templates import template_ontology, template_ref
 
 
 def visible_types(db: Session, principal: Principal, project: Project) -> set[str]:
     """The declared types whose objects the person may see in the project."""
-    ontology = template_ontology(project.template_key)
+    ontology = template_ontology(template_ref(project))
     if "tenant_admin" in principal.roles:
         return set(ontology.types)
     grants = db.execute(select(AccessGrant.role, AccessGrant.function_key).where(
@@ -41,7 +41,7 @@ def evidence_of(db: Session, ids: list[int]) -> dict[int, dict[str, Any]]:
 def case_objects(db: Session, principal: Principal, case: Case, locale: str, offset: int, limit: int) -> dict:
     """One page of the case's objects, oldest first by type; `next` is the next offset, or None."""
     project = db.get(Project, case.project_id)
-    key = project.template_key
+    words = Words(project, locale)
     shown = visible_types(db, principal, project)
     query = (select(DeclaredObject).where(DeclaredObject.case_id == case.id, DeclaredObject.type_key.in_(shown))
              .order_by(DeclaredObject.type_key, DeclaredObject.id))
@@ -52,17 +52,17 @@ def case_objects(db: Session, principal: Principal, case: Case, locale: str, off
     links: dict[int, list] = {}
     for row in objects.links_of(db, [obj.id for obj in page]):
         links.setdefault(row.from_object_id, []).append(
-            {"key": row.link_key, "label": link_label(key, row.link_key, locale), "to_kind": row.to_kind,
+            {"key": row.link_key, "label": words.link(row.link_key), "to_kind": row.to_kind,
              "to_id": row.to_id})
     data = []
     for obj in page:
         revision = revisions[obj.id]
         data.append({
-            "id": obj.id, "type": obj.type_key, "label": term_label(key, type_term(key, obj.type_key), locale),
+            "id": obj.id, "type": obj.type_key, "label": words.type_label(obj.type_key),
             "identifier": obj.identifier, "state": obj.state,
-            "state_label": state_label(key, obj.type_key, obj.state, locale) if obj.state else None,
+            "state_label": words.state(obj.type_key, obj.state),
             "revision": revision.number, "basis": revision.basis,
-            "attributes": [{"name": name, "label": attribute_label(key, obj.type_key, name, locale), "value": value,
+            "attributes": [{"name": name, "label": words.attribute(obj.type_key, name), "value": value,
                             "evidence": evidence.get((revision.evidence or {}).get(name))}
                            for name, value in revision.attributes.items()],
             "links": links.get(obj.id, []),

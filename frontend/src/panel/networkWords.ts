@@ -38,10 +38,10 @@ export function taskTitle(locale: Locale, tasks: NetworkTask[]) {
   return message(locale, 'panel.network.task.more', { title: titles[0], count: titles.length - 1 })
 }
 
-/** How each decision reads: the template's phrase, else the platform's label of the decision. */
+/** How each decision reads: the template's phrase, else the office's label of the decision. */
 export function decisionWords(locale: Locale, task: NetworkTask) {
   return task.outcomes.map(o => message(locale, 'panel.network.panel.count', {
-    text: o.phrase ?? labelOr(locale, `panel.decision.${o.outcome}`, o.outcome), count: o.count }))
+    text: o.phrase ?? o.label ?? o.outcome, count: o.count }))
 }
 
 /** A step's words: the template's phrase, else the platform's verb. */

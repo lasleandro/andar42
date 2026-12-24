@@ -6,7 +6,9 @@ import { useLocale, type Locale } from '../../localeContext'
 import { message, type MessageKey } from '../../messages'
 import { BANDS, SPLIT, type Answer } from '../../services/indicators'
 import Coverage from './Coverage'
-import { formatDay, formatNumber, functionLabel } from './format'
+import { formatDay, formatNumber } from './format'
+import { functionWord } from '../../words/words'
+import { useWords } from '../../words/WordsContext'
 
 // The four charts of the Indicadores page (roadmap MR2 step 3). Recharts is loaded with this module only, when the
 // page opens. Each chart has its table: shown on request, and always what a screen reader reads.
@@ -85,6 +87,7 @@ export type ChartAnswers = Partial<Record<'opened' | 'completed' | 'deadlines' |
 
 export default function Charts({ answers }: { answers: ChartAnswers }) {
   const { locale } = useLocale()
+  const words = useWords()
   const flow = weekly([answers.opened, answers.completed])
   const met = weekly([answers.deadlines])
   const week = message(locale, 'reports.col.week')
@@ -109,7 +112,7 @@ export default function Charts({ answers }: { answers: ChartAnswers }) {
       notes={answers.wait.coverage} digits={1}
       columns={SPLIT.map(part => ({ key: part, label: message(locale, `reports.split.${part}`), color: colors[part] }))}
       rows={(answers.wait.series ?? []).map(row => ({
-        label: row.key ? functionLabel(locale, String(row.key)) : message(locale, 'reports.split.automated'),
+        label: row.key ? functionWord(locale, words, String(row.key)) : message(locale, 'reports.split.automated'),
         values: row.value.split ?? {} }))} />)
   }
   if (answers.load) {

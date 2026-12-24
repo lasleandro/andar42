@@ -1,7 +1,7 @@
 # Roadmap: The Visual Flow Builder for Platform Operators, and Tenant Labels
 
 **Date:** 2026-12-22
-**Status:** Proposed, nothing built. D-WB1 decided on 2026-12-22; the other defaults in §4 are recommendations waiting for the product lead.
+**Status:** WB0 to WB6 built on 2026-12-22 (see Progress). D-WB1 decided on 2026-12-22; D-WB2 decided on 2026-12-22 by engineering (no forms library, see WB2); the other defaults in §4 were built as written and wait for the product lead's confirmation.
 **Related:** [ontology lego pieces roadmap](../FINISHED_ROADMAPS/ROADMAP_ONTOLOGY_LEGO_PIECES_2026-12-22.md) (object types, typed
 references, generic capabilities, policies and plans: what this builder edits; WB1 needs its ON3), [flow
 layer](../FLOW_LAYER_2026-12-21.md) (definitions, publication rules, versions, simulation, office events),
@@ -314,7 +314,7 @@ one) plus the ontology roadmap's ON7 template, built in the editor instead of by
 | # | Decision | Default | Needed by | Who |
 | --- | --- | --- | --- | --- |
 | D-WB1 | Who puts a template in a tenant's project. | **Decided 2026-12-22: the platform operator** (the Andar 42 team) installs, upgrades and undoes, because the platform's customers are not technical. The operator acts as itself, not as a tenant member; writes only structure; is recorded in the platform's events and the tenant's trail; and every upgrade can be undone (WB4 steps 4 to 6). Tenant administrators no longer install or publish. | WB0, WB4 | Product |
-| D-WB2 | The forms library of the inspector and the review forms. | [react-jsonschema-form](https://github.com/rjsf-team/react-jsonschema-form) · Apache 2.0, more widely used, with our own widgets for references and evidence. The project document left this open with [JSON Forms](https://github.com/eclipsesource/jsonforms) · MIT; decide in a one-day trial on the deadline review form, as it proposed. Shared with ON3 step 4. | WB2 | Engineering |
+| D-WB2 | The forms library of the inspector and the review forms. | [react-jsonschema-form](https://github.com/rjsf-team/react-jsonschema-form) · Apache 2.0, more widely used, with our own widgets for references and evidence. The project document left this open with [JSON Forms](https://github.com/eclipsesource/jsonforms) · MIT; decide in a one-day trial on the deadline review form, as it proposed. Shared with ON3 step 4. **Decided 2026-12-22: no library.** The forms are built from the palette's schemas, closed choices and reach (WB2 in Progress). | WB2 | Engineering |
 | D-WB3 | Visibility of a template built for one company. | `private`, installable only in that tenant. Making it public is an explicit operator action, since it may describe the company's process. | WB0 | Product |
 | D-WB4 | YAML comments after a canvas edit. | Lost: the canvas rewrites the YAML from the definition. Notes about a node go into a `note` field the definition keeps, shown on the canvas. | WB2 | Engineering |
 | D-WB5 | Automatic layout library. | The existing layered layout (`flowLayout.ts`), improved as needed. [dagre](https://github.com/dagrejs/dagre) · MIT if crossings become a problem; elkjs is EPL-2.0 and heavier. | WB2 | Engineering |
@@ -349,4 +349,156 @@ one) plus the ontology roadmap's ON7 template, built in the editor instead of by
 
 ## Progress
 
-**Proposed on 2026-12-22.** Nothing built.
+All phases built on 2026-12-22. Each entry says what was built, where, and how it differs from the phase's text;
+the test files named are the phase's check. Migrations: `a3c5e7f9b1d2` (templates as data) and `b4d6f8a0c2e3` (desk
+names into labels). After them, `python scripts/seed_templates.py` publishes the repository's templates.
+
+- **WB0.** Migration `a3c5e7f9b1d2`: `templates` and `template_versions` under forced row-level security (a platform
+  operator's transaction writes; a tenant's reads only the versions its projects installed), a trigger that refuses
+  the update or deletion of a published version, and `template_bundle(key, version)` for the runtime.
+  `models/templates.py`, `services/template_store.py` (seed, check, writes), `api/templates_admin.py`,
+  `scripts/seed_templates.py` (`--check`, `--record`) and `templates/digests.json`, which locks each published
+  version's files. `services/templates.py` keeps its functions and reads the stored versions. Differences: the bundle
+  holds each file's **text** (YAML), parsed when read, so a version is exactly the folder it came
+  from; a version may also be a **snapshot** (a draft frozen at one revision, for the sandbox, WB4 step 1); anyone but
+  a platform operator gets **404**, not 403, as on every console route; the check also covers the screen words of
+  WB5 (`event_vocabulary.screen_word_problems`). Version 1 of both templates was re-recorded in `digests.json` once,
+  for the words WB5 added, since that file had not left this change. Tests: `test_template_store.py`.
+- **WB1.** `services/template_drafts.py` and `services/builder_catalog.py`, under the same router. Files are saved
+  one at a time with the draft's revision in `If-Match` (409 `TEMPLATE_DRAFT_STALE` with the current revision), as
+  YAML text or as content written back as YAML (D-WB4); the layout is saved apart and changes neither the revision
+  nor the problems. Differences: the problems are a **GET** (`.../drafts/{version}/problems`, they change nothing),
+  with each flow's reach (the values each node may read, with their types) for the reference picker; a save is never
+  refused for breaking a publication rule, only for not being a flow, so a draft can be wrong while it is built.
+  Tests: `test_template_drafts.py` (the 300 ms check on the founder customer's flows included).
+- **WB2.** `frontend/src/platform/builder/`: `TemplateEditorPage.tsx` at `/platform/templates/{key}/{version}`
+  (loaded on demand, since it brings React Flow), `FlowEditor.tsx` (canvas, list and YAML views of one definition, the
+  toolbar outside them: undo, redo, copy, paste, automatic layout), `Palette.tsx` (a card per node type, with its SVG
+  icon, and each capability grouped by its system with its words, dragged onto the canvas or clicked),
+  `NodeInspector.tsx`, `YamlEditor.tsx` (the YAML view with its syntax coloured) and `flowModel.ts` (the edits as
+  functions of the definition: exits, routes, `on_limit` when `max_visits` is set, add, duplicate, remove, rename with
+  every reference retargeted). The inspector sets every field of each node type (with `bind`, `separate_from`,
+  `approval`, the visit limit) and the node's desk and words, which it saves into `office.yaml` and `vocabulary.yaml`.
+  Every change is saved through the server; its problems are drawn on their nodes and listed, and a problem in the
+  list zooms to its node. Publication needs notes and no problem. Difference: D-WB2 was decided against a forms
+  library: the inspector and the part forms are built from the palette, which serves each node type's JSON Schema, the
+  closed choices of the declarations (`grammar`, read from their own loaders) and the reach, because nearly every
+  field needed a widget of its own (a reference from the reach, a role from the flows, a desk in another file).
+  Tests: `flowModel.test.ts`, `overlay.test.ts`, `YamlEditor.test.tsx`, `platform/builder/builder.test.tsx`.
+- **WB3.** `platform/builder/parts/`: `PartEditor.tsx` shows each part as a form, with its YAML beside it, and lists the
+  parts a draft does not have yet, to be written. `OntologyForm.tsx` (types with their attributes, states,
+  transitions and the JSON Schema the palette serves for each; links), `PoliciesForm.tsx` (parameters; each policy
+  from closed choices: what it guards, approvals or the decision it forbids, its condition), `PlanForm.tsx` (triggers,
+  milestones, the one that closes a case), `OfficeForm.tsx` (the desks on their grid, steps dragged onto a desk or
+  picked from its list, agents, stations), `WordsForm.tsx` (terms, the draft's noun, sources, each acting step's term,
+  place and phrase, the decisions' phrases, types, functions, decisions and capabilities, the missing ones first and
+  each phrase with the sentence it makes) and `SamplesForm.tsx` (`samples/objects.yaml`). A form saves the part's
+  content whole; `template.yaml` and the intake samples stay YAML. The check of §WB3 is
+  `test_template_drafts_founder_template_rebuilt_from_an_empty_draft_equals_its_seeded_version`: every part of the
+  founder customer's template saved as content into a new template's empty draft gives no difference after parsing,
+  and the draft is publishable. Tests: `parts/parts.test.tsx`, `test_template_drafts.py`.
+- **WB4.** `services/sandbox.py` (the sandbox tenant of D-WB8, a snapshot per simulation, recording connectors only,
+  the operator seated in every role), `services/template_diff.py` (flows, nodes, routes and words, after parsing),
+  `services/installation.py` and `api/installations.py` (install, upgrade, undo, withdraw, each writing the project,
+  its flow versions and its history, the tenant's trail marked `by: platform`, the platform's events and a message to
+  each of the tenant's administrators). In the editor, a comparison (`overlay.ts`) marks the nodes added and changed
+  and the routes sent elsewhere on the canvas and names the removed ones, and a simulation draws the path its run took
+  and the task waiting a decision. On the console, `TemplatesCard.tsx` (templates, versions, open or start a draft, who
+  may install) and `InstallationsCard.tsx` (a tenant's projects; install, upgrade, undo and withdraw, each confirmed by
+  **typing the tenant's name**, which the server checks again as `tenant_name`). The tenant's projects page shows the
+  version, the status, the missing connections and the history, read-only; tenant administrators no longer create
+  projects from templates nor publish flows. Tests: `test_installation.py`, `builder.test.tsx`, `admin.test.tsx`.
+- **WB5.** `services/labels.py` is the one resolver (`Words`: tenant override, then template, then platform
+  default, per locale), read by events, the actor network, the case plan, object review and view, desks and the MCP
+  tools; a test scans the backend and fails when another module reads the vocabulary. Both templates' vocabularies
+  gained `functions`, `decisions` and `capabilities` (their words for platform capabilities); the platform's defaults
+  for the 27 capabilities are generic. The screens named after a kernel type read its noun from the template
+  (`kernel: {draft: <term>}`, checked by the vocabulary rule), so the draft panel, the case page's tab and the draft
+  events say "Minuta" for the founder customer and "Rascunho" where a template names none. The frontend reads the words
+  from `GET /api/v1/words` (`words/WordsContext.tsx`), and `platformWords.test.ts`, the frontend twin, has an empty
+  allowlist. Differences: 44 keys left each panel catalog, not 36; the words come as **one bundle per tenant** (each
+  project's functions, decisions, capabilities and nouns) instead of beside each task. Tests: `test_labels.py`,
+  `test_template_store.py`, `platformWords.test.ts`, `words/words.test.ts`.
+- **WB6.** `labels.catalog`, `labels.set_labels`, `GET/PUT /api/v1/projects/{id}/labels` (`settings_admin` to read,
+  `settings_write` to change, audited as `project.labels_changed` with each old and new text) and
+  `admin/LabelsPanel.tsx` ("Nomes e rótulos", grouped by kind, with the template's word, a reset and a live preview),
+  which replaces the desk rename. Migration `b4d6f8a0c2e3` moves `desk_names` into `labels`. Differences: overrides
+  are stored as `{key: {locale: text}}`, one text per key and locale, with no separate forms: a key whose template word
+  starts with an article ("o ofício") must keep one ("a notificação"), else the refusal `article`; a desk's name is stored under
+  `"*"`, for every locale, as it was; a refusal answers 400 with the key and the reason. Tests: `test_labels.py`,
+  `test_settings_admin.py`, `admin.test.tsx`.
+
+Checks run on 2026-12-22: the backend suite (940 passed), the frontend suite (250 passed) and `npx tsc -b`;
+`alembic upgrade head` locally (head `b4d6f8a0c2e3`).
+
+### Follow-up on 2026-12-23: the studio
+
+Feedback after the first use: the canvas drew no node, the case plan's lists opened empty on a new template, and the
+console page was one long column. What changed:
+
+- **The canvas drew nothing.** With nodes it controls, React Flow keeps each node hidden until its measured size comes
+  back through `onNodesChange`; the editor kept only positions. It now keeps the sizes too (`FlowEditor.tsx`).
+- **The studio, after n8n's editor** (studied with Node-RED's and Activepieces' as references: full-height canvas,
+  a searchable nodes panel, a "+" on each output and on each connection, a node details view with input, parameters
+  and output). `TemplateEditorPage.tsx` is a full-height frame: a top bar (template, draft state, **Simular**,
+  **Comparar versões**, notes, **Publicar**), the parts on the left, the canvas in the middle and a drawer on the right
+  for the simulation or the comparison. `canvas.tsx` draws a node as a card with its type's icon and colour and its
+  exits listed on its right side, each with its own handle and a "+" (`flowModel.insertAt`: the exit goes to the new
+  step, which goes where the exit went); a connection shows, when pointed at or selected, a "+" and a bin. Draw.io's
+  gestures: drag a connection's end to another step to reconnect it, drop a connection on the empty canvas to open
+  the panel for that exit, Delete, Ctrl+Z/Y/C/V/D, Tab for the panel, Enter for the step, a snapping grid, a minimap,
+  and **Organizar**. The flow reads left to right and opens on its first steps. `Palette.tsx` is the panel (search,
+  steps with a line each, actions by system). `NodeDetails.tsx` opens a step in full: where it comes from and what it
+  may read, the inspector's fields, where each exit goes (a choice per exit, so steps connect without drawing) and
+  what the step gives the next ones. `flowModel.setStart` backs **Começar por aqui**.
+- **Empty lists.** A new template no longer starts empty: `template_store.STARTER_PARTS` gives its first draft one
+  type (`item`, `received` then `done`), an intake flow (`intake`, named by `intake_flow`), a plan that closes the case
+  when the item is done, and their words, so every list of the forms and the canvas has something to offer and the
+  draft is publishable. The first step put in a flow that starts at its end becomes its start, and a new wait gets the
+  first role as its owner (the rule `wait_without_owner`). A draft made before this, or emptied, shows each empty
+  choice disabled with what it lacks (`parts/fields.tsx`), and the case plan a note with **Declarar tipos**, **Criar um
+  fluxo** and, when it has neither types nor flows, **Usar o ponto de partida**: the palette serves the starter parts
+  (`starter`), and the page saves each one after the other, the draft's own sections kept beside the starter's, and
+  names the starter flow as the intake when the settings name none.
+- **The console in tabs**: Escritórios, Modelos, Instalações, Operadores and Trilha (`PlatformPage.tsx`), the open one
+  kept in the address (`?tab=`), where the studio's back arrow returns.
+
+Tests: `flowModel.test.ts` (insert on an exit, start, a wait's owner), `builder.test.tsx` (the "+" on an exit and the
+panel's search, Delete and Ctrl+Z, the step's details connecting an exit, the case plan's note, the first step of a
+starter flow), `platform.test.tsx` (tabs), `test_template_drafts.py` (a new template is publishable, with a type and a
+flow to choose), `builder.test.tsx` (the starting point added from the plan). Checks run on 2026-12-23: the backend
+suite (941 passed), the frontend suite (257 passed) and
+`npx tsc -b`; the studio was driven in the running app (development sign-in, local database): a new template's plan
+offers its type, states and flow, two steps added from the panel and an exit's "+" are saved as `task → timer → end`
+with no problem; the user's own draft made before the starter ("teste") got the starting point from the plan's note
+and its plan offers the type, its states and the flow; the founder customer's template, saved part by part into a test
+template, draws its intake flow (40 steps, 92 connections) and a simulation of it marks its path and the task waiting
+a decision on the canvas.
+
+Found while writing the [workflow studio reference](../WORKFLOW_STUDIO_2026-12-23.md) on 2026-12-23, and fixed:
+
+- **An exit cannot stay open.** A definition requires every exit but a decision's `otherwise` (a task's routes name
+  exactly its decisions, a call's all three, `next` is required), so the server refused, as not a flow, the saves that
+  left one open: a connection's bin, an exit set to "-" in the step's details, new decisions in the inspector, another
+  flow chosen in a subflow, a wait given both a duration and a date. An exit taken away now goes back to the flow's end
+  (`flowModel.setExit`), routes follow a task's decisions (`withDecisions`) and a subflow's outcomes (`callingFlow`),
+  and setting a wait's duration or date clears the other. Tests: `flowModel.test.ts`, `builder.test.tsx`.
+- **The starting point dropped sections.** For a part the draft already had, "Usar o ponto de partida" kept only the
+  sections the starter also has (a vocabulary's `sources` was lost). It now keeps every section of the draft's part.
+  The user's own draft was not affected: the starter was its first edit. Test: `builder.test.tsx`.
+
+Found on 2026-12-23 by checking that the demonstration tenant's template (the founder customer's `oficios`) can be
+rebuilt with the studio's own controls, and closed the same day. Its flow already could; three things could only be
+typed as YAML:
+
+- **The template's settings.** `template.yaml` had no form, and the server checked only its key, version and name,
+  while the runtime reads its other sections directly: a template without `drafting` published and failed when a case
+  reached the draft. Publication now checks each section's shape and that every action a flow uses finds the sections
+  it reads (`services/template_sections.py`, rule `template`; the palette serves each capability's `settings`), and
+  `SettingsForm` edits every section, naming the steps that read it. Tests: `test_template_store.py`,
+  `test_template_drafts.py`, `parts.test.tsx`.
+- **A flow's title and inputs.** No field set them, so a flow made with "Novo fluxo" could not take the entry. The
+  canvas toolbar opens `FlowSettings`. Test: `FlowSettings.test.tsx`.
+- **A step's place per system.** A `where` with one term per system (the founder's `extract`: the case folder in
+  Drive, the office's model) was shown read-only in the words and hidden in the step's details. `fields.Where` edits
+  it in both. Test: `parts.test.tsx`.

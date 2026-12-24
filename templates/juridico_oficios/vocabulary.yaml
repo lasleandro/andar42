@@ -32,6 +32,9 @@ terms:
   modelo_escritorio: {pt-BR: modelo do escritório, en-US: office model}
   envio_resposta: {pt-BR: envio da resposta, en-US: reply sending}
   documento_minuta: {pt-BR: minuta da resposta, en-US: reply draft}
+# `kernel`: the term of a kernel type a screen is named after ("Minuta" on the case page's draft tab).
+kernel:
+  draft: minuta
 sources:
   gmail: email
   sheet: sheet_row
@@ -97,3 +100,31 @@ objects:
 # The milestones of the case plan (`plan.yaml`), as the case page names them.
 milestones:
   respondido: {pt-BR: Respondido, en-US: Answered}
+
+# The names of the functions the flows give tasks to, as the panel and the office show them (roadmap WB5).
+functions:
+  controladoria: {pt-BR: Controladoria, en-US: Controladoria}
+  conflitos: {pt-BR: Conflitos, en-US: Conflicts}
+  redacao: {pt-BR: Redação, en-US: Drafting}
+# The label of each decision a task offers, on its button. A decision without one reads with its key.
+decisions:
+  existing: {pt-BR: Caso existente, en-US: Existing case}
+  new: {pt-BR: Caso novo, en-US: New case}
+  discard: {pt-BR: Descartar, en-US: Discard}
+  cleared: {pt-BR: Sem conflito, en-US: No conflict}
+  blocked: {pt-BR: "Conflito: bloquear", en-US: "Conflict: block"}
+  retry: {pt-BR: Tentar de novo, en-US: Try again}
+  done: {pt-BR: Concluir, en-US: Finish}
+  confirmed: {pt-BR: Confirmar prazos, en-US: Confirm deadlines}
+  ready: {pt-BR: Minuta pronta, en-US: Draft ready}
+  approved: {pt-BR: Aprovar e enviar, en-US: Approve and send}
+  changes: {pt-BR: Pedir ajustes, en-US: Ask for changes}
+  denied: {pt-BR: Não enviar, en-US: Do not send}
+  sent_by_hand: {pt-BR: Foi enviado à mão, en-US: It was sent by hand}
+  not_sent: {pt-BR: Não foi enviado, en-US: It was not sent}
+# What a capability does, in this office's words, over the platform's (`services/labels.py`).
+capabilities:
+  case.extract: {pt-BR: ler o ofício, en-US: read the ofício}
+  draft.prepare: {pt-BR: preparar a minuta, en-US: prepare the draft}
+  draft.write: {pt-BR: escrever a minuta no Docs, en-US: write the draft in Docs}
+  draft.check: {pt-BR: conferir a minuta, en-US: check the draft}

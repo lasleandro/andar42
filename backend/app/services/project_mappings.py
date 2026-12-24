@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from .. import error_codes
 from ..models import Connection, Project, SheetBinding
 from .audit import record_event
-from .templates import template_settings
+from .templates import template_ref, template_settings
 
 DRIVE_ROOT = "drive_root_folder_id"
 SHEET_FIELDS = ("spreadsheet_id", "tab", "key_column", "columns", "release_column", "release_value")
@@ -28,7 +28,7 @@ class MappingsRefused(Exception):
 
 def _template_setting(project: Project) -> str:
     """The project setting that names the answer template: the template says which (`drafting.template_setting`)."""
-    return template_settings(project.template_key)["drafting"]["template_setting"]
+    return template_settings(template_ref(project))["drafting"]["template_setting"]
 
 
 def _sheet(binding: SheetBinding | None) -> dict[str, Any] | None:

@@ -12,8 +12,9 @@ import { EventsRefused, getOfficeProjects, getProjectEvents, getStations, getTea
   type OfficeProject, type Station, type TeamDesk } from '../services/panel'
 import { SIGN_IN_URL } from '../services/session'
 import { EventList } from './EventFeed'
-import { labelOr } from './labels'
 import { numberParam, setParams } from './ViewToggle'
+import { wordOr } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 /** How often the view asks for what is new while the page is visible (roadmap EV4). */
 export const EVENTS_REFRESH_MS = 30_000
@@ -49,11 +50,12 @@ type Feed = { events: OfficeEvent[]; next: number | null } | 'refused' | 'failed
 function Filters({ chosen, team, stations, onChange }:
   { chosen: Chosen; team: TeamDesk[]; stations: Station[]; onChange: (next: Chosen) => void }) {
   const { locale } = useLocale()
+  const words = useWords()
   const people = new Map<number, string>()
   for (const station of stations) for (const member of station.members) if (member.kind === 'person') people.set(member.user_id, member.name)
   const agents = team.filter(desk => desk.agent)
   const roles = stations.flatMap(station => station.roles.map(role => ({ role, label: station.roles.length > 1
-    ? `${station.title} · ${labelOr(locale, `panel.function.${role}`, role)}` : station.title })))
+    ? `${station.title} · ${wordOr(words, 'functions', role)}` : station.title })))
   const any = <option value="">{message(locale, 'panel.events.filter.any')}</option>
   const field = 'flex min-w-40 flex-1 flex-col gap-1 text-xs font-bold text-navy'
   const filtered = Object.entries(chosen).some(([name, value]) => value !== NONE[name as keyof Chosen])

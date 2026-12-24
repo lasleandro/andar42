@@ -5,15 +5,15 @@ import { ROLES, TENANT_WIDE_ROLES, type GrantInput, type Project, type Role } fr
 import { Field } from '../ui/controls'
 import { Input } from '../components/ui/input'
 import { NativeSelect } from '../components/ui/native-select'
-
-const DEFAULT_FUNCTION = 'controladoria'
+import { type OfficeWords } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 export function roleLabel(locale: Locale, role: Role): string {
   const key: `admin.role.${Role}` = `admin.role.${role}`
   return message(locale, key)
 }
 
-/** "Operador · Ofícios / Trabalhista · controladoria": the role and where it applies. */
+/** "Operador · Projeto / Carteira · função": the role and where it applies. */
 export function grantLabel(locale: Locale, grant: GrantInput, projects: Project[]): string {
   const project = projects.find(item => item.id === grant.project_id)
   const carteira = project?.carteiras.find(item => item.id === grant.carteira_id)
@@ -30,11 +30,17 @@ export function errorText(locale: Locale, code: string): string {
 
 export const emptyGrant = (): GrantInput => ({ role: 'tenant_admin', project_id: null, carteira_id: null, function_key: null })
 
-/** The grant after a change of role: only what that role takes is kept (the API's rules). */
-function withRole(grant: GrantInput, role: Role, projects: Project[]): GrantInput {
+/** The functions a project's flows give tasks to, with the office's names (roadmap WB5). */
+const functionsOf = (words: OfficeWords, projectId: number | null) =>
+  Object.entries(projectId === null ? {} : words.projects[String(projectId)]?.functions ?? {})
+
+/** The grant after a change of role: only what that role takes is kept (the API's rules); an operator starts on the
+ * project's first function. */
+function withRole(grant: GrantInput, role: Role, projects: Project[], words: OfficeWords): GrantInput {
   if (TENANT_WIDE_ROLES.includes(role)) return { ...emptyGrant(), role }
-  return { role, project_id: grant.project_id ?? projects[0]?.id ?? null, carteira_id: grant.carteira_id,
-    function_key: role === 'operator' ? grant.function_key ?? DEFAULT_FUNCTION : null }
+  const projectId = grant.project_id ?? projects[0]?.id ?? null
+  return { role, project_id: projectId, carteira_id: grant.carteira_id,
+    function_key: role === 'operator' ? grant.function_key ?? functionsOf(words, projectId)[0]?.[0] ?? null : null }
 }
 
 /** Whether the grant can be sent: every role but the office-wide ones needs a project. */
@@ -43,10 +49,12 @@ export const grantComplete = (grant: GrantInput) =>
 
 export function GrantFields({ value, onChange, projects }: { value: GrantInput; onChange: (grant: GrantInput) => void; projects: Project[] }) {
   const { locale } = useLocale()
+  const words = useWords()
   const project = projects.find(item => item.id === value.project_id)
+  const functions = functionsOf(words, value.project_id)
   return <div className="flex flex-col gap-3">
     <Field label={message(locale, 'admin.grant.role')}>
-      <NativeSelect value={value.role} onChange={event => onChange(withRole(value, event.target.value as Role, projects))}>
+      <NativeSelect value={value.role} onChange={event => onChange(withRole(value, event.target.value as Role, projects, words))}>
         {ROLES.map(role => <option key={role} value={role}>{roleLabel(locale, role)}</option>)}
       </NativeSelect>
     </Field>
@@ -69,8 +77,12 @@ export function GrantFields({ value, onChange, projects }: { value: GrantInput; 
     </>}
     {value.role === 'operator' &&
       <Field label={message(locale, 'admin.grant.function')}>
-        <Input value={value.function_key ?? ''} maxLength={64}
-          onChange={event => onChange({ ...value, function_key: event.target.value.trim() || null })} />
+        {functions.length > 0
+          ? <NativeSelect value={value.function_key ?? ''} onChange={event => onChange({ ...value, function_key: event.target.value || null })}>
+            {functions.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </NativeSelect>
+          : <Input value={value.function_key ?? ''} maxLength={64}
+            onChange={event => onChange({ ...value, function_key: event.target.value.trim() || null })} />}
       </Field>}
   </div>
 }

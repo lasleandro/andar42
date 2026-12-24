@@ -41,12 +41,11 @@ def _once() -> dict:
 
 
 @pytest.fixture
-def office(api_client, make_member):
+def office(api_client, make_member, add_project):
     """An office with a project and a clerk seated at the Controladoria."""
     tenant, _, admin = make_member(("tenant_admin",))
     _, clerk_id, clerk = make_member((), tenant_id=tenant)
-    project = api_client.post("/api/v1/projects", json={"template_key": "oficios", "project_key": "oficios", "name": "Ofícios"},
-                              headers=admin | _once()).json()["data"]["id"]
+    project = add_project(tenant)
     membership = {m["user_id"]: m["id"] for m in api_client.get("/api/v1/members", headers=admin).json()["data"]}[clerk_id]
     assert api_client.post(f"/api/v1/members/{membership}/grants", json={"role": "operator", "function_key": "controladoria",
                            "project_id": project}, headers=admin | _once()).status_code == 201

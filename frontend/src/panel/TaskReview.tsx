@@ -16,6 +16,8 @@ import { TaskMilestones } from './Milestones'
 import { formatDateTime, labelOr, RiskChip, SimulationChip, SourceIcon } from './labels'
 import { Input } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
+import { wordOr } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 /** The decision that says an entry is about a case already open: it needs the case chosen first. */
 const EXISTING = 'existing'
@@ -138,6 +140,7 @@ function Assignee({ task, onTaken }: { task: TaskDetail; onTaken: () => void }) 
 /** A task with the entry it is about, and its decisions. A decision on a task that changed meanwhile reloads it. */
 export default function TaskReview({ taskId, onDecided }: { taskId: number; onDecided: () => void }) {
   const { locale } = useLocale()
+  const words = useWords()
   const toast = useToast()
   const errorText = useErrorText()
   const [task, setTask] = useState<TaskDetail | null | 'failed'>(null)
@@ -196,7 +199,7 @@ export default function TaskReview({ taskId, onDecided }: { taskId: number; onDe
       {needsCase && <p className="text-sm text-ink-muted">{message(locale, 'panel.decide.needsCase')}</p>}
       <div className="flex flex-wrap gap-2">{task.decisions.map(decision =>
         <Button key={decision} type="button" disabled={busy || (decision === EXISTING && needsCase)}
-          onClick={() => void decide(decision)}>{labelOr(locale, `panel.decision.${decision}`, decision)}</Button>)}
+          onClick={() => void decide(decision)}>{wordOr(words, 'decisions', decision)}</Button>)}
       </div>
     </section>}
   </article>

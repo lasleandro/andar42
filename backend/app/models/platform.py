@@ -86,6 +86,9 @@ class Tenant(Base):
     # Create a membership without any access when a person of the domain signs in without an invitation.
     google_jit_enabled = Column(Boolean, nullable=False, default=False, server_default="false")
     configuration = Column(JSON, nullable=False, default=dict)
+    #: The platform's own tenant for simulating template drafts (roadmap WB4, D-WB8): no customer's, left out of the
+    #: console's tenant list.
+    sandbox = Column(Boolean, nullable=False, default=False, server_default="false")
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
     updated_at = Column(DateTime(timezone=True), onupdate=_now)
 

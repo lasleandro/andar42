@@ -7,7 +7,9 @@ import { useLocale, type Locale } from '../../localeContext'
 import { message } from '../../messages'
 import { exportUrl, getItems, type Item, type Question } from '../../services/indicators'
 import { formatDateTime } from '../labels'
-import { formatHours, functionLabel } from './format'
+import { formatHours } from './format'
+import { functionWord } from '../../words/words'
+import { useWords } from '../../words/WordsContext'
 
 /** What one row is worth, by its value's shape: a duration, a met flag, a band or a part of the wait. */
 function valueText(locale: Locale, value: unknown): string {
@@ -33,6 +35,7 @@ export type ItemsRequest = { key: string; title: string; question: Question }
 /** The list behind a number (roadmap MR1 step 4): its total is the number, under the same filters. */
 export default function ItemsDialog({ request, onClose }: { request: ItemsRequest | null; onClose: () => void }) {
   const { locale } = useLocale()
+  const words = useWords()
   const [items, setItems] = useState<Item[]>([])
   const [total, setTotal] = useState<number | null>(null)
   const [next, setNext] = useState<string | null>(null)
@@ -78,7 +81,7 @@ export default function ItemsDialog({ request, onClose }: { request: ItemsReques
                   : message(locale, 'reports.none')}</TableCell>
                 <TableCell>{item.project ?? message(locale, 'reports.none')}</TableCell>
                 <TableCell>{item.carteira ?? message(locale, 'reports.none')}</TableCell>
-                <TableCell>{item.function ? functionLabel(locale, item.function) : message(locale, 'reports.none')}</TableCell>
+                <TableCell>{item.function ? functionWord(locale, words, item.function) : message(locale, 'reports.none')}</TableCell>
                 <TableCell>{item.member_name ?? message(locale, 'reports.none')}</TableCell>
                 <TableCell className="whitespace-nowrap">{item.at ? formatDateTime(locale, item.at) : message(locale, 'reports.none')}</TableCell>
                 <TableCell>{valueText(locale, item.value)}</TableCell>

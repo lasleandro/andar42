@@ -9,7 +9,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from ..models import Connection, FlowVersion, Project
-from ..services.templates import template_ontology, template_policies
+from ..services.templates import template_ontology, template_policies, template_ref
 from .catalog import INTERNAL, MODEL_SYSTEM, WORKSPACE, Capability, Catalog, Touch
 from .definition import FlowDefinition
 from .object_capabilities import OBJECT_CAPABILITIES
@@ -62,5 +62,5 @@ def project_catalog(db: Session, project_id: int, base: Catalog = PRODUCT_CATALO
                        policies=base.policies, seated=base.seated)
     from ..services.stations import seat_roles  # the services import the flow layer
     return Catalog(capabilities=base.capabilities, functions=base.functions, flows=flows,
-                   ontology=template_ontology(project.template_key), policies=template_policies(project.template_key),
+                   ontology=template_ontology(template_ref(project)), policies=template_policies(template_ref(project)),
                    seated=frozenset(seat_roles(project)) or None)

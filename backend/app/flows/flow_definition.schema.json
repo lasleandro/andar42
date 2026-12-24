@@ -15,6 +15,12 @@
           "title": "Title",
           "type": "string"
         },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        },
         "outcome": {
           "maxLength": 63,
           "pattern": "^[a-z](?:_?[a-z0-9])*$",
@@ -76,6 +82,12 @@
           "default": "",
           "maxLength": 200,
           "title": "Title",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
           "type": "string"
         },
         "max_visits": {
@@ -210,6 +222,12 @@
           "title": "Title",
           "type": "string"
         },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        },
         "max_visits": {
           "anyOf": [
             {
@@ -280,6 +298,12 @@
           "default": "",
           "maxLength": 200,
           "title": "Title",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
           "type": "string"
         },
         "max_visits": {
@@ -388,6 +412,12 @@
           "title": "Title",
           "type": "string"
         },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        },
         "max_visits": {
           "anyOf": [
             {
@@ -463,6 +493,12 @@
           "default": "",
           "maxLength": 200,
           "title": "Title",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
           "type": "string"
         },
         "max_visits": {
@@ -555,6 +591,12 @@
           "default": "",
           "maxLength": 200,
           "title": "Title",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
           "type": "string"
         },
         "max_visits": {

@@ -162,6 +162,7 @@ def api_client(pg_engine, auth_settings):
     from backend.app.api import guards, hooks
     from backend.app.config import Settings
     from backend.app.core.database import get_db
+    from backend.app.services import templates
 
     factory = sessionmaker(bind=pg_engine)
 
@@ -172,6 +173,7 @@ def api_client(pg_engine, auth_settings):
     app = main.create_app(Settings(_env_file=None, pg_local_user="u", pg_local_password="p",
                                    frontend_dist="/nonexistent-andar42-bundle"))
     app.dependency_overrides[get_db] = test_db
+    templates.configure(factory)
     guards._ADMIN_WRITE_BUCKETS.clear()
     guards._MEMBER_WRITE_BUCKETS.clear()
     hooks._BUCKETS.clear()
@@ -209,6 +211,45 @@ def make_member(pg_engine, auth_settings):
             return tenant_id, user.id, {"Authorization": f"Bearer {token}"}
 
     return make
+
+
+@pytest.fixture
+def add_project(pg_engine):
+    """`add_project(tenant_id)`: a project of the tenant on the founder customer's template, written as the tenant, with
+    no flow published: the setup of tests about what a project holds, now that the Andar 42 team installs templates
+    (roadmap WB4). Returns its id."""
+    from sqlalchemy.orm import sessionmaker
+
+    from backend.app.core.database import set_tenant_context
+    from backend.app.models import Project
+
+    def add(tenant_id, project_key="oficios", name="Ofícios"):
+        with sessionmaker(bind=pg_engine)() as db:
+            set_tenant_context(db, tenant_id)
+            project = Project(tenant_id=tenant_id, project_key=project_key, name=name, template_key="oficios",
+                              template_version="1", settings={}, status="active")
+            db.add(project)
+            db.flush()
+            project_id = project.id
+            db.commit()
+            return project_id
+
+    return add
+
+
+@pytest.fixture
+def operator(make_member, pg_engine):
+    """A platform operator (a member of a new tenant, holding no role there), as `(tenant_id, user_id, headers)`."""
+    from sqlalchemy import update
+    from sqlalchemy.orm import sessionmaker
+
+    from backend.app.models import User
+
+    tenant_id, user_id, headers = make_member(())
+    with sessionmaker(bind=pg_engine)() as db:
+        db.execute(update(User).where(User.id == user_id).values(platform_operator=True))
+        db.commit()
+    return tenant_id, user_id, headers
 
 
 class MemorySecretStore:

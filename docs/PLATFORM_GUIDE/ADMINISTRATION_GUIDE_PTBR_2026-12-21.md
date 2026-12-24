@@ -1,7 +1,7 @@
 # Configuração do escritório
 
 Para o administrador e o gestor de configuração do escritório no Andar 42. Aqui você convida pessoas, decide o que
-cada uma pode fazer, cria os projetos e as carteiras em que o trabalho acontece e dá nome às mesas.
+cada uma pode fazer, cria as carteiras em que o trabalho acontece e ajusta as palavras que o escritório usa.
 
 Para abrir, clique no nome do escritório, no topo, e escolha **Configuração do escritório**. O item só aparece para
 o administrador do escritório e para o gestor de configuração. Ao entrar no Andar 42, o administrador escolhe entre
@@ -21,7 +21,7 @@ escritório inteiro; os outros papéis valem para um projeto, ou só para uma ca
 | Papel | Vale para | O que faz |
 | --- | --- | --- |
 | Administrador do escritório | O escritório inteiro | Convida pessoas, dá e tira papéis, cria projetos e carteiras, e vê todos os casos. |
-| Gestor de configuração | O escritório inteiro | Configura o escritório sem ver o trabalho: pessoas, conexões, chaves, projetos e mesas. |
+| Gestor de configuração | O escritório inteiro | Configura o escritório sem ver o trabalho: pessoas, conexões, chaves, carteiras, nomes e rótulos, mesas. |
 | Administrador do projeto | Um projeto | Cuida de um projeto e das suas carteiras. |
 | Operador | Um projeto ou uma carteira, e uma função | Faz o trabalho de uma função, por exemplo a controladoria. |
 | Aprovador externo | Um projeto ou uma carteira | Aprova o que lhe for pedido, sem ver o resto. |
@@ -137,21 +137,35 @@ desativar uma pessoa também devolve as tarefas dela à fila.
 
 ## Projetos e carteiras
 
-Em **Projetos**, escolha o modelo (hoje, **Ofícios e controladoria**), dê um nome e um identificador ao projeto e
-clique em **Novo projeto**. O identificador usa letras minúsculas, números e hífen, por exemplo `oficios-2027`.
+Os projetos são instalados pela **equipe Andar 42**: ela monta o modelo do trabalho do escritório, instala no
+escritório, atualiza quando há uma versão nova e, se preciso, desfaz uma atualização. O escritório não precisa fazer
+nada técnico. Em **Projetos**, cada projeto mostra o modelo e a versão instalada, a situação (por exemplo **Aguardando
+conexão**, quando a versão precisa de uma conexão que o escritório ainda não fez, com o que falta) e o **Histórico da
+instalação**: cada instalação, atualização ou atualização desfeita, com a data e a observação da equipe. Cada passo
+também fica na trilha de auditoria, como "Equipe Andar 42 · e-mail de quem fez", e os administradores recebem um aviso.
 
 Dentro de cada projeto, **Nova carteira** cria uma carteira. Um papel dado numa carteira só vale para ela; dado no
 projeto, vale para todas as carteiras dele.
 
-## O nome das mesas
+## Nomes e rótulos
 
-Em **Mesas**, cada mesa do projeto mostra o nome que aparece no escritório. Troque o nome e clique em **Salvar** ao
-lado dele, por exemplo para chamar a Controladoria de "Prazos e controle". Só o nome muda: as tarefas, os papéis e o
-fluxo da mesa continuam os mesmos. Quando o nome é diferente do modelo, o nome do modelo aparece embaixo; salvar o nome
-do modelo de novo volta ao original. O nome tem até 40 caracteres.
+Em **Nomes e rótulos**, o escritório troca as palavras que o modelo usa pelas suas: "a notificação" em vez de "o
+ofício", "Financeiro" em vez de "Controladoria", um nome de mesa, o texto de um botão de decisão. Estão agrupadas em
+**Projeto** (o nome do projeto), **Termos**, **Funções**, **Mesas**, **Decisões**, **Situações** e **Marcos**. Cada
+campo mostra a palavra do modelo; para voltar a ela, use o botão **Voltar a** ao lado do campo. O quadro
+**Como fica** mostra duas frases reais com as palavras novas antes de salvar. **Salvar** grava só o que mudou.
 
-Abaixo do nome, cada mesa com agente mostra o **perfil do agente**: profissão e senioridade, nas mesmas listas das
-pessoas. Os agentes aparecem na sala e na equipe com esse perfil, como as pessoas.
+Só as palavras mudam: as tarefas, os papéis e os fluxos continuam os mesmos, e os nomes da plataforma (Painel,
+Escritório) não mudam. A troca vale para o idioma da tela em que foi feita, exceto o nome de uma mesa, que vale para
+todos. Cada palavra tem de 1 a 60 caracteres; onde o modelo usa um artigo ("o ofício"), a palavra nova também começa
+com um ("a notificação"). A troca aparece logo nas telas, nos eventos (inclusive os antigos) e nas respostas do
+assistente de IA, e fica na trilha com a palavra antiga e a nova.
+
+## As mesas
+
+Em **Mesas**, cada mesa do projeto mostra o nome que aparece no escritório (troque-o em **Nomes e rótulos**) e, se a
+mesa tem agente, o **perfil do agente**: profissão e senioridade, nas mesmas listas das pessoas. Os agentes aparecem
+na sala e na equipe com esse perfil, como as pessoas.
 
 ## Perfis da equipe
 
@@ -303,7 +317,7 @@ aparece aqui ligada, sem mudança na tela.
 
 ## O que fica registrado
 
-Cada convite, revogação, mudança de papel (inclusive a mudança de estação na sala), desativação, projeto, carteira, nome de mesa, mudança de perfil (das listas, de uma pessoa ou de um agente), pausa, permissão de
+Cada convite, revogação, mudança de papel (inclusive a mudança de estação na sala), desativação, instalação ou atualização de projeto pela equipe Andar 42, carteira, troca de nomes e rótulos, mudança de perfil (das listas, de uma pessoa ou de um agente), pausa, permissão de
 assistente (com a confirmação de que as respostas saem da plataforma), chave de ferramenta, cliente do Gemini emitido,
 trocado ou revogado, assistente desconectado, exportação e resumo por e-mail escolhido, enviado ou não entregue fica
 na trilha de auditoria do escritório, com quem fez, quando e de onde. A trilha não guarda senhas nem chaves.

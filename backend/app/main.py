@@ -12,12 +12,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from . import error_codes
-from .api import alerts, audit, auth, cases, connections, flows, health, hooks, indicators, invitations, me, members, messages, model_credential, oauth, office, platform, projects, roles, tasks, team_profile
+from .api import alerts, audit, auth, cases, connections, flows, health, hooks, indicators, installations, invitations, me, members, messages, model_credential, oauth, office, platform, projects, roles, tasks, team_profile, templates_admin, words
 from .config import Settings, get_settings
 from .core.access import public
 from .error_responses import error_body
 from .log_redaction import redact_path, redact_target
 from .observability import setup_tracing
+from .services import templates
 from .services.request_context import resolve_client_address, set_request_origin
 from .spa_static import SpaStaticFiles
 
@@ -57,10 +58,17 @@ logging.getLogger("uvicorn.access").addFilter(HealthCheckAccessFilter())
 logging.getLogger("uvicorn.access").addFilter(CredentialRedactionFilter())
 
 
+def _sessions() -> Session:
+    from .core.database import get_session_factory
+
+    return get_session_factory()()
+
+
 def create_app(settings: Settings | None = None, sessions: Callable[[], Session] | None = None) -> FastAPI:
     """Build the API. Tests pass their own settings (and the sessions the MCP server opens); the server uses the ones
     of the environment."""
     settings = settings or get_settings()
+    templates.configure(sessions or _sessions)  # template versions built in the editor (roadmap WB0)
     development = settings.environment.strip().lower() == "development"
     mcp_app = None
     if settings.mcp_enabled:
@@ -158,6 +166,10 @@ def create_app(settings: Settings | None = None, sessions: Callable[[], Session]
     app.include_router(messages.router)
     app.include_router(me.router)
     app.include_router(platform.router)
+    app.include_router(templates_admin.router)
+    app.include_router(templates_admin.sandbox_router)
+    app.include_router(installations.router)
+    app.include_router(words.router)
     app.include_router(health.router)
     app.include_router(oauth.router)
     app.include_router(roles.router)

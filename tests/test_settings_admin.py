@@ -1,5 +1,5 @@
 """The gestor de configuração (roadmap FC6b step 0): sets the office up without seeing its work, and without reaching
-an administrator's power. Also the desk names it and the administrator set (FC6b step 5)."""
+an administrator's power. Also the words it and the administrator rename (FC6b step 5, roadmap WB6)."""
 
 from __future__ import annotations
 
@@ -27,17 +27,14 @@ def office(pg_engine, make_member, memory_secrets, service_account_key, flow_che
 
 
 @pytest.mark.postgres
-def test_settings_admin_manages_people_short_of_an_administrators_power(api_client, make_member):
+def test_settings_admin_manages_people_short_of_an_administrators_power(api_client, make_member, add_project):
     """About 0.7 s: each refusal is its own request, on four members of one tenant."""
     tenant, _, admin = make_member(("tenant_admin",))
     _, gestor_id, gestor = make_member(("settings_admin",), tenant_id=tenant)
     _, colleague_id, _ = make_member((), tenant_id=tenant)
     _, admin_id, _ = make_member(("tenant_admin",), tenant_id=tenant)
 
-    created = api_client.post("/api/v1/projects", json={"template_key": "oficios", "project_key": "oficios", "name": "Ofícios"},
-                              headers=gestor | _once())
-    assert created.status_code == 201
-    project = created.json()["data"]["id"]
+    project = add_project(tenant)
     operator = {"role": "operator", "project_id": project, "function_key": "controladoria"}
     invited = api_client.post("/api/v1/invitations", json={"email": "nova@a.test", "grants": [operator]}, headers=gestor | _once())
     assert invited.status_code == 201
@@ -98,23 +95,34 @@ def test_settings_admin_sees_none_of_the_offices_work(office, api_client, make_m
 
 
 @pytest.mark.postgres
-def test_settings_admin_renames_a_desk_and_the_office_shows_the_new_name(office, api_client, make_member):
+def test_settings_admin_renames_words_and_the_office_shows_them(office, api_client, make_member):
+    """The labels route (roadmap WB6): its wiring, who may use it, its refusals and its trail. The rules themselves
+    are `tests/test_labels.py`'s."""
     _, _, gestor = make_member(("settings_admin",), tenant_id=office.tenant)
     _, _, admin = make_member(("tenant_admin",), tenant_id=office.tenant)
-    desks = f"/api/v1/projects/{office.project}/desks"
+    labels = f"/api/v1/projects/{office.project}/labels"
 
-    renamed = api_client.put(f"{desks}/controladoria", json={"name": "Prazos e controle"}, headers=gestor)
-    assert renamed.json()["data"] == {"key": "controladoria", "title": "Prazos e controle", "template_title": "Controladoria"}
+    renamed = api_client.put(labels, json={"locale": "pt-BR", "labels": {
+        "desk.controladoria": "Prazos e controle", "term.oficio": "a notificação"}}, headers=gestor)
+    assert renamed.status_code == 200
+    by_key = {entry["key"]: entry for entry in renamed.json()["data"]}
+    assert by_key["term.oficio"] | {"value": "a notificação"} == by_key["term.oficio"]
     office_desks = {d["key"]: d["title"] for d in api_client.get(f"/api/v1/office/{office.project}", headers=admin).json()["data"]["desks"]}
     assert office_desks["controladoria"] == "Prazos e controle" and office_desks["recepcao"] == "Recepção"
 
-    assert api_client.put(f"{desks}/controladoria", json={"name": "Controladoria"}, headers=admin).status_code == 200
-    listed = {d["key"]: d["title"] for d in api_client.get(desks, headers=gestor).json()["data"]}
+    assert api_client.put(labels, json={"locale": "pt-BR", "labels": {"desk.controladoria": None}},
+                          headers=admin).status_code == 200
+    listed = {d["key"]: d["title"] for d in api_client.get(f"/api/v1/projects/{office.project}/desks", headers=gestor).json()["data"]}
     assert listed["controladoria"] == "Controladoria"
-    assert [api_client.put(f"{desks}/{key}", json={"name": name}, headers=gestor).status_code
-            for key, name in (("nowhere", "X"), ("recepcao", "   "), ("recepcao", "x" * 41))] == [404, 400, 422]
-    assert api_client.put(f"{desks}/recepcao", json={"name": "X"}, headers=office.headers).status_code == 403
+    refusals = [api_client.put(labels, json={"locale": "pt-BR", "labels": {key: text}}, headers=gestor)
+                for key, text in (("desk.nowhere", "X"), ("term.oficio", "notificação"), ("desk.recepcao", "   "))]
+    assert [(r.status_code, r.json()["detail"].get("reason")) for r in refusals] == [
+        (400, "unknown"), (400, "article"), (400, "length")]
+    assert api_client.put(labels, json={"locale": "pt-BR", "labels": {"desk.recepcao": "X"}},
+                          headers=office.headers).status_code == 403
+    assert api_client.get(labels, headers=office.headers).status_code == 403
 
-    trail = api_client.get("/api/v1/audit/events?action=project.desk_renamed", headers=gestor).json()["data"]
-    assert [(e["details"]["from"], e["details"]["to"]) for e in reversed(trail)] == [
-        ("Controladoria", "Prazos e controle"), ("Prazos e controle", "Controladoria")]
+    trail = api_client.get("/api/v1/audit/events?action=project.labels_changed", headers=gestor).json()["data"]
+    assert [[(c["key"], c["from"], c["to"]) for c in e["details"]["changes"]] for e in reversed(trail)] == [
+        [("desk.controladoria", "Controladoria", "Prazos e controle"), ("term.oficio", "o ofício", "a notificação")],
+        [("desk.controladoria", "Prazos e controle", "Controladoria")]]

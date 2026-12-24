@@ -18,6 +18,8 @@ import { formatDateTime, labelOr, RiskChip, SimulationChip, SourceIcon } from '.
 import { EventList } from './EventFeed'
 import AssignControl from './AssignControl'
 import { MilestoneList } from './Milestones'
+import { draftNoun, functionWord, titled } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 const RECENT = 6
 
@@ -67,6 +69,7 @@ function Highlight({ label, children }: { label: string; children: ReactNode }) 
 /** The first open task of the case, where it waits and who can decide it, with a way to open it. */
 function NextStepBanner({ step, canAssign, onAssigned }: { step: CaseData['next'][number]; canAssign: boolean; onAssigned: () => void }) {
   const { locale } = useLocale()
+  const words = useWords()
   return <div className="flex flex-wrap items-center gap-4 rounded-control border border-warning/40 bg-peach/60 p-4">
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <strong className="text-navy">{message(locale, 'panel.case.nextStep', { task: step.title, desk: step.desk_title ?? '' })}</strong>
@@ -76,7 +79,7 @@ function NextStepBanner({ step, canAssign, onAssigned }: { step: CaseData['next'
           <AvatarHead avatar={step.assignee.avatar} size={22} />{step.assignee.name}
           {step.assignment_reason && <span className="font-normal text-ink-muted">({message(locale, `panel.assign.reason.${step.assignment_reason}`)})</span>}
         </span> : <>
-          {step.people.length === 0 && <span>{labelOr(locale, `panel.function.${step.role}`, step.role)}</span>}
+          {step.people.length === 0 && <span>{functionWord(locale, words, step.role)}</span>}
           {step.people.map(person => <span key={person.user_id} className="flex items-center gap-1 font-bold text-ink">
             <AvatarHead avatar={person.avatar} size={22} />{person.name}</span>)}
           <span>· {message(locale, 'panel.assign.unassigned')}</span>
@@ -92,6 +95,7 @@ function NextStepBanner({ step, canAssign, onAssigned }: { step: CaseData['next'
 /** A case (FC6b step 3): highlights, its way through the desks, the next step with who acts, tabs and recent activity. */
 export default function CasePage({ caseId }: { caseId: number }) {
   const { locale } = useLocale()
+  const words = useWords()
   const [data, setData] = useState<CaseData | null | 'failed'>(null)
   const [history, setHistory] = useState<CaseEvents>(null)
 
@@ -148,7 +152,7 @@ export default function CasePage({ caseId }: { caseId: number }) {
       <Card className="min-w-0">
         <Tabs defaultValue="draft">
           <TabsList aria-label={message(locale, 'panel.case.tabs')}>
-            <TabsTrigger value="draft">{message(locale, 'panel.draft.title')}</TabsTrigger>
+            <TabsTrigger value="draft">{titled(draftNoun(locale, words, data.project_id))}</TabsTrigger>
             <TabsTrigger value="details">{message(locale, 'panel.case.details')}</TabsTrigger>
             <TabsTrigger value="deadlines">{message(locale, 'panel.deadlines.title')} ({data.deadlines.length})</TabsTrigger>
             <TabsTrigger value="documents">{message(locale, 'panel.case.documents')} ({documents.length})</TabsTrigger>
@@ -156,7 +160,7 @@ export default function CasePage({ caseId }: { caseId: number }) {
             <TabsTrigger value="trail">{message(locale, 'panel.case.timeline')}</TabsTrigger>
           </TabsList>
           <TabsContent value="draft" className="flex flex-col gap-4">
-            {data.drafts.length === 0 && <p className="text-ink-muted">{message(locale, 'panel.case.noDraft')}</p>}
+            {data.drafts.length === 0 && <p className="text-ink-muted">{message(locale, 'panel.case.noDraft', { noun: draftNoun(locale, words, data.project_id) })}</p>}
             {data.drafts.map(draft => <DraftSummary key={draft.id} draft={draft} />)}
             <Sends sends={data.sends} />
           </TabsContent>

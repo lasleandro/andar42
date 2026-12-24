@@ -22,7 +22,7 @@ from . import deadlines, draft_view, team
 from .audit import record_event
 from .flow_tasks import decidable_tasks
 from .linking import entry_reference, link_entry, name_key
-from .templates import template_settings
+from .templates import template_ref, template_settings
 
 #: A task due within this time is at risk.
 SOON = timedelta(hours=4)
@@ -107,7 +107,7 @@ def _documents(db: Session, entry_ids: list[int]) -> dict[int, list[dict]]:
 def _candidates(db: Session, principal: Principal, entry: Entry) -> list[dict]:
     """Cases of the entry's project the entry may be about: by its reference or by a party it names."""
     conditions = []
-    template_key = db.get(Project, entry.project_id).template_key
+    template_key = template_ref(db.get(Project, entry.project_id))
     reference = entry_reference(entry, template_settings(template_key)["link"]["reference_pattern"])
     if reference:
         conditions.append(Case.reference == reference)
@@ -215,7 +215,7 @@ def set_deadlines(db: Session, principal: Principal, task_id: int, values: list[
         raise PanelRefused(error_codes.TASK_NOT_OPEN)
     case = db.get(Case, entry.case_id)
     try:
-        deadlines.set_proposals(db, case, template_settings(db.get(Project, case.project_id).template_key),
+        deadlines.set_proposals(db, case, template_settings(template_ref(db.get(Project, case.project_id))),
                                 principal.user_id, values)
     except deadlines.DeadlineRefused as refused:
         raise PanelRefused(refused.code) from None
@@ -258,6 +258,6 @@ def case_page(db: Session, principal: Principal, case_id: int) -> dict | None:
         "entries": [_entry_summary(e, case) | {"documents": documents[e.id]} for e in entries],
         "deadlines": _deadlines(db, case.id, ("proposed", "active", "not_applicable", "superseded")),
         "drafts": [draft_view.draft_body(db, d) for d in db.query(Draft).filter(Draft.case_id == case.id).order_by(Draft.id)],
-        "sends": draft_view.sends_of_case(db, case.id, template_settings(db.get(Project, case.project_id).template_key)),
+        "sends": draft_view.sends_of_case(db, case.id, template_settings(template_ref(db.get(Project, case.project_id)))),
         "run_ids": runs,
     }

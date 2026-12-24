@@ -64,3 +64,16 @@ objects:
 milestones:
   approved: {pt-BR: Aprovada, en-US: Approved}
   paid: {pt-BR: Paga, en-US: Paid}
+
+# The names of the functions the flows give tasks to (roadmap WB5).
+functions:
+  financeiro: {pt-BR: Financeiro, en-US: Finance}
+  conferente: {pt-BR: Conferência, en-US: Checking}
+  diretoria: {pt-BR: Diretoria, en-US: Board}
+# The label of each decision a task offers, on its button.
+decisions:
+  paid: {pt-BR: Pago, en-US: Paid}
+  confirmed: {pt-BR: Valores conferidos, en-US: Values checked}
+  rejected: {pt-BR: Recusar a nota, en-US: Reject the invoice}
+  approved: {pt-BR: Aprovar, en-US: Approve}
+  denied: {pt-BR: Recusar, en-US: Refuse}

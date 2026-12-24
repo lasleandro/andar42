@@ -33,7 +33,7 @@ from ..models import AccessGrant, Alert, Case, Connection, Deadline, GoogleIdent
 from .audit import record_event
 from .office_events import SYSTEM, record_office_event
 from .connections import ConnectionRefused, service_account_key
-from .templates import template_settings
+from .templates import template_ref, template_settings
 
 #: How long a claimed alert is left to its sender before another pass may take it again.
 DELIVERY_LEASE = timedelta(minutes=10)
@@ -123,7 +123,7 @@ def escalate_due(db: Session, now: datetime) -> int:
 
 def _escalate(db: Session, alert: Alert, now: datetime) -> None:
     case = db.get(Case, alert.case_id)
-    role = template_settings(db.get(Project, case.project_id).template_key)["alerts"]["substitute_role"]
+    role = template_settings(template_ref(db.get(Project, case.project_id)))["alerts"]["substitute_role"]
     told = set(db.scalars(select(Alert.recipient_user_id).where(
         _same_alert(Alert, alert), Alert.escalation_of.is_not(None), Alert.created_at >= alert.delivered_at)))
     substitutes = [u for u in recipients(db, case, role) if u != alert.recipient_user_id and u not in told]
@@ -221,7 +221,7 @@ def claim_due(db: Session, now: datetime, frontend_url: str) -> list[Delivery]:
         alert.attempts += 1
         alert.send_at = now + DELIVERY_LEASE
         case = db.get(Case, alert.case_id)
-        settings = template_settings(db.get(Project, case.project_id).template_key)
+        settings = template_settings(template_ref(db.get(Project, case.project_id)))
         key, mailbox = _sender(db, case.project_id)
         deliveries.append(Delivery(
             alert_id=alert.id, card=card(alert, case, settings, frontend_url), settings=settings,

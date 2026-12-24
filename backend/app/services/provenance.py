@@ -22,6 +22,7 @@ from ..models import (Case, DeclaredObject, DocumentReference, Entry, Evidence, 
                       FlowVersion, NodeActivation, ObjectRevision, Project)
 from .office_events import node_actor
 from .panel import case_run_ids
+from .templates import TemplateRef, template_ref
 
 CONTEXT = {"prov": "http://www.w3.org/ns/prov#", "a42": "https://andar42.app/ns/provenance#",
            "xsd": "http://www.w3.org/2001/XMLSchema#"}
@@ -96,7 +97,7 @@ def _uses_model(capability: str) -> bool:
     return found is not None and any(touch.system == "model" for touch in found.touches)
 
 
-def _runs(db: Session, graph: _Graph, template_key: str | None, run_ids: list[int]) -> None:
+def _runs(db: Session, graph: _Graph, template_key: TemplateRef, run_ids: list[int]) -> None:
     for activation in db.scalars(select(NodeActivation).where(NodeActivation.run_id.in_(run_ids))
                                  .order_by(NodeActivation.run_id, NodeActivation.id)):
         actor = node_actor(template_key, activation.node)
@@ -141,7 +142,7 @@ def _extraction_runs(graph: _Graph, db: Session, case_id: int) -> None:
 
 def case_provenance(db: Session, case: Case, include_values: bool) -> dict[str, Any]:
     """The case's provenance graph, ids and digests only unless `include_values`."""
-    template_key = db.get(Project, case.project_id).template_key
+    template_key = template_ref(db.get(Project, case.project_id))
     entry_ids = list(db.scalars(select(Entry.id).where(Entry.case_id == case.id)))
     run_ids = case_run_ids(db, case.project_id, entry_ids, case.id)
     graph = _Graph()

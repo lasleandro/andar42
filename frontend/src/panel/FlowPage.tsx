@@ -9,10 +9,13 @@ import { formatDateTime, labelOr } from './labels'
 import { layers, takenEdges } from './flowLayout'
 import { numberParam } from './ViewToggle'
 import { Timeline, TimelineItem } from '../components/ui/timeline'
+import { wordOr } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 /** The run's flow, read-only, with the path the run took highlighted; the same path as a list, step by step. */
 export default function FlowPage() {
   const { locale } = useLocale()
+  const words = useWords()
   const runId = numberParam('run')
   const [view, setView] = useState<{ run: FlowRunView; graph: FlowGraph } | 'failed' | null>(null)
 
@@ -37,11 +40,11 @@ export default function FlowPage() {
     const edges: Edge[] = view.graph.edges.map(edge => {
       const onPath = taken.has(`${edge.source}>${edge.target}`)
       return { id: `${edge.source}>${edge.target}:${edge.label}`, source: edge.source, target: edge.target,
-        label: labelOr(locale, `panel.decision.${edge.label}`, edge.label), className: onPath ? 'is-path' : '',
+        label: wordOr(words, 'decisions', edge.label, view.run.project_id), className: onPath ? 'is-path' : '',
         markerEnd: { type: MarkerType.ArrowClosed }, animated: onPath }
     })
     return { nodes, edges }
-  }, [view, locale])
+  }, [view, words])
 
   const loaded = view && view !== 'failed' ? view : null
   return <section className="flex flex-col gap-6">

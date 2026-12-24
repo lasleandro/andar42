@@ -14,7 +14,7 @@ const NETWORK = {
     { key: 'controladoria', title: 'Controladoria', agent: { name: 'Leitor', kind: 'ai', does: 'Lê os documentos' }, queue: 2 }],
   people: [{ user_id: 4, name: 'Bia Souza', avatar: AVATAR, you: false, removed: false, functions: ['Advogada'], desks: ['controladoria'], decided: 2, open: 1 }],
   tasks: [{ user_id: 4, desk: 'controladoria', titles: ['Verificação de conflito'], decided: 2, open: 1,
-    outcomes: [{ node: 'conflict', outcome: 'cleared', phrase: null, count: 2 }] }],
+    outcomes: [{ node: 'conflict', outcome: 'cleared', phrase: null, label: 'Sem conflito', count: 2 }] }],
   touchpoints: [
     { desk: 'recepcao', system: 'andar42', access: 'write', place: null, protected: false, done: 2, failed: 0, steps: [STEP('register', 'created', 2)] },
     { desk: 'controladoria', system: 'drive', access: 'read', place: 'pasta do caso', protected: false, done: 3, failed: 1,

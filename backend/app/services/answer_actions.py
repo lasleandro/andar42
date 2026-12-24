@@ -28,7 +28,7 @@ from . import drafts
 from .case_folders import SLOT_PROPERTY
 from .connections import service_account_key
 from .intake_actions import InternalAction, Refused, _run_of
-from .templates import template_settings
+from .templates import template_ref, template_settings
 
 DRAFT_PROPERTY = "andar42_draft"
 SEND_CAPABILITY = "mail.send_approved"
@@ -40,7 +40,7 @@ def message_id_of(key: str) -> str:
 
 
 def _settings_of(db: Session, project_id: int) -> dict[str, Any]:
-    return template_settings(db.get(Project, project_id).template_key)
+    return template_settings(template_ref(db.get(Project, project_id)))
 
 
 # ── Internal ─────────────────────────────────────────────────────────────────
@@ -138,7 +138,7 @@ class DraftWorkspaceAction:
                 return None
             case, entry = db.get(Case, draft.case_id), db.get(Entry, draft.entry_id)
             project = db.get(Project, case.project_id)
-            settings = template_settings(project.template_key)
+            settings = template_settings(template_ref(project))
             connection = db.scalars(select(Connection).where(Connection.project_id == case.project_id,
                                                              Connection.kind == "google_workspace")).one()
             return _Draft(draft.id, case.id, case.code, case.drive_folder_id, draft.document_id, draft.simulated,

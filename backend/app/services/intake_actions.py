@@ -34,7 +34,7 @@ from .extraction import extract_case
 from .linking import link_entry, propose_link, reserve_for_entry
 from .model_calls import ProviderFor, gemini_for
 from .sheets import write_register
-from .templates import template_settings
+from .templates import template_ref, template_settings
 
 CASE_LOCK_CLASS = 4247
 SHEET_LOCK_CLASS = 4248
@@ -52,7 +52,7 @@ def _simulated(db: Session, key: str) -> bool:
 
 
 def _settings(db: Session, entry: Entry) -> dict[str, Any]:
-    return template_settings(db.get(Project, entry.project_id).template_key)
+    return template_settings(template_ref(db.get(Project, entry.project_id)))
 
 
 # ── Internal ─────────────────────────────────────────────────────────────────

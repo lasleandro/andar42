@@ -95,6 +95,13 @@ def validate(definition: FlowDefinition, catalog: Catalog, connections: Iterable
     return _Check(definition, catalog, frozenset(connections)).run()
 
 
+def reach(definition: FlowDefinition, catalog: Catalog) -> dict[str, dict[str, str]]:
+    """For each reachable node, the values set on every path from the start to it, with their types: what a node
+    may read (the editor's reference picker, roadmap WB2 step 4)."""
+    available = _Check(definition, catalog, frozenset()).available()
+    return {node: {ref: value.type for ref, value in sorted(values.items())} for node, values in available.items()}
+
+
 class _Check:
     def __init__(self, definition: FlowDefinition, catalog: Catalog, connections: frozenset[str]):
         self.definition = definition
@@ -111,7 +118,7 @@ class _Check:
         for name in self.nodes:
             if name not in reachable:
                 self._problem(UNREACHABLE_NODE, name, "no path from the start reaches it")
-        self._values(self._available())
+        self._values(self.available())
         self._alternatives()
         self._loops()
         self._owners()
@@ -217,7 +224,7 @@ class _Check:
                 return {f"{name}.{key}": Value(kind) for key, kind in outputs.items()}
         return {}
 
-    def _available(self) -> dict[str, dict[str, Value]]:
+    def available(self) -> dict[str, dict[str, Value]]:
         """For each reachable node, the values set on every path from the start to it."""
         start = self.definition.start
         available = {start: {f"inputs.{key}": Value(kind) for key, kind in self.definition.inputs.items()}}

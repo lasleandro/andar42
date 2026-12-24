@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, BellRing, Bot, Cloud, FolderKanban, HeartPulse, History, IdCard, LayoutGrid, MailPlus, ShieldCheck, Sparkles, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, BellRing, Bot, Cloud, FolderKanban, HeartPulse, History, IdCard, LayoutGrid, MailPlus, ShieldCheck, Sparkles, Tags, Users, Wrench, type LucideIcon } from 'lucide-react'
 import { useSession } from '../auth/SessionContext'
 import { configures } from '../auth/roles'
 import { Badge } from '../components/ui/badge'
@@ -11,6 +11,7 @@ import { getAiClients } from '../services/aiClients'
 import { SIGN_IN_URL } from '../services/session'
 import AiClientsPanel from './AiClientsPanel'
 import DesksPanel from './DesksPanel'
+import LabelsPanel from './LabelsPanel'
 import InvitationsPanel from './InvitationsPanel'
 import McpToolsPanel from './McpToolsPanel'
 import MembersPanel from './MembersPanel'
@@ -21,7 +22,7 @@ import TeamProfilePanel from './TeamProfilePanel'
 import TrailPanel from './TrailPanel'
 import WorkspacePanel, { connectionState } from './WorkspacePanel'
 
-type Section = 'members' | 'invitations' | 'roles' | 'team-profile' | 'projects' | 'desks' | 'workspace' | 'model' | 'assistants' | 'mcp-tools' | 'trail'
+type Section = 'members' | 'invitations' | 'roles' | 'team-profile' | 'projects' | 'labels' | 'desks' | 'workspace' | 'model' | 'assistants' | 'mcp-tools' | 'trail'
 /** A card of the home; `opens` when it opens another card's section (the Chat alerts, on the Workspace page). */
 type Entry = { id: Section | 'health' | 'chat'; label: MessageKey; description: MessageKey; Icon: LucideIcon; opens?: Section }
 type State = { text: string; good: boolean }
@@ -36,6 +37,7 @@ const GROUPS: { label: MessageKey; entries: Entry[] }[] = [
   ] },
   { label: 'admin.home.group.office', entries: [
     { id: 'projects', label: 'admin.tabs.projects', description: 'admin.home.projects', Icon: FolderKanban },
+    { id: 'labels', label: 'admin.tabs.labels', description: 'admin.home.labels', Icon: Tags },
     { id: 'desks', label: 'admin.tabs.desks', description: 'admin.home.desks', Icon: LayoutGrid },
   ] },
   { label: 'admin.home.group.connections', entries: [
@@ -152,6 +154,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
         {section === 'roles' && <RolesPanel />}
         {section === 'team-profile' && <TeamProfilePanel />}
         {section === 'projects' && <ProjectsPanel projects={projects} onChanged={loadProjects} />}
+        {section === 'labels' && <LabelsPanel projects={projects} />}
         {section === 'desks' && <DesksPanel projects={projects} />}
         {section === 'workspace' && <WorkspacePanel projects={projects} />}
         {section === 'model' && <ModelPanel />}

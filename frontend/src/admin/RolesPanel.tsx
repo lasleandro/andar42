@@ -10,6 +10,8 @@ import { getRoles, type AccessRole, type ProjectFunction, type Role, type RoleCa
 import { roleLabel } from './grants'
 import { AREA_ICON, KIND_TONE, RoleDiagram, TOOL_ICON, accessRoleGraph, functionGraph } from './RoleDiagram'
 import { cn } from '../lib/utils'
+import { wordOr, type OfficeWords } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 const AVATARS_SHOWN = 5
 
@@ -32,8 +34,8 @@ function addressOf(selection: Selection): string {
 }
 
 /** A function's name: the access role's when the flow names one (the external approver), else its label. */
-export function functionLabel(locale: Locale, fn: { key: string; access_role: boolean }): string {
-  return fn.access_role ? roleLabel(locale, fn.key as Role) : labelOr(locale, `admin.roles.function.${fn.key}`, fn.key)
+export function functionLabel(locale: Locale, words: OfficeWords, fn: { key: string; access_role: boolean }, projectId?: number): string {
+  return fn.access_role ? roleLabel(locale, fn.key as Role) : wordOr(words, 'functions', fn.key, projectId)
 }
 
 function Avatars({ people }: { people: RoleHolder[] }) {
@@ -88,9 +90,10 @@ function Detail({ title, lead, onBack, children }: { title: string; lead?: strin
 
 function AccessRoleDetail({ role, onBack }: { role: AccessRole; onBack: () => void }) {
   const { locale } = useLocale()
+  const words = useWords()
   const name = roleLabel(locale, role.key)
   const graph = useMemo(() => accessRoleGraph(role, name, locale), [role, name, locale])
-  const functionOf = (person: RoleHolder) => person.function ? labelOr(locale, `admin.roles.function.${person.function}`, person.function) : null
+  const functionOf = (person: RoleHolder) => person.function ? wordOr(words, 'functions', person.function) : null
   return <Detail title={name} lead={message(locale, `admin.roles.about.${role.key}`)} onBack={onBack}>
     <RoleDiagram graph={graph} legend="kinds" label={message(locale, 'admin.roles.diagram', { role: name })} />
     <section aria-labelledby="role-does" className="flex flex-col gap-3">
@@ -109,9 +112,10 @@ function AccessRoleDetail({ role, onBack }: { role: AccessRole; onBack: () => vo
   </Detail>
 }
 
-function FunctionDetail({ fn, project, onBack }: { fn: ProjectFunction; project: string; onBack: () => void }) {
+function FunctionDetail({ fn, project, projectId, onBack }: { fn: ProjectFunction; project: string; projectId: number; onBack: () => void }) {
   const { locale } = useLocale()
-  const name = functionLabel(locale, fn)
+  const words = useWords()
+  const name = functionLabel(locale, words, fn, projectId)
   const graph = useMemo(() => functionGraph(fn, name, locale), [fn, name, locale])
   return <Detail title={`${name} · ${project}`} onBack={onBack}
     lead={fn.access_role ? message(locale, `admin.roles.about.${fn.key as Role}`) : message(locale, 'admin.roles.functionsLead')}>
@@ -124,7 +128,7 @@ function FunctionDetail({ fn, project, onBack }: { fn: ProjectFunction; project:
           {task.desk.agent && <RobotFace kind={task.desk.agent.kind} size={22} label={task.desk.agent.name} />}
           {message(locale, 'admin.roles.atDesk', { desk: task.desk.title })}</p>}
         <ul className="flex flex-col gap-2 text-sm">{task.decisions.map(decision => <li key={decision.key} className="flex flex-col gap-1">
-          <span className="font-semibold text-ink">{message(locale, 'admin.roles.after', { decision: labelOr(locale, `panel.decision.${decision.key}`, decision.key) })}</span>
+          <span className="font-semibold text-ink">{message(locale, 'admin.roles.after', { decision: wordOr(words, 'decisions', decision.key, projectId) })}</span>
           {decision.effects.length === 0 ? <span className="text-ink-muted">{message(locale, 'admin.roles.nothingAfter')}</span>
             : <span className="flex flex-wrap gap-1.5">{decision.effects.map(effect => { const Icon = TOOL_ICON[effect.tool]; return <Badge key={effect.node}
               variant={effect.protected ? 'warning' : 'outline'} title={message(locale, `admin.roles.tool.${effect.tool}`)}>
@@ -139,6 +143,7 @@ function FunctionDetail({ fn, project, onBack }: { fn: ProjectFunction; project:
 /** The roles page (FC6b step 9): every role with what it does, and one role with its diagram. Read only. */
 export default function RolesPanel() {
   const { locale } = useLocale()
+  const words = useWords()
   const [data, setData] = useState<RoleCatalogue | null | 'failed'>(null)
   const [selection, setSelection] = useState<Selection>(readSelection)
 
@@ -165,7 +170,7 @@ export default function RolesPanel() {
   if (selection) {
     const project = data.projects.find(p => p.id === selection.project)
     const fn = project?.functions.find(f => f.key === selection.fn)
-    return project && fn ? <FunctionDetail fn={fn} project={project.name} onBack={() => choose(null)} />
+    return project && fn ? <FunctionDetail fn={fn} project={project.name} projectId={project.id} onBack={() => choose(null)} />
       : <p role="alert" className="text-ink-muted">{message(locale, 'admin.roles.notFound')}</p>
   }
 
@@ -190,7 +195,7 @@ export default function RolesPanel() {
       <p className="text-sm text-ink-muted">{message(locale, 'admin.roles.functionsLead')}</p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{project.functions.map(fn => <RoleCard key={fn.key}
         href={addressOf({ project: project.id, fn: fn.key })} onOpen={() => choose({ project: project.id, fn: fn.key })}
-        title={functionLabel(locale, fn)} people={fn.people}
+        title={functionLabel(locale, words, fn, project.id)} people={fn.people}
         text={[...new Set(fn.tasks.map(task => task.desk?.title).filter(Boolean))].join(' · ')}
         count={message(locale, 'admin.roles.tasks', { count: fn.tasks.length })} />)}</div>
     </section>)}

@@ -18,6 +18,8 @@ function renderAs(roles: string[], path = '/', projects: unknown[] = [], operato
     if (url.startsWith('/api/v1/cases?search=')) return new Response(JSON.stringify({ data: url.includes('maria')
       ? [{ id: 7, code: 'OF-2025-0001', reference: '0000001-01.2025.8.26.0100', title: 'Cível', status: 'open', simulated: false,
         folder_id: null, opened_at: null }] : [] }), { status: 200 })
+    if (url === '/api/v1/ai-clients') return new Response(JSON.stringify({ data: { policy: { mode: 'allowlist', egress_acknowledged_at: null },
+      assistants: [], setup: null, tools: { enabled: 0, total: 0 } } }), { status: 200 })
     return new Response(JSON.stringify({ data: [] }), { status: 200 })
   }))
   window.history.replaceState(null, '', path)

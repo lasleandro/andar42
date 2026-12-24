@@ -50,6 +50,8 @@ class _Step(_Shape):
     """What every node but a conclusion has: a title, and an optional limit on how often a run passes through it."""
 
     title: str = Field(default="", max_length=200)
+    #: A note about the node, kept by the definition and shown on the editor's canvas (decision D-WB4).
+    note: str = Field(default="", max_length=500)
     max_visits: PositiveInt | None = None
     on_limit: Key | None = None
 
@@ -168,6 +170,7 @@ class Conclusion(_Shape):
 
     type: Literal["conclusion"]
     title: str = Field(default="", max_length=200)
+    note: str = Field(default="", max_length=500)
     outcome: Key
 
 

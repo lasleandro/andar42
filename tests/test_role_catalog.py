@@ -65,11 +65,9 @@ def test_role_catalog_effects_after_a_decision_follow_the_flow(node, decision, e
 
 
 @pytest.mark.postgres
-def test_role_catalog_api_explains_the_roles_to_the_settings_only(api_client, make_member):
+def test_role_catalog_api_explains_the_roles_to_the_settings_only(api_client, make_member, add_project):
     tenant, _, admin = make_member(("tenant_admin",))
-    created = api_client.post("/api/v1/projects", json={"template_key": "oficios", "project_key": "oficios", "name": "Ofícios"},
-                              headers=admin | {"Idempotency-Key": uuid.uuid4().hex})
-    project = created.json()["data"]["id"]
+    project = add_project(tenant)
     _, ana_id, ana = make_member((), tenant_id=tenant)
     members = {m["user_id"]: m["id"] for m in api_client.get("/api/v1/members", headers=admin).json()["data"]}
     api_client.post(f"/api/v1/members/{members[ana_id]}/grants",

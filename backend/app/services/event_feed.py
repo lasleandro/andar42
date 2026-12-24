@@ -25,7 +25,8 @@ from ..core.access import Principal
 from ..models import AccessGrant, Case, Entry, FlowTask, OfficeEvent, Project, User
 from ..models.events import VERBS
 from . import avatars, desks
-from .event_vocabulary import DEFAULT_LOCALE, LOCALES, decision_phrase, node_phrase, term_label
+from .event_vocabulary import DEFAULT_LOCALE, LOCALES
+from .labels import Words
 from .stations import template_stations
 from .team import display_name
 
@@ -147,7 +148,7 @@ def _resolved(db: Session, project: Project, page: list, locale: str) -> list[di
     desk_of = {node: desk for desk in layout for node in desk["nodes"]}
     by_key = {desk["key"]: desk for desk in layout}
     departments = _departments(project)
-    key = project.template_key
+    words = Words(project, locale)
     out = []
     for event, case_id, case_code in page:
         flow = (event.details or {}).get("flow")
@@ -156,12 +157,14 @@ def _resolved(db: Session, project: Project, page: list, locale: str) -> list[di
             "id": event.id, "at": event.occurred_at.isoformat(), "verb": event.verb, "object_type": event.object_type,
             "object_id": event.object_id, "outcome": event.outcome, "simulation": bool((event.details or {}).get("simulation")),
             "actor": _actor(event, people, senders, by_key),
-            "term": term_label(key, event.term_key, locale),
-            "phrase": (decision_phrase(key, flow, event.node, event.outcome, locale) if event.verb == "decided"
-                       else node_phrase(key, flow, event.node, locale)),
+            "term": words.term(event.term_key),
+            "phrase": (words.decision_phrase(flow, event.node, event.outcome) if event.verb == "decided"
+                       else words.phrase(flow, event.node)),
+            "decision_label": words.decision(event.outcome) if event.verb == "decided" else None,
             "task_title": titles.get(event.task_id),
             "to": None if event.to_role is None and event.to_user_id is None else {
-                "role": event.to_role, "label": departments.get(event.to_role or "", event.to_role),
+                "role": event.to_role,
+                "label": departments.get(event.to_role or "") or words.function(event.to_role) or event.to_role,
                 "person": None if event.to_user_id is None else people.get(event.to_user_id, _removed(event.to_user_id))},
             "desk": {"key": desk["key"], "title": desk["title"]} if desk else None,
             "case": {"id": case_id, "code": case_code} if case_id else None,

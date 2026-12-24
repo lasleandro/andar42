@@ -17,7 +17,7 @@ from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Alert, Case, Project
 from ..services import alerts, panel
-from ..services.templates import template_settings
+from ..services.templates import template_ref, template_settings
 from .guards import member_write
 
 router = APIRouter(prefix="/api/v1/alerts", tags=["alerts"])
@@ -38,7 +38,7 @@ def _visible(db: Session, principal: Principal, case_id: int) -> tuple[Case, dic
     case = panel.visible_cases(db, principal).filter(Case.id == case_id).one_or_none()
     if case is None:
         return None
-    return case, template_settings(db.get(Project, case.project_id).template_key)
+    return case, template_settings(template_ref(db.get(Project, case.project_id)))
 
 
 @router.get("")

@@ -58,14 +58,13 @@ def test_avatars_a_person_chooses_and_the_change_is_in_the_trail(api_client, mak
 
 
 @pytest.mark.postgres
-def test_team_seats_people_at_the_desks_of_their_functions(api_client, make_member):
+def test_team_seats_people_at_the_desks_of_their_functions(api_client, make_member, add_project):
     """About 0.5 s: a project and three grants made through the API."""
     tenant, _, admin = make_member(("tenant_admin",))
     _, clerk_id, clerk = make_member((), tenant_id=tenant)
     _, lawyer_id, _ = make_member((), tenant_id=tenant)
     _, _, outsider = make_member((), tenant_id=tenant)
-    project = api_client.post("/api/v1/projects", json={"template_key": "oficios", "project_key": "oficios", "name": "Ofícios"},
-                              headers=admin | _once()).json()["data"]["id"]
+    project = add_project(tenant)
     members = {m["user_id"]: m["id"] for m in api_client.get("/api/v1/members", headers=admin).json()["data"]}
     for user, grant in ((clerk_id, {"role": "operator", "function_key": "controladoria"}),
                         (lawyer_id, {"role": "operator", "function_key": "conflitos"}),

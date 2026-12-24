@@ -1,7 +1,6 @@
 import type { Locale } from '../../localeContext'
 import { message } from '../../messages'
 import type { Answer, Value } from '../../services/indicators'
-import { labelOr } from '../labels'
 
 // How the office's numbers read (roadmap MR2): one place, so a tile, a table and a chart say the same thing.
 
@@ -26,9 +25,6 @@ export function headline(locale: Locale, unit: Answer['indicator']['unit'], valu
   if (unit === 'per_case') return value.per_case == null ? message(locale, 'reports.none') : formatNumber(locale, value.per_case, 1)
   return formatNumber(locale, value.count)
 }
-
-export const functionLabel = (locale: Locale, role: string) =>
-  labelOr(locale, `panel.function.${role}`, labelOr(locale, `admin.role.${role}`, role))
 
 export function formatDay(locale: Locale, isoDay: string): string {
   return new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(new Date(`${isoDay}T00:00:00Z`))

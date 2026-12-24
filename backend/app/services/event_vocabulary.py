@@ -10,40 +10,32 @@ vocabulary against it (`problems`), so the two cannot drift apart unnoticed.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from functools import cache
 from typing import Any
-
-import yaml
 
 from ..flows.catalog import Capability
 from ..flows.definition import ConnectorCall, FlowDefinition, HumanTask
-from .templates import TEMPLATES, template_ontology, template_plan
+from .templates import TemplateRef, by_reference, template_ontology, template_plan, template_vocabulary
 
 LOCALES = ("pt-BR", "en-US")
 DEFAULT_LOCALE = "pt-BR"
 _EMPTY: dict[str, Any] = {"terms": {}, "sources": {}, "flows": {}, "objects": {}}
 
 
-@cache
-def vocabulary(template_key: str | None) -> dict[str, Any]:
+@by_reference
+def vocabulary(template_key: TemplateRef) -> dict[str, Any]:
     """The template's vocabulary; empty for a project without a template or a template without the file."""
-    if template_key not in TEMPLATES:
-        return _EMPTY
-    path = TEMPLATES[template_key].path / "vocabulary.yaml"
-    if not path.exists():
-        return _EMPTY
-    return _EMPTY | (yaml.safe_load(path.read_text(encoding="utf-8")) or {})
+    return _EMPTY | (template_vocabulary(template_key) or {})
 
 
-def declares_term(template_key: str | None, term: str) -> bool:
+def declares_term(template_key: TemplateRef, term: str) -> bool:
     return term in vocabulary(template_key)["terms"]
 
 
-def _flow(template_key: str | None, flow_key: str | None) -> dict[str, Any]:
+def _flow(template_key: TemplateRef, flow_key: str | None) -> dict[str, Any]:
     return vocabulary(template_key)["flows"].get(flow_key or "", {}) or {}
 
 
-def node_term(template_key: str | None, flow_key: str | None, node: str) -> str | None:
+def node_term(template_key: TemplateRef, flow_key: str | None, node: str) -> str | None:
     """The term of what `node` acts on, when the template names one."""
     return (_flow(template_key, flow_key).get("nodes", {}).get(node) or {}).get("term")
 
@@ -52,14 +44,14 @@ def _places(entry: dict[str, Any] | None) -> dict[str, str] | str | None:
     return (entry or {}).get("where")
 
 
-def node_place(template_key: str | None, flow_key: str | None, node: str, system: str) -> str | None:
+def node_place(template_key: TemplateRef, flow_key: str | None, node: str, system: str) -> str | None:
     """The term of the place the node acts on in `system` ("a pasta do caso"), when the template names one
     (roadmap RA0 step 4). `where` is one term, or one term per system for a node that touches several."""
     where = _places(_flow(template_key, flow_key).get("nodes", {}).get(node))
     return where.get(system) if isinstance(where, dict) else where
 
 
-def source_term(template_key: str | None, source: str) -> str | None:
+def source_term(template_key: TemplateRef, source: str) -> str | None:
     """The term of an entry that came from `source` (`gmail`, `sheet`)."""
     return vocabulary(template_key)["sources"].get(source)
 
@@ -70,21 +62,21 @@ def _in_locale(words: dict[str, str] | None, locale: str) -> str | None:
     return words.get(locale) or words.get(DEFAULT_LOCALE)
 
 
-def term_label(template_key: str | None, term: str | None, locale: str) -> str | None:
+def term_label(template_key: TemplateRef, term: str | None, locale: str) -> str | None:
     return _in_locale(vocabulary(template_key)["terms"].get(term or ""), locale)
 
 
-def node_phrase(template_key: str | None, flow_key: str | None, node: str | None, locale: str) -> str | None:
+def node_phrase(template_key: TemplateRef, flow_key: str | None, node: str | None, locale: str) -> str | None:
     """How the node's verb reads in the office's words; None when the platform's sentence applies."""
     return _in_locale((_flow(template_key, flow_key).get("nodes", {}).get(node or "") or {}).get("phrase"), locale)
 
 
-def decision_phrase(template_key: str | None, flow_key: str | None, node: str | None, decision: str | None,
+def decision_phrase(template_key: TemplateRef, flow_key: str | None, node: str | None, decision: str | None,
                     locale: str) -> str | None:
     return _in_locale(_flow(template_key, flow_key).get("decisions", {}).get(f"{node}.{decision}"), locale)
 
 
-def _place_problems(template_key: str | None, node: str, where: dict[str, str] | str, spec: Any,
+def _place_problems(template_key: TemplateRef, node: str, where: dict[str, str] | str, spec: Any,
                     capabilities: Mapping[str, Capability]) -> list[str]:
     """A `where` must name declared terms, and only systems the node's capability touches."""
     capability = capabilities.get(spec.capability) if isinstance(spec, ConnectorCall) else None
@@ -99,7 +91,7 @@ def _place_problems(template_key: str | None, node: str, where: dict[str, str] |
     return found
 
 
-def problems(template_key: str | None, definition: FlowDefinition,
+def problems(template_key: TemplateRef, definition: FlowDefinition,
              capabilities: Mapping[str, Capability] | None = None) -> list[str]:
     """What in the template's vocabulary for this flow does not match it: a node it does not have, a decision its
     task does not offer, a term the vocabulary does not declare, a place in a system the node does not touch. Empty
@@ -125,30 +117,30 @@ def problems(template_key: str | None, definition: FlowDefinition,
 # ── The words of the declared types (roadmap ON0 step 4) ───────────────────
 
 
-def _objects(template_key: str | None) -> dict[str, Any]:
+def _objects(template_key: TemplateRef) -> dict[str, Any]:
     return vocabulary(template_key).get("objects") or {}
 
 
-def type_term(template_key: str | None, type_key: str) -> str | None:
+def type_term(template_key: TemplateRef, type_key: str) -> str | None:
     """The term of a declared type ("a nota fiscal"), when the template names one."""
     return ((_objects(template_key).get("types") or {}).get(type_key) or {}).get("term")
 
 
-def attribute_label(template_key: str | None, type_key: str, attribute: str, locale: str) -> str | None:
+def attribute_label(template_key: TemplateRef, type_key: str, attribute: str, locale: str) -> str | None:
     entry = (_objects(template_key).get("types") or {}).get(type_key) or {}
     return _in_locale((entry.get("attributes") or {}).get(attribute), locale)
 
 
-def state_label(template_key: str | None, type_key: str, state: str, locale: str) -> str | None:
+def state_label(template_key: TemplateRef, type_key: str, state: str, locale: str) -> str | None:
     entry = (_objects(template_key).get("types") or {}).get(type_key) or {}
     return _in_locale((entry.get("states") or {}).get(state), locale)
 
 
-def link_label(template_key: str | None, link_key: str, locale: str) -> str | None:
+def link_label(template_key: TemplateRef, link_key: str, locale: str) -> str | None:
     return _in_locale((_objects(template_key).get("links") or {}).get(link_key), locale)
 
 
-def milestone_label(template_key: str | None, key: str, locale: str) -> str | None:
+def milestone_label(template_key: TemplateRef, key: str, locale: str) -> str | None:
     """How the office names a milestone of its case plan (roadmap ON5)."""
     return _in_locale((vocabulary(template_key).get("milestones") or {}).get(key), locale)
 
@@ -161,7 +153,7 @@ def _labels_problems(where: str, declared: list[str], words: dict[str, Any]) -> 
     return found
 
 
-def ontology_problems(template_key: str | None) -> list[str]:
+def ontology_problems(template_key: TemplateRef) -> list[str]:
     """What in the words of the template's declared types does not match its ontology: a type without a declared
     term, an attribute, state, link or plan milestone without words in every locale, or words for something not
     declared."""
@@ -182,4 +174,37 @@ def ontology_problems(template_key: str | None) -> list[str]:
     found += _labels_problems("link", list(ontology.links), words.get("links") or {})
     found += _labels_problems("milestone", list(template_plan(template_key).milestones),
                               vocabulary(template_key).get("milestones") or {})
+    return found
+
+
+# ── The words the screens show by key (roadmap WB5) ────────────────────────
+
+
+#: The kernel types a screen is named after, whose noun a template may give in `kernel` (roadmap WB5 step 2).
+SCREEN_NOUNS = frozenset({"draft"})
+
+
+def screen_word_problems(template_key: TemplateRef, definitions: list[FlowDefinition],
+                         capabilities: Mapping[str, Capability]) -> list[str]:
+    """What in the template's `functions`, `decisions` and `capabilities` words does not match its flows: a function
+    no task is given to, a decision no task offers, a capability the catalog does not have, or words missing a
+    locale; and a `kernel` noun for a type no screen is named after, or naming a missing term."""
+    tasks = [node for definition in definitions for node in definition.nodes.values() if isinstance(node, HumanTask)]
+    named = {"function": {task.role for task in tasks},
+             "decision": {decision for task in tasks for decision in task.decisions},
+             "capability": set(capabilities)}
+    found: list[str] = []
+    for kind, known_keys in named.items():
+        for key, words in (vocabulary(template_key).get(f"{kind[:-1]}ies" if kind == "capability" else f"{kind}s")
+                           or {}).items():
+            if key not in known_keys:
+                found.append(f"the vocabulary names {kind} {key!r}, which the flows do not have")
+            elif not isinstance(words, dict) or any(not words.get(locale) for locale in LOCALES):
+                found.append(f"{kind} {key!r} has no words in every locale")
+    terms = vocabulary(template_key).get("terms") or {}
+    for kernel_type, term in (vocabulary(template_key).get("kernel") or {}).items():
+        if kernel_type not in SCREEN_NOUNS:
+            found.append(f"the vocabulary names kernel type {kernel_type!r}, which no screen is named after")
+        elif term not in terms:
+            found.append(f"kernel type {kernel_type!r} names term {term!r}, which the vocabulary does not have")
     return found

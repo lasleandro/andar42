@@ -25,7 +25,7 @@ from ..core.access import Principal
 from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Connection, Project
-from ..services import connections, project_mappings
+from ..services import connections, installation, project_mappings
 from ..services.idempotency import run_once
 from .guards import settings_admin, settings_write
 
@@ -110,7 +110,7 @@ def list_connections(project_id: int, principal: Principal = Depends(settings_ad
 def create_connection(project_id: int, body: ConnectionIn, request: Request,
                       principal: Principal = Depends(settings_write), db: Session = Depends(get_db)) -> JSONResponse:
     def create() -> tuple[int, dict]:
-        _project(db, principal, project_id)
+        project = _project(db, principal, project_id)
         try:
             connection = connections.create_connection(
                 db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id, project_id=project_id,
@@ -118,6 +118,7 @@ def create_connection(project_id: int, body: ConnectionIn, request: Request,
                 service_account_json=body.service_account_key)
         except connections.ConnectionRefused as refused:
             raise _refused(refused) from None
+        installation.activate_when_ready(db, project, principal.user_id)  # roadmap WB4 step 4
         return status.HTTP_201_CREATED, {"data": body_of(connection)}
 
     return run_once(db, principal, request, {"project_id": project_id, **body.model_dump(mode="json")}, create)

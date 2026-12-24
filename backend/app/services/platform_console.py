@@ -52,7 +52,8 @@ def tenant_body(tenant: Tenant) -> dict[str, Any]:
 
 
 def list_tenants(db: Session) -> list[dict[str, Any]]:
-    return [tenant_body(t) for t in db.query(Tenant).order_by(Tenant.display_name)]
+    """Every customer's tenant; the platform's sandbox (roadmap WB4, D-WB8) is not one."""
+    return [tenant_body(t) for t in db.query(Tenant).filter(Tenant.sandbox.is_(False)).order_by(Tenant.display_name)]
 
 
 def create_tenant(db: Session, *, key: str, name: str, domain: str, admin_email: str, jit: bool = False,

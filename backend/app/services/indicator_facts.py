@@ -23,7 +23,7 @@ from . import event_feed
 from .indicator_catalog import Indicator, bindings
 from .panel import SOON, visible_cases
 from .projection import visible_runs
-from .templates import TEMPLATES, template_office
+from .templates import TemplateRef, known, template_office, template_ref
 
 #: The most facts one number reads; beyond it the answer says it was cut. A year of a busy office (40 cases a day) is
 #: about 15,000 cases and 60,000 tasks. Lists of ids go to the database as subqueries, never as parameters.
@@ -71,14 +71,14 @@ def _hours(later: datetime, earlier: datetime) -> float:
 
 
 @cache
-def _desks_of_template(template_key: str) -> dict[str, str]:
+def _desks_of_template(template_key: TemplateRef) -> dict[str, str]:
     return {node: desk["key"] for desk in template_office(template_key)["desks"] for node in desk["nodes"]}
 
 
 def _desk_of(project: Project | None) -> dict[str, str]:
-    if project is None or project.template_key not in TEMPLATES:
+    if project is None or not known(template_ref(project)):
         return {}
-    return _desks_of_template(project.template_key)
+    return _desks_of_template(template_ref(project))
 
 
 def _seen_runs(scope: Scope):
@@ -155,7 +155,7 @@ _DEADLINE_CASE = and_(Case.tenant_id == Deadline.tenant_id, Case.id == Deadline.
 
 
 def _binds(project: Project):
-    return bindings(project.template_key)
+    return bindings(template_ref(project))
 
 
 def _deadlines(scope: Scope, *where) -> tuple[list[tuple[Any, str]], Any]:

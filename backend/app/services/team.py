@@ -16,11 +16,11 @@ from sqlalchemy.orm import Session
 
 from ..models import AccessGrant, Project, TenantMembership, User
 from . import avatars, desks
-from .templates import TEMPLATES, template_flows
+from .templates import TemplateRef, known, template_flows, template_ref
 
 
 @cache
-def _node_roles(template_key: str) -> dict[str, str]:
+def _node_roles(template_key: TemplateRef) -> dict[str, str]:
     """The role of every human task in the template's flows, by node id."""
     roles: dict[str, str] = {}
     for text in template_flows(template_key).values():
@@ -58,7 +58,7 @@ def _members(db: Session, project: Project, viewer_user_id: int | None) -> tuple
 
 def team(db: Session, project: Project, viewer_user_id: int) -> list[dict[str, Any]]:
     """Each desk with its agent and the people who can take its tasks, in the layout's order."""
-    roles = _node_roles(project.template_key) if project.template_key in TEMPLATES else {}
+    roles = _node_roles(template_ref(project)) if known(template_ref(project)) else {}
     holds, people = _members(db, project, viewer_user_id)
     shown = []
     for desk in desks.layout(project)["desks"]:

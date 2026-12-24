@@ -1,7 +1,7 @@
 """Flow versions and runs of a project, for the tenant's administrators (roadmap FC3 steps 7 and 8).
 
-- `POST /api/v1/projects/{id}/flows` publishes a YAML definition as the next immutable version; the answer lists every
-  publication rule it breaks.
+- `POST /api/v1/projects/{id}/flows` is retired (roadmap WB4 step 6): the Andar 42 team publishes flows from the
+  platform console (`api/installations.py`), and installs and upgrades templates there.
 - `GET /api/v1/projects/{id}/flows` lists the published versions.
 - `POST /api/v1/projects/{id}/runs` starts a run on a version (the latest unless one is named); `simulation` runs the
   same graph with connectors that only record what they would do.
@@ -26,7 +26,7 @@ from ..core.database import get_db
 from ..error_responses import api_error
 from ..flows.definition import FlowDefinition
 from ..flows.validator import edges
-from ..models import FlowEffect, FlowRun, FlowTask, FlowVersion, NodeActivation, Project
+from ..models import FlowRun, FlowVersion, Project
 from ..services import flow_runs
 from ..services.idempotency import run_once
 from .guards import tenant_admin, tenant_admin_write
@@ -42,12 +42,6 @@ _REFUSALS = {
 }
 
 InputValue = Union[Annotated[str, StringConstraints(max_length=500)], int, bool]
-
-
-class PublishIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    #: The flow's YAML text.
-    definition: str = Field(min_length=1, max_length=200_000)
 
 
 class StartIn(BaseModel):
@@ -88,19 +82,9 @@ def list_versions(project_id: int, principal: Principal = Depends(tenant_admin),
 
 
 @router.post("/projects/{project_id}/flows", status_code=status.HTTP_201_CREATED)
-def publish_version(project_id: int, body: PublishIn, request: Request, principal: Principal = Depends(tenant_admin_write),
-                    db: Session = Depends(get_db)) -> JSONResponse:
-    """Publish the next version of a flow."""
-
-    def create() -> tuple[int, dict]:
-        _project(db, principal, project_id)
-        try:
-            version = flow_runs.publish(db, principal, project_id, body.definition)
-        except flow_runs.FlowRefused as refused:
-            raise _refused(refused) from None
-        return status.HTTP_201_CREATED, {"data": _version_body(version)}
-
-    return run_once(db, principal, request, {"project_id": project_id, **body.model_dump()}, create)
+def publish_version(project_id: int, principal: Principal = Depends(tenant_admin_write)) -> None:
+    """Retired (roadmap WB4 step 6, D-WB1): the Andar 42 team publishes flows, from the platform console."""
+    raise api_error(status.HTTP_403_FORBIDDEN, error_codes.ACCESS_DENIED, "Flows are published by the Andar 42 team.")
 
 
 @router.post("/projects/{project_id}/runs", status_code=status.HTTP_201_CREATED)
@@ -115,26 +99,9 @@ def start_run(project_id: int, body: StartIn, request: Request, principal: Princ
                                   body.simulation)
         except flow_runs.FlowRefused as refused:
             raise _refused(refused) from None
-        return status.HTTP_201_CREATED, {"data": _run_body(db, run)}
+        return status.HTTP_201_CREATED, {"data": flow_runs.run_body(db, run)}
 
     return run_once(db, principal, request, {"project_id": project_id, **body.model_dump()}, create)
-
-
-def _run_body(db: Session, run: FlowRun) -> dict:
-    version = db.get(FlowVersion, run.flow_version_id)
-    path = db.query(NodeActivation).filter(NodeActivation.run_id == run.id).order_by(NodeActivation.id).all()
-    tasks = db.query(FlowTask).filter(FlowTask.run_id == run.id).order_by(FlowTask.id).all()
-    effects = db.query(FlowEffect).filter(FlowEffect.run_id == run.id).order_by(FlowEffect.id).all()
-    return {
-        "id": run.id, "project_id": run.project_id, "carteira_id": run.carteira_id, "flow_version_id": version.id,
-        "flow_key": version.flow_key,
-        "version": version.version, "status": run.status, "outcome": run.outcome, "simulation": run.simulation,
-        "path": [{"node": a.node, "visit": a.visit, "entered_at": a.entered_at.isoformat()} for a in path],
-        "tasks": [{"id": t.id, "node": t.node, "visit": t.visit, "role": t.role, "status": t.status,
-                   "decision": t.decision} for t in tasks],
-        "effects": [{"node": e.node, "visit": e.visit, "capability": e.capability, "status": e.status,
-                     "receipt": e.receipt} for e in effects],
-    }
 
 
 @router.get("/runs/{run_id}")
@@ -142,7 +109,7 @@ def get_run(run_id: int, principal: Principal = Depends(tenant_admin), db: Sessi
     run = db.query(FlowRun).filter(FlowRun.tenant_id == principal.tenant_id, FlowRun.id == run_id).one_or_none()
     if run is None:
         raise api_error(status.HTTP_404_NOT_FOUND, error_codes.NOT_FOUND, "Run not found.")
-    return {"data": _run_body(db, run)}
+    return {"data": flow_runs.run_body(db, run)}
 
 
 def _graph_node(key: str, node) -> dict:

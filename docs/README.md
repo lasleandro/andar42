@@ -54,6 +54,18 @@ on a case and names the milestones that close it. A case's trail exports as W3C 
 proved by a second template, accounts payable, written with no platform change; its Progress section lists where the
 build departs from the plan and the three gaps the proof found.
 
+The [visual flow builder and tenant labels roadmap](FINISHED_ROADMAPS/ROADMAP_VISUAL_FLOW_BUILDER_AND_TENANT_LABELS_2026-12-22.md)
+takes templates out of the developers' hands. Templates became versioned data on the platform (the repository's
+folders are only their seed), and the Andar 42 team builds a new company's flows in a studio in the platform console
+(a full-screen canvas after n8n's editor: a searchable panel of steps, a "+" on each exit and connection, each step
+opened with what reaches it and where its exits go),
+simulates them in a sandbox tenant, compares and publishes a version, and installs, upgrades or undoes it in the
+company's tenant, confirming the tenant's name before each write: the customers are not technical, so installing is
+a service, not their task. The template's words left the screens' catalog for one resolver, and an office's
+administrators rename them in "Nomes e rótulos" (a term, a function, a desk, a decision), never the structure. Its
+Progress section lists where the build departs from the plan, and the check that proves it: the founder customer's
+template, rebuilt from an empty draft, equals its seeded version.
+
 The [office encounters roadmap](ROADMAPS/ROADMAP_OFFICE_ENCOUNTERS_2026-12-21.md) makes walking in the room lead
 somewhere: coming up to a colleague, person or agent, or clicking them, opens a small menu to walk on, leave a
 message ("recado") that waits for them in Andar 42, or see what they are doing today. Clicking a room's name opens
@@ -122,6 +134,29 @@ worker moves a run from task to timer to effect, why the product tables and not 
 how an effect waits for its approval and what happens when its outcome is unknown, and how versions and simulated runs
 behave.
 
+## What a template is made of
+
+The [ontology system reference](ONTOLOGY_SYSTEM_2026-12-22.md) is for whoever writes a template for a new office or
+changes the pieces templates are built from. It explains the split between the kernel types the platform keeps and
+the business types a template declares (an ofício, an invoice, a supplier), how a declared type is written and
+checked, how its objects keep every version of their values with the evidence behind each one, and the generic
+capabilities that let one flow step serve every template. It then covers the policies that can only narrow what
+roles allow, the case plans that start several flows on one case and close it at a milestone, the office's words, and
+the provenance export for auditors. It walks through the accounts payable template, the proof that a second
+company's work needs no platform change, and ends with the rule that keeps it so, who installs templates, a glossary
+against Palantir Foundry, CMMN, Cedar and PROV, and what is not built yet.
+
+## How a template is built
+
+The [workflow studio reference](WORKFLOW_STUDIO_2026-12-23.md) is for whoever changes the studio where the Andar 42
+team builds a company's template, or the drafts, simulations and publications behind it. It explains what a draft
+holds (its files as YAML, a revision for optimistic locking, positions kept apart from the process, the starter parts
+a new template begins with), the API and its guards, the palette served for each draft, and the canvas: what was
+taken from n8n and draw.io, how a step's exits become handles, why every edit is a new definition the server checks
+(and why a definition never leaves an exit open), adding and connecting steps, the keyboard, undo. It then covers a
+step opened in full with what it may read, the part forms, the problems drawn on the canvas, the simulation in the
+sandbox tenant, the comparison and the publication, and ends with the security measures, the tests and the limits.
+
 ## How work arrives and a case opens
 
 The [intake and cases reference](INTAKE_AND_CASES_2026-12-21.md) is for whoever connects a project to a customer's
@@ -188,8 +223,13 @@ and what was cut.
 [how to sign in](PLATFORM_GUIDE/SIGN_IN_GUIDE_PTBR_2026-12-21.md): Google accounts of the office's Workspace,
 invitations, what each refusal notice means, and what signing out ends. The
 [administration guide](PLATFORM_GUIDE/ADMINISTRATION_GUIDE_PTBR_2026-12-21.md) is for the office's administrators: the
-roles and their scopes, inviting people, changing roles, and creating projects and carteiras. The
+roles and their scopes, inviting people, changing roles, carteiras, the projects the Andar 42 team installed (version
+and history), and renaming the office's words in "Nomes e rótulos". The
 [panel guide](PLATFORM_GUIDE/PANEL_GUIDE_PTBR_2026-12-21.md) is for the people who do the work: how entries arrive,
 what the queue's marks mean, deciding a triage or a conflict, and the case page with its history. The
 [platform console guide](PLATFORM_GUIDE/PLATFORM_CONSOLE_GUIDE_PTBR_2026-12-21.md) is for Kognita's platform operators,
-not the offices: who holds the role, creating an office, suspending one, and the console's own trail.
+not the offices: who holds the role, creating an office, suspending one, the templates, installing a template in an
+office, and the console's own trail. The [workflow studio guide](PLATFORM_GUIDE/WORKFLOW_STUDIO_GUIDE_PTBR_2026-12-23.md)
+is for the same team, when it builds a template: the screen, the kinds of step, adding and connecting steps, opening a
+step, the keyboard, what each problem asks for, the other parts of a template, simulating, comparing and publishing,
+with a short flow built from start to end.

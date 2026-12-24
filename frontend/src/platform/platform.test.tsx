@@ -51,7 +51,6 @@ describe('platform console (FC7 step 0)', () => {
     expect(await table.findByText('Escritório Modelo')).toBeTruthy()
     expect(table.queryByRole('button', { name: 'Suspender Kognita' })).toBeNull()  // not its own office
     fireEvent.click(table.getByRole('button', { name: 'Suspender Escritório Modelo' }))
-    expect(within(screen.getByRole('list', { name: 'Trilha do console' })).getByText('Escritório criado: Escritório Modelo')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Novo' } })
     fireEvent.change(screen.getByLabelText('Chave (letras minúsculas, números e hífen)'), { target: { value: 'Novo' } })
@@ -61,13 +60,17 @@ describe('platform console (FC7 step 0)', () => {
     await waitFor(() => expect(calls.filter(c => c.method !== 'GET')).toEqual([
       { method: 'PUT', path: '/api/v1/platform/tenants/3/status', body: { status: 'suspended' } },
       { method: 'POST', path: '/api/v1/platform/tenants', body: { key: 'novo', name: 'Novo', domain: 'novo.test', admin_email: 'socia@novo.test' } }]))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Trilha' }), { button: 0 })
+    expect(within(screen.getByRole('list', { name: 'Trilha do console' })).getByText('Escritório criado: Escritório Modelo')).toBeTruthy()
+    expect(window.location.search).toBe('?tab=trail')
     fireEvent.keyDown(screen.getByRole('button', { name: 'Menu da conta' }), { key: 'Enter' })
     expect(screen.getByRole('menuitem', { name: 'Configuração da plataforma' }).getAttribute('href')).toBe('/platform')
   })
 
   it('lists the platform roles, adds an operator by e-mail and removes another, never oneself', async () => {
     const calls = stubServer()
-    renderAt('/platform')
+    renderAt('/platform?tab=operators')
+    expect(await screen.findByRole('tab', { name: 'Operadores', selected: true })).toBeTruthy()
     const list = within(await screen.findByRole('list', { name: 'Operadores da plataforma' }))
     expect(await list.findByText('ana@kognita.test')).toBeTruthy()
     expect(list.queryByRole('button', { name: 'Remover op@kognita.test' })).toBeNull()

@@ -23,7 +23,7 @@ from ..models import AccessGrant, FlowRun, FlowTask, NodeActivation, Project
 from . import desks
 from .flow_tasks import decidable_tasks
 from .panel import entries_and_cases, entry_id_of, task_summary, with_assignees
-from .templates import TEMPLATES, template_office
+from .templates import TemplateRef, known, template_office, template_ref
 
 MAX_ITEMS = 500
 #: Whose open tasks: the ones the person may decide, or, for a manager, every one of the runs they see (roadmap MR0).
@@ -32,8 +32,8 @@ SCOPES = ("mine", "office")
 DESK_STATES = ("failure", "awaiting_approval", "awaiting_data", "free")
 
 
-def _desk_by_node(template_key: str) -> dict[str, str]:
-    if template_key not in TEMPLATES:
+def _desk_by_node(template_key: TemplateRef) -> dict[str, str]:
+    if not known(template_key):
         return {}
     return {node: desk["key"] for desk in template_office(template_key)["desks"] for node in desk["nodes"]}
 
@@ -88,7 +88,7 @@ def task_items(db: Session, tasks: list[FlowTask], now: datetime) -> list[dict[s
         entry = entries.get(entry_id_of(run))
         case = cases.get(entry.case_id) if entry else None
         project = projects.get(run.project_id)
-        desk = _desk_by_node(project.template_key if project else "").get(task.node)
+        desk = _desk_by_node(template_ref(project)).get(task.node)
         items.append(task_summary(task, run, entry, case, now) | {
             "project_id": run.project_id, "desk": desk, "desk_title": desk_titles.get(run.project_id, {}).get(desk),
             "case": {"id": case.id, "code": case.code, "reference": case.reference} if case else None,
@@ -108,8 +108,8 @@ def _stalled(db: Session, principal: Principal, project_id: int | None) -> list[
             .where(NodeActivation.run_id.in_([r.id for r in runs])).group_by(NodeActivation.run_id).subquery())
     nodes = dict(db.execute(select(NodeActivation.run_id, NodeActivation.node)
                             .join(last, and_(last.c.run_id == NodeActivation.run_id, last.c.id == NodeActivation.id))).tuples().all())
-    templates = dict(db.execute(select(Project.id, Project.template_key)
-                                .where(Project.id.in_({r.project_id for r in runs}))).tuples().all())
+    templates = {project.id: template_ref(project)
+                 for project in db.scalars(select(Project).where(Project.id.in_({r.project_id for r in runs})))}
     return [{"run_id": r.id, "project_id": r.project_id, "status": r.status, "node": nodes.get(r.id),
              "desk": _desk_by_node(templates[r.project_id]).get(nodes.get(r.id, "")), "simulation": r.simulation}
             for r in runs]

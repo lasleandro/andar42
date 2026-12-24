@@ -27,10 +27,11 @@ from ..flows.registry import PRODUCT_CATALOG
 from ..models import Case, FlowRun, FlowTask, OfficeEvent, Project, User
 from . import avatars, desks, event_feed, team
 from .data_center import published_definitions, system_states
-from .event_vocabulary import (DEFAULT_LOCALE, LOCALES, decision_phrase, node_phrase, node_place, term_label,
-                               vocabulary)
+from .event_vocabulary import DEFAULT_LOCALE, vocabulary
+from .labels import Words
 from .projection import visible_runs
 from .stations import template_stations
+from .templates import template_ref
 
 #: An entry's source, by the system it is read from.
 SOURCE_SYSTEMS = {"gmail": "gmail", "sheet": "sheets"}
@@ -70,24 +71,8 @@ def _person(user_id: int, rows: dict[int, tuple], viewer: int) -> dict[str, Any]
             "avatar": dict(avatar) if avatar else avatars.derived(user_id), "removed": False}
 
 
-class _Words:
-    """The template's words in the reader's language."""
-
-    def __init__(self, template_key: str | None, locale: str):
-        self.template, self.locale = template_key, locale
-
-    def phrase(self, flow: str, node: str) -> str | None:
-        return node_phrase(self.template, flow, node, self.locale)
-
-    def decision(self, flow: str, node: str, outcome: str) -> str | None:
-        return decision_phrase(self.template, flow, node, outcome, self.locale)
-
-    def place(self, flow: str, node: str, system: str) -> str | None:
-        return term_label(self.template, node_place(self.template, flow, node, system), self.locale)
-
-
 def _touchpoints(layout: dict, nodes: dict, catalog: dict[str, Capability], steps: Counter, failures: Counter,
-                 words: _Words) -> list[dict[str, Any]]:
+                 words: Words) -> list[dict[str, Any]]:
     """One per desk, system, access and place: the steps that act there, with what completed and what did not. A
     failure counts against the step's first system, or, for a pause, against the system of the paused connection."""
     merged: dict[tuple, dict[str, Any]] = {}
@@ -118,7 +103,7 @@ def actor_network(db: Session, principal: Principal, project: Project, days: int
                   locale: str = DEFAULT_LOCALE, case_id: int | None = None, run_ids: list[int] | None = None) -> dict[str, Any]:
     """The people, agents, tasks, touchpoints, arrivals and systems of the period, as the reader may see them; of one
     case when `case_id` (with its `run_ids`) is given."""
-    words = _Words(project.template_key, locale if locale in LOCALES else DEFAULT_LOCALE)
+    words = Words(project, locale)
     layout = desks.layout(project)
     desk_of = {node: desk["key"] for desk in layout["desks"] for node in desk["nodes"]}
     definitions = published_definitions(db, project)
@@ -169,8 +154,8 @@ def actor_network(db: Session, principal: Principal, project: Project, days: int
         if spec is not None and spec.title not in item["titles"]:
             item["titles"].append(spec.title)
         for outcome, count in outcomes.items():
-            item["outcomes"].append({"node": node, "outcome": outcome, "phrase": words.decision(flow, node, outcome),
-                                     "count": count})
+            item["outcomes"].append({"node": node, "outcome": outcome, "phrase": words.decision_phrase(flow, node, outcome),
+                                     "label": words.decision(outcome), "count": count})
             item["decided"] += count
     queue: Counter = Counter()
     for (node, user_id), count in open_tasks.items():
@@ -196,7 +181,7 @@ def actor_network(db: Session, principal: Principal, project: Project, days: int
     catalog = dict(PRODUCT_CATALOG.capabilities)
     touchpoints = _touchpoints(layout, nodes, catalog, steps, failures, words)
     start = desk_of.get(definitions[0].start) if definitions else None
-    sources = {term: source for source, term in vocabulary(project.template_key)["sources"].items()}
+    sources = {term: source for source, term in vocabulary(template_ref(project))["sources"].items()}
     arrived = [{"desk": start, "system": SOURCE_SYSTEMS.get(sources.get(term, ""), "andar42"),
                 "source": sources.get(term), "count": count} for term, count in arrivals.items() if start]
     shown = {t["system"] for t in touchpoints} | {a["system"] for a in arrived}

@@ -20,10 +20,10 @@ from ..flows.definition import ConnectorCall, FlowDefinition, NativeStep, ref_ty
 from ..flows.registry import PRODUCT_CATALOG
 from ..models import DeclaredObject, FlowRun, FlowTask, FlowVersion, ObjectRevision, Project
 from . import objects
-from .event_vocabulary import attribute_label, state_label, term_label, type_term
+from .labels import Words
 from .object_view import evidence_of, visible_types
 from .office_events import member
-from .templates import template_ontology
+from .templates import template_ontology, template_ref
 
 
 def _value_type(definition: FlowDefinition, catalog: Catalog, ref: str) -> str | None:
@@ -45,7 +45,7 @@ def _value_type(definition: FlowDefinition, catalog: Catalog, ref: str) -> str |
 def task_objects(db: Session, task: FlowTask) -> list[DeclaredObject]:
     """The objects of declared types the task binds, in the order the task binds them."""
     run = db.get(FlowRun, task.run_id)
-    ontology = template_ontology(db.get(Project, run.project_id).template_key)
+    ontology = template_ontology(template_ref(db.get(Project, run.project_id)))
     definition = FlowDefinition.model_validate(db.get(FlowVersion, run.flow_version_id).definition)
     catalog = Catalog(capabilities=PRODUCT_CATALOG.capabilities, functions=PRODUCT_CATALOG.functions, ontology=ontology)
     found = []
@@ -65,10 +65,10 @@ def bound_objects(db: Session, principal: Principal, task: FlowTask) -> list[Dec
     return [obj for obj in task_objects(db, task) if obj.type_key in shown]
 
 
-def _attributes(template_key: str, obj: DeclaredObject, revision: ObjectRevision, locale: str) -> list[dict]:
-    spec = template_ontology(template_key).types[obj.type_key]
+def _attributes(words: Words, obj: DeclaredObject, revision: ObjectRevision) -> list[dict]:
+    spec = template_ontology(words.ref).types[obj.type_key]
     evidence = revision.evidence or {}
-    return [{"name": name, "label": attribute_label(template_key, obj.type_key, name, locale),
+    return [{"name": name, "label": words.attribute(obj.type_key, name),
              "range": attribute.range, "required": attribute.required, "choices": attribute.values,
              "value": revision.attributes.get(name), "evidence_id": evidence.get(name),
              "doubt": evidence.get(name) is None}
@@ -78,18 +78,18 @@ def _attributes(template_key: str, obj: DeclaredObject, revision: ObjectRevision
 def for_task(db: Session, principal: Principal, task: FlowTask, locale: str) -> list[dict]:
     """Each bound object with its current revision: every declared attribute, its value (absent when the proposal
     lacks it), its evidence, and `doubt` when no evidence backs it."""
-    template_key = db.get(Project, db.get(FlowRun, task.run_id).project_id).template_key
+    words = Words(db.get(Project, db.get(FlowRun, task.run_id).project_id), locale)
     reviewed = []
     for obj in bound_objects(db, principal, task):
         revision = objects.current(db, obj)
-        attributes = _attributes(template_key, obj, revision, locale)
+        attributes = _attributes(words, obj, revision)
         excerpts = evidence_of(db, [a["evidence_id"] for a in attributes if a["evidence_id"]])
         for attribute in attributes:
             attribute["evidence"] = excerpts.get(attribute.pop("evidence_id"))
         reviewed.append({
-            "id": obj.id, "type": obj.type_key, "label": term_label(template_key, type_term(template_key, obj.type_key), locale),
+            "id": obj.id, "type": obj.type_key, "label": words.type_label(obj.type_key),
             "identifier": obj.identifier, "state": obj.state,
-            "state_label": state_label(template_key, obj.type_key, obj.state, locale) if obj.state else None,
+            "state_label": words.state(obj.type_key, obj.state),
             "revision": revision.number, "basis": revision.basis, "attributes": attributes})
     return reviewed
 

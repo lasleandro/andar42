@@ -4,6 +4,7 @@ import AppShell from './AppShell'
 import StartPage from './home/StartPage'
 import { SessionProvider } from './auth/SessionContext'
 import { InboxProvider } from './inbox/InboxContext'
+import { WordsProvider } from './words/WordsContext'
 import { replacePage } from './services/navigation'
 import { usePath } from './services/router'
 import { useLocale } from './localeContext'
@@ -21,11 +22,13 @@ import PanelPage from './panel/PanelPage'
 // The flow view brings React Flow: loaded only when it is opened.
 const FlowPage = lazy(() => import('./panel/FlowPage'))
 const IndicatorsPage = lazy(() => import('./panel/indicators/IndicatorsPage'))
+// The template builder brings React Flow; only the Andar 42 team opens it (roadmap WB2).
+const TemplateEditorPage = lazy(() => import('./platform/builder/TemplateEditorPage'))
 
 /** The pages: the server and the dev server answer every path with the app shell, and the header's links open them in
  * the same document (`openPage`), so the header stays in place between them. */
 export default function App() {
-  return <SessionProvider><InboxProvider><Page /></InboxProvider></SessionProvider>
+  return <SessionProvider><WordsProvider><InboxProvider><Page /></InboxProvider></WordsProvider></SessionProvider>
 }
 
 /** An old address that moved: the page at its new one. */
@@ -70,6 +73,11 @@ function Page() {
   }
   if (path === '/platform') {
     return <AppShell title={message(locale, 'admin.platform.title')}><PlatformPage /></AppShell>
+  }
+  const draft = path.match(/^\/platform\/templates\/([a-z][a-z0-9_]*)\/(\d+)$/)
+  if (draft) {
+    return <AppShell title={message(locale, 'admin.builder.title')}><Suspense fallback={null}>
+      <TemplateEditorPage key={path} templateKey={draft[1]} version={draft[2]} /></Suspense></AppShell>
   }
   if (path === '/oauth/consent') {
     return <AppShell title={message(locale, 'auth.consent.approve')}><ConsentPage /></AppShell>

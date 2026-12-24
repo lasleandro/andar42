@@ -25,7 +25,7 @@ from ..core.access import Principal
 from ..models import AccessGrant, Entry, FlowRun, FlowTask, OfficeEvent, TenantMembership, User
 from .audit import record_event
 from .office_events import SYSTEM, Actor, RunScope, member, record_office_event, run_scope
-from .templates import TEMPLATES, template_office
+from .templates import TemplateRef, known, template_office
 
 QUEUE, DISTRIBUTION = "continuity_then_queue", "continuity_then_distribution"
 MANAGER_ROLES = frozenset({"tenant_admin", "project_admin"})
@@ -70,9 +70,9 @@ def is_manager(db: Session, principal: Principal, project_id: int) -> bool:
                                            AccessGrant.project_id == project_id))) or False
 
 
-def policy(template_key: str | None, role: str) -> str:
+def policy(template_key: TemplateRef, role: str) -> str:
     """How the station of `role` assigns a task without continuity: the department's queue unless it distributes."""
-    if template_key not in TEMPLATES:
+    if not known(template_key):
         return QUEUE
     for station in template_office(template_key).get("stations") or []:
         if role in station.get("roles", []):

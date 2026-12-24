@@ -5,23 +5,32 @@ import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { useLocale } from '../localeContext'
 import { message } from '../messages'
-import { eventText, formatDateTime, labelOr } from '../panel/labels'
+import { actionLabel, eventText, formatDateTime, labelOr } from '../panel/labels'
 import { listTrail, type TrailEvent, type TrailFilter } from '../services/admin'
 import { NativeSelect } from '../components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
+import { type OfficeWords } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 // The families the filter offers; the gestor de configuração reads only the setup ones (`SETUP_FAMILIES` in the API).
 const SETUP = ['auth', 'membership', 'invitation', 'access_grant', 'project', 'connection', 'model', 'oauth', 'secret', 'user']
 const WORK = ['entry', 'case', 'task', 'deadline', 'draft', 'alert', 'flow', 'mcp', 'message']
 
-function actionText(locale: Parameters<typeof labelOr>[0], event: TrailEvent): string {
+function actionText(locale: Parameters<typeof labelOr>[0], words: OfficeWords, event: TrailEvent): string {
   const { action } = event
-  return eventText(locale, event, labelOr(locale, `admin.trail.action.${action}`, labelOr(locale, `panel.event.${action}`, action)))
+  return eventText(locale, words, event, labelOr(locale, `admin.trail.action.${action}`, actionLabel(locale, words, action)))
+}
+
+/** Who acted: the person; for what the Andar 42 team did in the office (roadmap WB4 step 6), the team and its member. */
+function actorText(locale: Parameters<typeof labelOr>[0], event: TrailEvent): string {
+  if (event.details?.by !== 'platform') return event.actor_email ?? 'Andar 42'
+  return [message(locale, 'admin.trail.byPlatform'), event.actor_email].filter(Boolean).join(' · ')
 }
 
 /** The office's trail (FC6b step 5): who did what, when and from where, newest first, filtered and paged. */
 export default function TrailPanel() {
   const { locale } = useLocale()
+  const words = useWords()
   const { session } = useSession()
   const families = session?.roles.includes('tenant_admin') ? [...SETUP, ...WORK] : SETUP
   const [filter, setFilter] = useState<TrailFilter>({})
@@ -65,8 +74,8 @@ export default function TrailPanel() {
             <TableCell className="whitespace-nowrap text-ink-muted">{formatDateTime(locale, event.created_at)}</TableCell>
             <TableCell><span className="flex items-center gap-2">
               {event.actor_avatar ? <AvatarHead avatar={event.actor_avatar} size={24} /> : <RobotFace kind="rules" size={24} />}
-              <span className="font-bold text-navy">{event.actor_email ?? 'Andar 42'}</span></span></TableCell>
-            <TableCell>{actionText(locale, event)}</TableCell>
+              <span className="font-bold text-navy">{actorText(locale, event)}</span></span></TableCell>
+            <TableCell>{actionText(locale, words, event)}</TableCell>
             <TableCell className="text-ink-muted">{event.case_id
               ? <a className="font-bold text-accent underline" href={`/cases/${event.case_id}`}>{message(locale, 'admin.trail.case', { id: event.case_id })}</a>
               : event.resource_type && `${labelOr(locale, `admin.trail.resource.${event.resource_type}`, event.resource_type)} #${event.resource_id}`}</TableCell>

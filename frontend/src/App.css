@@ -42,3 +42,80 @@ html:has(.office-room) { background-color: #9ad57e; }
   .flow-canvas .react-flow__edge.is-path .react-flow__edge-path { animation: none; }
   .encounter-balloon { animation: none; }
 }
+/* The template builder's canvas (roadmap WB2): bright cards per node type, a ring where the server found a problem. */
+.builder-mark { position: absolute; top: -10px; right: 8px; padding: 1px 8px; border-radius: 999px; font-size: .62rem; font-weight: 700; background: var(--color-surface); border: 1px solid currentColor; }
+.studio-node.mark-added { box-shadow: 0 0 0 3px var(--color-success); }
+.studio-node.mark-added .builder-mark, .builder-legend.mark-added { color: var(--color-success); }
+.studio-node.mark-changed { box-shadow: 0 0 0 3px var(--color-warning); }
+.studio-node.mark-changed .builder-mark, .builder-legend.mark-changed { color: var(--color-warning); }
+.studio-node.mark-visited { box-shadow: 0 0 0 3px var(--color-accent-secondary); }
+.studio-node.mark-visited .builder-mark, .builder-legend.mark-visited { color: var(--color-accent-secondary); }
+.studio-node.mark-waiting { box-shadow: 0 0 0 3px var(--color-ai); }
+.studio-node.mark-waiting .builder-mark, .builder-legend.mark-waiting { color: var(--color-ai); }
+.builder-legend { padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+.studio-canvas .react-flow__edge-path.is-marked { stroke: var(--color-accent-secondary); stroke-width: 2.5; }
+.yaml-editor { position: relative; display: grid; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); font: .75rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.yaml-editor > pre, .yaml-editor > textarea { grid-area: 1 / 1; margin: 0; padding: 10px 12px; white-space: pre; overflow: auto; font: inherit; tab-size: 2; }
+.yaml-editor > pre { pointer-events: none; color: var(--color-ink); }
+.yaml-editor > textarea { resize: vertical; min-height: inherit; border: 0; background: transparent; color: transparent; caret-color: var(--color-ink); outline: none; }
+.yaml-editor:focus-within { box-shadow: 0 0 0 2px var(--color-focus); }
+.yaml-editor .yaml-key { color: var(--color-accent); font-weight: 700; }
+.yaml-editor .yaml-string { color: var(--color-warning); }
+.yaml-editor .yaml-scalar { color: var(--color-ai); }
+.yaml-editor .yaml-comment { color: var(--color-ink-muted); font-style: italic; }
+
+/* The template studio (after n8n's editor): a full-height frame under the app header, a top bar, the parts on the
+   left, the canvas in the middle with floating controls, and a drawer on the right. */
+.app-shell:has(.studio) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; }
+.shell-main:has(> .studio) { display: flex; flex: 1; min-height: 0; padding: 0; }
+.shell-main > .studio { max-width: none; margin: 0; }
+.studio { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.studio-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-surface) 88%, transparent); backdrop-filter: blur(6px); }
+.studio-body { display: flex; flex: 1; min-height: 0; }
+.studio-rail { display: flex; flex: none; flex-direction: column; gap: 2px; width: 15rem; padding: 14px 12px; overflow-y: auto; border-right: 1px solid var(--color-line); background: color-mix(in srgb, var(--color-surface) 70%, transparent); }
+.studio-rail-title { margin: 0 0 4px 6px; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--color-ink-muted); }
+.studio-main { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.studio-side { position: relative; flex: none; width: 24rem; padding: 18px 18px 24px; overflow-y: auto; border-left: 1px solid var(--color-line); background: var(--color-surface); }
+.studio-scroll { flex: 1; min-height: 0; padding: 72px 28px 40px; overflow-y: auto; }
+.studio-main > .studio-scroll { padding-top: 24px; }
+.studio-stage { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; outline: none; background: linear-gradient(180deg, #fbfdfc, #f3f8f6); }
+.studio-canvas { position: absolute; inset: 0; }
+.studio-canvas .react-flow__background { color: color-mix(in srgb, var(--color-ink-muted) 35%, transparent); }
+.studio-float { position: absolute; z-index: 10; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); box-shadow: 0 6px 20px rgb(29 58 79 / .08); }
+.studio-float.is-bare { border: 0; background: transparent; box-shadow: none; }
+.studio-drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; display: flex; width: 22rem; max-width: 90%; padding: 16px; border-left: 1px solid var(--color-line); background: var(--color-surface); box-shadow: -12px 0 32px rgb(29 58 79 / .10); animation: studio-slide .16s ease-out; }
+.studio-drawer > .studio-panel { flex: 1; min-height: 0; }
+@keyframes studio-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .studio-drawer { animation: none; } }
+.studio-minimap { border: 1px solid var(--color-line); border-radius: 12px; overflow: hidden; }
+
+.studio-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; color: var(--color-surface); background: var(--tone, var(--color-accent)); }
+.studio-icon.is-large { width: 46px; height: 46px; border-radius: 14px; }
+.tone-human-task { --tone: #e08a1e; --tone-soft: #fff3df; }
+.tone-connector-call { --tone: var(--color-accent); --tone-soft: var(--color-mint-soft); }
+.tone-decision { --tone: var(--color-accent-secondary); --tone-soft: var(--color-sky); }
+.tone-wait-timer { --tone: var(--color-ai); --tone-soft: var(--color-ai-soft); }
+.tone-subflow { --tone: var(--color-navy); --tone-soft: #e6edf2; }
+.tone-native-step { --tone: #4f7d8c; --tone-soft: #e8f1f3; }
+.tone-conclusion { --tone: #c2475a; --tone-soft: #fde8eb; }
+
+.studio-node { position: relative; width: 236px; border: 2px solid color-mix(in srgb, var(--tone) 45%, var(--color-line)); border-radius: 16px; background: var(--color-surface); color: var(--color-ink); font-size: .82rem; box-shadow: 0 4px 14px rgb(29 58 79 / .07); transition: box-shadow .12s, border-color .12s; }
+.studio-node:hover { border-color: var(--tone); box-shadow: 0 8px 22px rgb(29 58 79 / .12); }
+.studio-node.is-selected { border-color: var(--tone); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 25%, transparent), 0 8px 22px rgb(29 58 79 / .12); }
+.studio-node.tone-conclusion { border-radius: 999px; }
+.studio-node.has-problem { outline: 3px dashed var(--color-danger); outline-offset: 3px; }
+.studio-start { position: absolute; top: -12px; left: 14px; display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: .66rem; font-weight: 800; color: var(--color-on-accent); background: var(--color-accent); }
+.studio-start.is-static { position: static; }
+.studio-exits { margin: 0; padding: 4px 0 8px; list-style: none; border-top: 1px dashed var(--color-line); }
+.studio-exits li { position: relative; display: flex; justify-content: flex-end; padding: 3px 16px 3px 12px; font-size: .7rem; font-weight: 700; color: var(--color-ink-muted); }
+.studio-handle.react-flow__handle { width: 12px; height: 12px; border: 2px solid var(--color-surface); background: var(--tone, var(--color-accent)); }
+.studio-handle.react-flow__handle-left { left: -7px; background: var(--color-ink-muted); }
+.studio-exits .studio-handle.react-flow__handle-right { right: -7px; }
+.studio-plus { position: absolute; top: 50%; right: -34px; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 1px solid var(--color-line); border-radius: 6px; color: var(--color-ink-muted); background: var(--color-surface); opacity: 0; transform: translateY(-50%); transition: opacity .12s; cursor: pointer; }
+.studio-node:hover .studio-plus, .studio-node.is-selected .studio-plus, .studio-plus:focus-visible { opacity: 1; }
+.studio-plus:hover { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); }
+.studio-toolbar { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); box-shadow: 0 6px 18px rgb(29 58 79 / .12); }
+.studio-canvas .react-flow__edge-path { stroke: color-mix(in srgb, var(--color-ink-muted) 70%, transparent); stroke-width: 2; }
+.studio-canvas .react-flow__edge:hover .react-flow__edge-path, .studio-canvas .react-flow__edge-path.is-selected { stroke: var(--color-accent); stroke-width: 2.5; }
+.studio-edge-tools { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); box-shadow: 0 4px 12px rgb(29 58 79 / .12); opacity: 0; pointer-events: all; transition: opacity .12s; }
+.studio-edge-tools.is-shown, .studio-edge-tools:hover, .studio-edge-tools:focus-within { opacity: 1; }

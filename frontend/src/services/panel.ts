@@ -71,7 +71,7 @@ export type NetworkPerson = {
 /** What one person did at one desk: its tasks, their decisions by outcome, and the tasks they hold open. */
 export type NetworkTask = {
   user_id: number; desk: string; titles: string[]; decided: number; open: number
-  outcomes: { node: string; outcome: string; phrase: string | null; count: number }[]
+  outcomes: { node: string; outcome: string; phrase: string | null; label?: string | null; count: number }[]
 }
 export type SystemKey = 'andar42' | 'gmail' | 'drive' | 'sheets' | 'docs' | 'model'
 export type SystemState = 'ok' | 'paused' | 'failing' | 'read_only' | 'unchecked' | 'missing'
@@ -228,6 +228,8 @@ export type EventActor =
 export type OfficeEvent = {
   id: number; at: string; verb: string; object_type: string; object_id: string | null; outcome: string | null
   simulation: boolean; actor: EventActor; term: string | null; phrase: string | null; task_title: string | null
+  /** A decision's label, the office's word for it (roadmap WB5). */
+  decision_label?: string | null
   to: { role: string | null; label: string | null; person: { user_id: number; name: string | null; removed?: boolean } | null } | null
   desk: { key: string; title: string } | null; case: { id: number; code: string } | null
 }

@@ -58,6 +58,12 @@ def set_email_context(db: Session, email: str) -> None:
     db.execute(text("SELECT set_config('app.user_email', :email, true)"), {"email": email})
 
 
+def set_platform_context(db: Session) -> None:
+    """Bind the current transaction to a platform operator, so it reads and writes the platform's templates (roadmap
+    WB0). Only the operator routes call it, after their guard. Transaction-local, like the tenant."""
+    db.execute(text("SELECT set_config('app.platform_operator', 'on', true)"))
+
+
 @contextmanager
 def tenant_transaction(sessions: Callable[[], Session], tenant_id: int) -> Iterator[Session]:
     """One short transaction bound to a tenant, committed when the block ends without an error: the unit of work of

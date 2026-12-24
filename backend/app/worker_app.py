@@ -16,12 +16,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, status
 from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from .alert_worker import AlertWorker
 from .config import Settings, get_settings
 from .digest_worker import DigestWorker
 from .flow_worker import FlowWorker, heartbeat_logger, open_checkpointer
 from .intake_worker import IntakeWorker
+from .services import templates
 from .services.intake_actions import product_connectors
 
 log = logging.getLogger("andar42.flow_worker")
@@ -34,6 +36,7 @@ def alive(last_heartbeat: float, poll_seconds: float, now: float) -> bool:
 
 def _work(settings: Settings, stop: threading.Event, state: dict) -> None:
     engine = create_engine(settings.database_url(), pool_pre_ping=True, hide_parameters=True)
+    templates.configure(sessionmaker(bind=engine))  # template versions built in the editor (roadmap WB0)
     checkpointer = None
     try:
         while checkpointer is None and not stop.is_set():

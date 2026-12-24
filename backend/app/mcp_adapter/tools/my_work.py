@@ -19,7 +19,8 @@ from ...config import get_settings
 from ...models import Case, Deadline, Draft, Entry, Evidence, Extraction, FlowRun, FlowTask, Project
 from ...services import alerts, event_feed, projection
 from ...services.panel import ENTRY_INPUT, visible_cases
-from ...services.templates import template_settings
+from ...services.labels import Words
+from ...services.templates import template_ref, template_settings
 from ..tool_spec import ToolSpec, not_found
 from .events import event_row
 
@@ -97,13 +98,28 @@ class ListMyTasks(BaseModel):
     cursor: int = Field(0, ge=0, le=projection.MAX_ITEMS)
 
 
+def _function_names(db) -> Callable[[int, str | None], str | None]:
+    """A function's name in the office's words (roadmap WB5), by project, each project's words read once."""
+    words: dict[int, Words] = {}
+
+    def name(project_id: int, role: str | None) -> str | None:
+        if role is None:
+            return None
+        if project_id not in words:
+            words[project_id] = Words(db.get(Project, project_id))
+        return words[project_id].function(role) or role
+    return name
+
+
 def list_my_tasks(db, principal, args: ListMyTasks, now: datetime) -> dict[str, Any]:
+    function_name = _function_names(db)
     keep = _FILTERS.get(args.filter or "")
     found = [i for i in projection.projection(db, principal, now)["items"]
              if keep is None or keep(i, principal.user_id, now)]
     page, paging = _page(found, args.cursor, args.limit)
     return {"read_at": now.isoformat(), "link": _link("/panel"), **paging, "items": [{
-        "task_id": i["id"], "run_id": i["run_id"], "title": i["title"], "role": i["role"], "desk": i["desk"],
+        "task_id": i["id"], "run_id": i["run_id"], "title": i["title"], "role": i["role"],
+        "function_name": function_name(i["project_id"], i["role"]), "desk": i["desk"],
         "desk_title": i["desk_title"], "case": i["case"]["code"] if i["case"] else None, "due_at": i["due_at"],
         "risk": i["risk"], "with": i["assignee"]["name"] if i["assignee"] else None, "simulation": i["simulation"],
         "link": _link(f"/cases/{i['case']['id']}") if i["case"] else _link("/panel")} for i in page]}
@@ -137,12 +153,14 @@ def search_cases(db, principal, args: SearchCases, now: datetime) -> dict[str, A
     rows = query.with_entities(Case, Project.name).order_by(Case.id.desc()).offset(args.cursor).limit(args.limit).all()
     ids = [case.id for case, _ in rows]
     steps, deadlines = _open_tasks(db, ids), _next_deadlines(db, ids)
+    function_name = _function_names(db)
     items = []
     for case, project in rows:
         current = steps[case.id][0] if steps[case.id] else None
         due = deadlines.get(case.id)
         items.append({"case": case.code, "title": case.title, "status": case.status, "project": project,
                       "step": current.title if current else None, "function": current.role if current else None,
+                      "function_name": function_name(case.project_id, current.role if current else None),
                       "next_deadline": due.isoformat() if due else None, "link": _link(f"/cases/{case.id}")})
     following = args.cursor + len(items)
     return {"items": items, "total": total, "truncated": following < total,
@@ -181,11 +199,13 @@ def get_case(db, principal, args: CaseCode, now: datetime) -> dict[str, Any]:
     deadlines = db.scalars(select(Deadline).where(Deadline.case_id == case.id, Deadline.status == "active")
                            .order_by(Deadline.due_at))
     drafts = db.scalars(select(Draft).where(Draft.case_id == case.id).order_by(Draft.id))
-    listed = template_settings(project.template_key).get("assistant_fields", [])
+    listed = template_settings(template_ref(project)).get("assistant_fields", [])
+    words = Words(project)
     return {
         "case": case.code, "title": case.title, "status": case.status, "project": project.name,
         "opened_at": case.opened_at.isoformat() if case.opened_at else None,
-        "steps": [{"step": s["title"], "function": s["role"], "desk": s["desk_title"],
+        "steps": [{"step": s["title"], "function": s["role"], "function_name": words.function(s["role"]) or s["role"],
+                   "desk": s["desk_title"],
                    "with": s["assignee"]["name"] if s["assignee"] else None, "due_at": s["due_at"], "risk": s["risk"]}
                   for s in steps],
         "deadlines": [{"kind": d.kind, "due_at": d.due_at.isoformat() if d.due_at else None, "status": d.status}
@@ -231,7 +251,7 @@ def list_my_alerts(db, principal, args: MyAlerts, now: datetime) -> dict[str, An
     cases = {c.id: c for c in visible_cases(db, principal).filter(Case.id.in_({a.case_id for a in found}))} if found else {}
     seen = [(alert, cases[alert.case_id]) for alert in found if alert.case_id in cases]
     page, paging = _page(seen, args.cursor, args.limit)
-    items = [{"kind": alert.kind, "title": alerts.title(alert, case, template_settings(db.get(Project, case.project_id).template_key)),
+    items = [{"kind": alert.kind, "title": alerts.title(alert, case, template_settings(template_ref(db.get(Project, case.project_id)))),
               "case": case.code, "due_at": alert.due_at.isoformat() if alert.due_at else None,
               "escalation": alert.escalation_of is not None, "link": _link(f"/cases/{case.id}")} for alert, case in page]
     return {"items": items, **paging}

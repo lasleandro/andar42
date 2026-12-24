@@ -20,11 +20,11 @@ from ..models import (AuditEvent, Case, DeclaredObject, Entry, FlowEffect, FlowR
                       Project, TriggerFiring)
 from ..ontology.plan import Milestone, Trigger
 from .audit import record_event
-from .event_vocabulary import milestone_label
 from .flow_runs import open_run
+from .labels import Words
 from .office_events import run_scope
 from .panel import case_run_ids
-from .templates import template_plan
+from .templates import template_plan, template_ref
 
 
 def _published(db: Session, project_id: int, flow_key: str) -> FlowVersion | None:
@@ -58,7 +58,7 @@ def on_event(db: Session, event: OfficeEvent) -> list[int]:
         return []
     project = db.get(Project, event.project_id)
     started = []
-    for trigger in template_plan(project.template_key).triggers:
+    for trigger in template_plan(template_ref(project)).triggers:
         on = trigger.on
         if on.is_intake or (on.verb, on.object) != (event.verb, event.object_type):
             continue
@@ -77,7 +77,7 @@ def on_state(db: Session, obj: DeclaredObject) -> list[int]:
         return []
     project = db.get(Project, obj.project_id)
     started = []
-    for trigger in template_plan(project.template_key).triggers:
+    for trigger in template_plan(template_ref(project)).triggers:
         if (trigger.on.type, trigger.on.state, trigger.on.verb) != (obj.type_key, obj.state, None):
             continue
         given = {"case": str(obj.case_id), "object": str(obj.id)}
@@ -103,9 +103,10 @@ def _reached(db: Session, case: Case, milestone: Milestone) -> bool:
 
 def milestones(db: Session, case: Case, locale: str) -> list[dict[str, Any]]:
     """The plan's milestones on the case, in the template's words, each reached or not, as of now."""
-    template_key = db.get(Project, case.project_id).template_key
-    return [{"key": key, "label": milestone_label(template_key, key, locale), "reached": _reached(db, case, milestone)}
-            for key, milestone in template_plan(template_key).milestones.items()]
+    project = db.get(Project, case.project_id)
+    words = Words(project, locale)
+    return [{"key": key, "label": words.milestone(key), "reached": _reached(db, case, milestone)}
+            for key, milestone in template_plan(template_ref(project)).milestones.items()]
 
 
 def for_task(db: Session, task: FlowTask, locale: str) -> list[dict[str, Any]]:
@@ -120,7 +121,7 @@ def close_if_reached(db: Session, case_id: int | None) -> bool:
     case = db.get(Case, case_id) if case_id else None
     if case is None or case.status == "closed":
         return False
-    plan = template_plan(db.get(Project, case.project_id).template_key)
+    plan = template_plan(template_ref(db.get(Project, case.project_id)))
     if plan.closes_when is None or not _reached(db, case, plan.milestones[plan.closes_when]):
         return False
     case.status = "closed"

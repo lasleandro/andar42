@@ -19,8 +19,13 @@ export type TeamProfile = { professions: ProfileEntry[]; seniorities: ProfileEnt
 export type Member = Profile & { id: number; user_id: number; email: string; status: 'active' | 'inactive'; is_me: boolean; grants: Grant[] }
 export type Invitation = { id: number; email: string; grants: GrantInput[]; status: string; expires_at: string }
 export type Carteira = { id: number; project_id: number; name: string }
-export type Project = { id: number; project_key: string; name: string; template_key: string; carteiras: Carteira[] }
-export type Template = { key: string; version: string; name: string }
+/** One step of a project's installation by the Andar 42 team (roadmap WB4): installed, upgraded, undone or withdrawn. */
+export type InstallationStep = { action: 'installed' | 'upgraded' | 'undone' | 'withdrawn'; at: string; from?: string; to?: string; notes: string | null }
+/** A project: the template the Andar 42 team installed, at which version, what it still needs, and its history. */
+export type Project = {
+  id: number; project_key: string; name: string; template_key: string; carteiras: Carteira[]
+  template_version?: string; template_name?: string | null; status?: string; missing?: string[]; history?: InstallationStep[]
+}
 
 async function readList<T>(path: string): Promise<T[]> {
   const response = await apiFetch(path)
@@ -32,7 +37,6 @@ async function readList<T>(path: string): Promise<T[]> {
 export const listMembers = () => readList<Member>('/api/v1/members')
 export const listInvitations = () => readList<Invitation>('/api/v1/invitations')
 export const listProjects = () => readList<Project>('/api/v1/projects')
-export const listTemplates = () => readList<Template>('/api/v1/projects/templates')
 
 export const setMemberStatus = (membershipId: number, status: Member['status']) =>
   writeJson(`/api/v1/members/${membershipId}`, 'PATCH', { status })
@@ -47,8 +51,6 @@ export const createInvitation = (email: string, grants: GrantInput[], key: strin
   writeJson<Invitation>('/api/v1/invitations', 'POST', { email, grants }, key)
 export const revokeInvitation = (invitationId: number) => writeJson(`/api/v1/invitations/${invitationId}`, 'DELETE')
 
-export const createProject = (templateKey: string, projectKey: string, name: string, key: string) =>
-  writeJson<Project>('/api/v1/projects', 'POST', { template_key: templateKey, project_key: projectKey, name }, key)
 export const createCarteira = (projectId: number, name: string, key: string) =>
   writeJson<Carteira>(`/api/v1/projects/${projectId}/carteiras`, 'POST', { name }, key)
 
@@ -71,8 +73,18 @@ export const removeModelKey = () => writeJson('/api/v1/model-credential', 'DELET
 export type Desk = { key: string; title: string; template_title: string; agent: (Profile & { name: string }) | null }
 
 export const listDesks = (projectId: number) => readList<Desk>(`/api/v1/projects/${projectId}/desks`)
-export const renameDesk = (projectId: number, deskKey: string, name: string) =>
-  writeJson<Desk>(`/api/v1/projects/${projectId}/desks/${encodeURIComponent(deskKey)}`, 'PUT', { name })
+
+/** A word of a project the office may rename (roadmap WB6): the template's (`default`), the office's (`value`, null
+ * when it kept the template's), and whether it starts with an article (`form`). A desk's and the project's names have
+ * no language: one name for every language. */
+export type LabelEntry = {
+  key: string; kind: 'project' | 'term' | 'function' | 'desk' | 'decision' | 'state' | 'milestone'
+  default: string; value: string | null; form: 'article' | 'plain'; localized: boolean
+}
+export const getLabels = (projectId: number, locale: string) => readList<LabelEntry>(`/api/v1/projects/${projectId}/labels?locale=${locale}`)
+/** Rename some words in one language; `null` goes back to the template's. */
+export const setLabels = (projectId: number, locale: string, labels: Record<string, string | null>) =>
+  writeJson<LabelEntry[]>(`/api/v1/projects/${projectId}/labels`, 'PUT', { locale, labels })
 
 /** One event of the office's trail, as `GET /api/v1/audit/events` gives it (FC6b step 5). */
 export type TrailEvent = {

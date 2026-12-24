@@ -18,7 +18,7 @@ from functools import cache
 from typing import Any, Literal
 
 from ..models.events import VERBS
-from .templates import TEMPLATES, template_settings
+from .templates import TemplateRef, known, template_settings
 
 Unit = Literal["count", "rate", "hours", "bands", "split", "per_case"]
 LOCALES = ("pt-BR", "en-US")
@@ -178,9 +178,9 @@ def parse_bindings(block: Any, deadline_kinds: set[str]) -> Bindings:
 
 
 @cache
-def bindings(template_key: str | None) -> Bindings:
+def bindings(template_key: TemplateRef) -> Bindings:
     """The template's bindings; none for a project without a template or a template without the block."""
-    if template_key not in TEMPLATES:
+    if not known(template_key):
         return Bindings({}, {}, ())
     settings = template_settings(template_key)
     kinds = {kind["name"] for kind in (settings.get("deadlines") or {}).get("kinds", [])}

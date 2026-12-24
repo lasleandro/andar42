@@ -98,7 +98,7 @@ describe('events view', () => {
 
   it('shows a face for each kind of actor and names a removed member', async () => {
     stubServer(() => ({ data: [
-      event(3, { verb: 'decided', actor: { kind: 'member', user_id: 9, name: null, removed: true }, outcome: 'new', task_title: 'Triagem' }),
+      event(3, { verb: 'decided', actor: { kind: 'member', user_id: 9, name: null, removed: true }, outcome: 'new', decision_label: 'Caso novo', task_title: 'Triagem' }),
       event(2, { verb: 'completed', object_type: 'run', actor: { kind: 'system' } }),
       event(1, { verb: 'validated', object_type: 'document', term: 'a minuta', actor: { kind: 'agent', key: 'redacao', name: 'Redator', agent_kind: 'ai' } }),
     ] }))

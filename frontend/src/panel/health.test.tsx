@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import App from '../App'
 import { LocaleProvider } from '../locale'
 import { ToastProvider } from '../ui/ToastContext'
+import { FOUNDER_WORDS } from '../test/words'
 
 const SESSION = { user: { id: 1, email: 'ana@escritorio.test' }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles: ['project_admin'] }
 const CONNECTION = { id: 5, kind: 'google_workspace', state: 'failing', paused: false, checked_at: null, last_success_at: '2026-12-20T12:00:00+00:00',
@@ -27,6 +28,7 @@ function stubServer(session = SESSION, health: unknown = HEALTH) {
     }
     if (path === '/api/v1/auth/session') return json(session)
     if (path === '/api/v1/auth/tenants') return json({ data: [] })
+    if (path.startsWith('/api/v1/words?')) return json({ data: FOUNDER_WORDS })
     if (path === '/api/v1/office') return json({ data: [{ id: 2, name: 'Ofícios', template_key: 'juridico_oficios' }] })
     if (path === '/api/v1/projects') return json({ data: [{ id: 2, project_key: 'oficios', name: 'Ofícios', template_key: 'oficios', carteiras: [] }] })
     if (path === '/api/v1/projects/2/health') return json({ data: health })

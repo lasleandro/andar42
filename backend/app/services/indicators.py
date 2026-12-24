@@ -29,6 +29,7 @@ from .indicator_facts import BANDS, MAX_FACTS, Fact, Scope, read_facts
 from .projection import visible_projects
 from .role_catalog import REPORT_VIEWERS
 from .team import display_name
+from .templates import template_ref
 
 PERIODS = ("today", "7d", "30d", "this_month", "last_month", "custom")
 #: The longest period one question covers.
@@ -111,7 +112,7 @@ def _projects(db: Session, principal: Principal, project_id: int | None) -> dict
 
 
 def _indicator(key: str, projects: dict[int, Project]) -> Indicator:
-    indicator = find(key, {p.template_key for p in projects.values()})
+    indicator = find(key, {template_ref(p) for p in projects.values()})
     if indicator is None:
         raise ReportRefused(error_codes.REPORT_UNKNOWN_INDICATOR)
     return indicator
@@ -119,9 +120,9 @@ def _indicator(key: str, projects: dict[int, Project]) -> Indicator:
 
 def _bound(indicator: Indicator, projects: dict[int, Project]) -> bool:
     if indicator.binding == "deadlines":
-        return any(bindings(p.template_key).deadlines for p in projects.values())
+        return any(bindings(template_ref(p)).deadlines for p in projects.values())
     if indicator.binding == "milestone":
-        return any(indicator.key in bindings(p.template_key).milestones for p in projects.values())
+        return any(indicator.key in bindings(template_ref(p)).milestones for p in projects.values())
     return True
 
 
@@ -314,7 +315,7 @@ def every_item(db: Session, principal: Principal, key: str, question: Question, 
 def indicator_catalogue(db: Session, principal: Principal, locale: str = "pt-BR") -> list[dict[str, Any]]:
     """The indicators the reader can ask for over the projects they see; a member's own view lists a person's."""
     projects = _projects(db, principal, None)
-    found = catalogue({p.template_key for p in projects.values()})
+    found = catalogue({template_ref(p) for p in projects.values()})
     if not sees_team(principal):
         found = [i for i in found if i.members == "people"]
     return [describe(i, locale, _bound(i, projects)) for i in found]

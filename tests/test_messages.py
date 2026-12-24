@@ -15,13 +15,12 @@ def _once() -> dict:
 
 
 @pytest.fixture
-def room(api_client, make_member):
+def room(api_client, make_member, add_project):
     """A project with a clerk (Controladoria) and a lawyer (Conflitos)."""
     tenant, _, admin = make_member(("tenant_admin",))
     _, clerk_id, clerk = make_member((), tenant_id=tenant)
     _, lawyer_id, lawyer = make_member((), tenant_id=tenant)
-    project = api_client.post("/api/v1/projects", json={"template_key": "oficios", "project_key": "oficios", "name": "Ofícios"},
-                              headers=admin | _once()).json()["data"]["id"]
+    project = add_project(tenant)
     members = {m["user_id"]: m["id"] for m in api_client.get("/api/v1/members", headers=admin).json()["data"]}
     for user, function in ((clerk_id, "controladoria"), (lawyer_id, "conflitos")):
         assert api_client.post(f"/api/v1/members/{members[user]}/grants", headers=admin | _once(),

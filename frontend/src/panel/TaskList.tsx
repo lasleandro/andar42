@@ -10,9 +10,11 @@ import { cn } from '../lib/utils'
 import { useLocale, type Locale } from '../localeContext'
 import { message } from '../messages'
 import type { OfficeItem } from '../services/panel'
-import { formatDateTime, labelOr, RiskChip, SimulationChip, SourceIcon } from './labels'
+import { formatDateTime, RiskChip, SimulationChip, SourceIcon } from './labels'
 import { QUICK, type Quick, type WorkFilter } from './workFilter'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
+import { functionWord, type OfficeWords } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 // The tasks as a list view (FC6b step 2): saved views and a sortable table; the filters are the Painel's (roadmap PU0).
 const features = tableFeatures({
@@ -34,10 +36,7 @@ function readViews(): SavedView[] {
   }
 }
 
-const functionLabel = (locale: Locale, role: string) =>
-  labelOr(locale, `panel.function.${role}`, labelOr(locale, `admin.role.${role}`, role))
-
-function columns(locale: Locale, selected: number | null, onSelect: (id: number) => void): ColumnDef<typeof features, OfficeItem>[] {
+function columns(locale: Locale, words: OfficeWords, selected: number | null, onSelect: (id: number) => void): ColumnDef<typeof features, OfficeItem>[] {
   return [
     { id: 'task', accessorFn: item => item.title, sortFn: 'text', header: () => message(locale, 'panel.list.col.task'),
       cell: ({ row }) => {
@@ -54,7 +53,7 @@ function columns(locale: Locale, selected: number | null, onSelect: (id: number)
           {row.original.case.reference && <span className="text-xs whitespace-nowrap text-ink-muted">{row.original.case.reference}</span>}</span>
         : <span className="text-xs text-ink-muted">{message(locale, 'panel.list.noCase')}</span> },
     { id: 'desk', accessorFn: item => item.desk_title ?? '', sortFn: 'text', header: () => message(locale, 'panel.list.col.desk') },
-    { id: 'function', accessorFn: item => functionLabel(locale, item.role), sortFn: 'text', header: () => message(locale, 'panel.list.col.function') },
+    { id: 'function', accessorFn: item => functionWord(locale, words, item.role, item.project_id), sortFn: 'text', header: () => message(locale, 'panel.list.col.function') },
     { id: 'assignee', accessorFn: item => item.assignee?.name ?? '', sortFn: 'text', header: () => message(locale, 'panel.list.col.assignee'),
       cell: ({ row }) => row.original.assignee
         ? <span className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold"><AvatarHead avatar={row.original.assignee.avatar} size={22} />{row.original.assignee.name}</span>
@@ -77,9 +76,10 @@ export default function TaskList({ items, total, filter, onFilter, selected, onS
   selected: number | null; onSelect: (id: number) => void
 }) {
   const { locale } = useLocale()
+  const words = useWords()
   const [views, setViews] = useState<SavedView[]>(readViews)
   const [naming, setNaming] = useState<string | null>(null)
-  const columnDefs = useMemo(() => columns(locale, selected, onSelect), [locale, selected, onSelect])
+  const columnDefs = useMemo(() => columns(locale, words, selected, onSelect), [locale, words, selected, onSelect])
   const table = useTable({ features, columns: columnDefs, data: items, initialState: { sorting: DEFAULT_SORTING } })
 
   function storeViews(next: SavedView[]) {

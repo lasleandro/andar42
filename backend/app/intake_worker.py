@@ -32,7 +32,7 @@ from .services import channels, connections
 from .services.flow_runs import start_for_entries
 from .services.mailbox_sync import sync_mailbox
 from .services.sheets import read_intake
-from .services.templates import TEMPLATES, intake_flow
+from .services.templates import intake_flow, known, template_ref
 
 log = logging.getLogger("andar42.intake")
 
@@ -121,7 +121,7 @@ class IntakeWorker:
     def _start_runs(self, tenant_id: int, project_id: int) -> int:
         with tenant_transaction(self.sessions, tenant_id) as db:
             project = db.get(Project, project_id)
-            flow_key = intake_flow(project.template_key) if project.template_key in TEMPLATES else None
+            flow_key = intake_flow(template_ref(project)) if known(template_ref(project)) else None
             if flow_key is None:
                 return 0
             return start_for_entries(db, tenant_id, project_id, flow_key,

@@ -20,7 +20,7 @@ from ..models import AuditEvent, Entry, FlowRun, FlowVersion, OfficeEvent, Proje
 from ..models.events import ACTOR_KINDS, OBJECT_TYPES, VERBS
 from .audit import forbidden_detail_keys
 from .event_vocabulary import declares_term, source_term
-from .templates import TEMPLATES, template_office
+from .templates import TemplateRef, known, template_office, template_ref
 
 
 class OfficeEventConventionError(ValueError):
@@ -52,7 +52,7 @@ def external(ref: str) -> Actor:
 SYSTEM = Actor("system")
 
 
-def _validate(actor: Actor, verb: str, object_type: str, template_key: str | None, term_key: str | None,
+def _validate(actor: Actor, verb: str, object_type: str, template_key: TemplateRef, term_key: str | None,
               details: dict | None) -> None:
     if verb not in VERBS:
         raise OfficeEventConventionError(f"unknown verb {verb!r}")
@@ -78,7 +78,7 @@ def record_office_event(db: Session, *, tenant_id: int, project_id: int, actor: 
     """Add one event to the session; the caller's commit writes it together with the change it describes, and the
     runs the case plan's triggers start on it (roadmap ON5)."""
     project = db.get(Project, project_id)
-    _validate(actor, verb, object_type, project.template_key if project else None, term_key, details)
+    _validate(actor, verb, object_type, template_ref(project), term_key, details)
     event = OfficeEvent(tenant_id=tenant_id, project_id=project_id, carteira_id=carteira_id, case_id=case_id,
                         entry_id=entry_id, run_id=run_id, task_id=task_id, node=node, actor_kind=actor.kind,
                         actor_user_id=actor.user_id, actor_ref=actor.ref, verb=verb, object_type=object_type,
@@ -111,7 +111,7 @@ class RunScope:
     case_id: int | None
     run_id: int
     flow_key: str
-    template_key: str | None
+    template_key: TemplateRef
     simulation: bool
 
     def fields(self) -> dict[str, Any]:
@@ -134,17 +134,17 @@ def run_scope(db: Session, run: FlowRun) -> RunScope:
     return RunScope(project_id=run.project_id, carteira_id=run.carteira_id, entry_id=entry_id,
                     case_id=run.case_id or (entry.case_id if entry else None), run_id=run.id,
                     flow_key=db.get(FlowVersion, run.flow_version_id).flow_key,
-                    template_key=project.template_key if project else None, simulation=bool(run.simulation))
+                    template_key=template_ref(project), simulation=bool(run.simulation))
 
 
-def desk_of(template_key: str | None, node: str) -> str | None:
+def desk_of(template_key: TemplateRef, node: str) -> str | None:
     """The desk of the template's office that holds `node`, whose agent did what the node did."""
-    if template_key not in TEMPLATES:
+    if not known(template_key):
         return None
     return next((desk["key"] for desk in template_office(template_key)["desks"] if node in desk.get("nodes", [])), None)
 
 
-def node_actor(template_key: str | None, node: str) -> Actor:
+def node_actor(template_key: TemplateRef, node: str) -> Actor:
     """The agent of the node's desk; the platform itself for a node no desk holds."""
     desk = desk_of(template_key, node)
     return agent(desk) if desk else SYSTEM
@@ -159,7 +159,7 @@ def received_event(db: Session, tenant_id: int, project_id: int, entry_id: int, 
     project = db.get(Project, project_id)
     return record_office_event(db, tenant_id=tenant_id, project_id=project_id, actor=external(f"entry:{entry_id}"),
                                verb="received", object_type="entry", object_id=entry_id, entry_id=entry_id,
-                               term_key=source_term(project.template_key if project else None, source),
+                               term_key=source_term(template_ref(project), source),
                                cause=f"entry:{entry_id}")
 
 

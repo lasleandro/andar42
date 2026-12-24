@@ -23,7 +23,9 @@ Requirements: conda, Node.js 22, and a PostgreSQL 16 server (the team uses a loc
 3. **Database.** Create two roles, neither superuser nor exempt from row-level security: an owner role
    (`PG_MIGRATION_USER`) that owns the databases `andar42db` and `andar42db_test` and runs the migrations, and an
    application role (`PG_LOCAL_USER`) with only `CONNECT` on both; the migrations grant it data access. The tests
-   rebuild `andar42db_test` on every run. Then `conda run -n andar42 python -m alembic upgrade head`.
+   rebuild `andar42db_test` on every run. Then `conda run -n andar42 python -m alembic upgrade head`, and
+   `PYTHONPATH=$PWD conda run -n andar42 python scripts/seed_templates.py` to publish the repository's templates
+   (each folder of `templates/` as its version, never overwriting a stored one).
 4. **Start.** `conda activate andar42 && python start_server.py` starts the API, the flow worker and the frontend
    together; Ctrl+C stops all three. (Avoid `conda run` here: it does not pass Ctrl+C on to the script.) The
    frontend is at `http://localhost:5142`, the API documentation at `http://127.0.0.1:8042/docs`. The worker fires
@@ -61,12 +63,13 @@ Requirements: conda, Node.js 22, and a PostgreSQL 16 server (the team uses a loc
 | --- | --- |
 | `backend/app/` | The API (FastAPI). `core/crypto` is the only place that uses cryptography; `models/` the tables. |
 | `backend/app/flows/` | The flow layer: the definition and its JSON Schema, the publication rules, the compiler to LangGraph. [docs/FLOW_LAYER_2026-12-21.md](docs/FLOW_LAYER_2026-12-21.md) explains it. |
+| `backend/app/ontology/` | The ontology: the kernel types, the loaders of a template's declared types, policies and case plan. [docs/ONTOLOGY_SYSTEM_2026-12-22.md](docs/ONTOLOGY_SYSTEM_2026-12-22.md) explains it, with the generic capabilities on declared objects. |
 | `backend/app/mcp_adapter/` | The MCP server for the customer's AI assistant and its OAuth routes, off unless `MCP_ENABLED`. [docs/OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md](docs/OFFICE_FLOW_VIEW_HEALTH_AND_MCP_2026-12-21.md) explains it, with the virtual office, the flow view and the health panel. |
 | `backend/app/connectors/` | The narrow interfaces to Google Workspace (Gmail, Drive, Sheets, Docs), Google Chat and Gemini. |
 | `backend/app/flow_worker.py`, `intake_worker.py`, `alert_worker.py`, `worker_app.py` | The worker process: fires timers and moves runs on, reads the Workspace mailboxes and spreadsheets, sends and escalates alerts, behind `/health/live`. [docs/INTAKE_AND_CASES_2026-12-21.md](docs/INTAKE_AND_CASES_2026-12-21.md) explains intake; [docs/DEADLINES_ANSWERS_AND_ALERTS_2026-12-21.md](docs/DEADLINES_ANSWERS_AND_ALERTS_2026-12-21.md) the deadlines, answers and alerts. |
-| `templates/` | Project templates: settings, flows, the office layout and labelled samples. `juridico_oficios/` is the founder customer's. |
+| `templates/` | Project templates: settings, declared types, flows, case plan, policies, the office layout, words and samples. `juridico_oficios/` is the founder customer's; `contas_a_pagar/` is a synthetic second template, written with no platform change. |
 | `backend/migrations/` | Alembic migrations, including the row-level security policies. |
-| `frontend/` | The web application (React, TypeScript, Vite, Tailwind). |
+| `frontend/` | The web application (React, TypeScript, Vite, Tailwind). `src/platform/builder/` is the workflow studio, where the Andar 42 team builds templates; [docs/WORKFLOW_STUDIO_2026-12-23.md](docs/WORKFLOW_STUDIO_2026-12-23.md) explains it, with the template drafts, simulation and publication behind it. |
 | `scripts/` | Tools decoupled from the application: TLS checks and probes, tenant creation, the demonstration office, AI assistant registration, the flow schema export. |
 | `tests/` | Backend tests. |
 | `deploy/` | Azure infrastructure (OpenTofu) and the container start script. [deploy/README.md](deploy/README.md) lists the first-deployment steps. |

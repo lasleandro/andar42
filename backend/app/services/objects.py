@@ -30,7 +30,7 @@ from ..ontology.kernel import KERNEL_TYPES
 from ..ontology.schemas import python_type, type_model
 from .audit import record_event
 from .office_events import Actor
-from .templates import template_ontology
+from .templates import template_ontology, template_ref
 
 #: The table of each kernel type a reference or a link may point to (a sent message has none: it is not checked).
 _KERNEL_MODELS = {"entry": Entry, "case": Case, "document": DocumentReference, "task": FlowTask,
@@ -66,7 +66,7 @@ def declaration(db: Session, project_id: int) -> Declaration:
     project = db.get(Project, project_id)
     if project is None:
         raise ObjectRefused(error_codes.NOT_FOUND)
-    return Declaration(project.template_key, project.template_version, template_ontology(project.template_key))
+    return Declaration(project.template_key, project.template_version, template_ontology(template_ref(project)))
 
 
 def _now() -> datetime:

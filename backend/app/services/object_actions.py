@@ -36,7 +36,7 @@ from .objects import ObjectRefused
 from .office_events import Actor, node_actor, run_scope
 from .intake_actions import SHEET_LOCK_CLASS
 from .sheets import write_register
-from .templates import template_ontology, template_settings
+from .templates import template_ontology, template_ref, template_settings
 
 
 @dataclass(frozen=True)
@@ -171,7 +171,7 @@ class ExtractAction:
                                                              Connection.kind == "google_workspace")).one_or_none()
             if connection is None:
                 return None
-            return (call, project.template_key, service_account_key(db, connection), connection.operator_subject)
+            return (call, template_ref(project), service_account_key(db, connection), connection.operator_subject)
 
     def execute(self, tenant_id: int, key: str, inputs: dict[str, Any]) -> CallResult:
         context = self._context(tenant_id, key, inputs)

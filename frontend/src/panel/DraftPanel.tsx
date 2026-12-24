@@ -8,6 +8,8 @@ import { Field } from '../ui/controls'
 import { useToast } from '../ui/ToastContext'
 import { Input } from '../components/ui/input'
 import { Badge } from '../components/ui/badge'
+import { draftNoun, titled } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
 const DRAFT_ERRORS = ['TASK_NOT_OPEN', 'VALIDATION_FAILED', 'CONFLICT'] as const
 
@@ -52,6 +54,7 @@ function Review({ draft }: { draft: DraftDetail }) {
 function DraftEditor({ task, draft, onSaved }: { task: TaskDetail; draft: DraftDetail; onSaved: () => void }) {
   const { locale } = useLocale()
   const toast = useToast()
+  const words = useWords()
   const [link, setLink] = useState('')
   const [recipients, setRecipients] = useState(draft.recipients.join(', '))
 
@@ -77,18 +80,19 @@ function DraftEditor({ task, draft, onSaved }: { task: TaskDetail; draft: DraftD
     <Field label={message(locale, 'panel.draft.recipientsEdit')}>
       <Input value={recipients} required onChange={event => setRecipients(event.target.value)} />
     </Field>
-    <Button type="submit" variant="outline" className="self-start"><Save size={16} aria-hidden="true" />{message(locale, 'panel.draft.save')}</Button>
+    <Button type="submit" variant="outline" className="self-start"><Save size={16} aria-hidden="true" />{message(locale, 'panel.draft.save', { noun: draftNoun(locale, words) })}</Button>
   </form>
 }
 
 export default function DraftPanel({ task, onSaved }: { task: TaskDetail; onSaved: () => void }) {
   const { locale } = useLocale()
+  const words = useWords()
   const draft = task.draft
   if (!draft) return null
   const editable = task.status === 'open' && !draft.review && draft.status !== 'sent'
   return <section aria-labelledby="draft-title" className="flex flex-col gap-3 rounded-control border border-line p-4">
     <h3 id="draft-title" className="flex items-center gap-2 font-bold text-ink">
-      <FileText size={18} aria-hidden="true" />{message(locale, 'panel.draft.title')}
+      <FileText size={18} aria-hidden="true" />{titled(draftNoun(locale, words))}
     </h3>
     <DraftSummary draft={draft} />
     <Review draft={draft} />

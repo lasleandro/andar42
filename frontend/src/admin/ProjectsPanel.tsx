@@ -1,13 +1,14 @@
+import { useState, type FormEvent } from 'react'
+import { Info, PlugZap, Plus } from 'lucide-react'
+import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
-import { useEffect, useState, type FormEvent } from 'react'
-import { FolderPlus, Plus } from 'lucide-react'
-import { useLocale } from '../localeContext'
+import { Input } from '../components/ui/input'
+import { useLocale, type Locale } from '../localeContext'
 import { message } from '../messages'
-import { createCarteira, createProject, listTemplates, newIdempotencyKey, type Project, type Template } from '../services/admin'
+import { formatDateTime, labelOr } from '../panel/labels'
+import { createCarteira, newIdempotencyKey, type InstallationStep, type Project } from '../services/admin'
 import { Field } from '../ui/controls'
 import { useApply } from './useApply'
-import { Input } from '../components/ui/input'
-import { NativeSelect } from '../components/ui/native-select'
 
 function NewCarteira({ project, onCreated }: { project: Project; onCreated: () => void }) {
   const { locale } = useLocale()
@@ -34,55 +35,41 @@ function NewCarteira({ project, onCreated }: { project: Project; onCreated: () =
   </form>
 }
 
+/** A step of the project's history in words: "Instalado na versão 1 · 22/12/2026 10:00". */
+function stepText(locale: Locale, step: InstallationStep) {
+  const version = step.to ?? step.from
+  return [message(locale, `admin.projects.step.${step.action}`), version && message(locale, 'admin.projects.version', { version }),
+    formatDateTime(locale, step.at)].filter(Boolean).join(' · ')
+}
+
+/** The tenant's projects (roadmap WB4 step 6): what the Andar 42 team installed, at which version, the connections a
+ * project still waits for and its history, read-only; and the carteiras, which the office adds itself. */
 export default function ProjectsPanel({ projects, onChanged }: { projects: Project[]; onChanged: () => void }) {
   const { locale } = useLocale()
-  const [templates, setTemplates] = useState<Template[]>([])
-  const [template, setTemplate] = useState('')
-  const [name, setName] = useState('')
-  const [projectKey, setProjectKey] = useState('')
-  const [key, setKey] = useState(newIdempotencyKey)
-  const apply = useApply(onChanged)
-
-  useEffect(() => {
-    listTemplates().then(rows => { setTemplates(rows); setTemplate(rows[0]?.key ?? '') }, () => setTemplates([]))
-  }, [])
-
-  async function create(event: FormEvent) {
-    event.preventDefault()
-    if (await apply(createProject(template, projectKey, name.trim(), key))) {
-      setName('')
-      setProjectKey('')
-      setKey(newIdempotencyKey())
-    }
-  }
-
-  const edited = <T,>(set: (value: T) => void) => (value: T) => { set(value); setKey(newIdempotencyKey()) }
   return <div className="flex flex-col gap-6">
-    <form className="flex flex-col gap-4 rounded-control bg-surface-raised p-4" onSubmit={event => void create(event)}>
-      <Field label={message(locale, 'admin.projects.template')}>
-        <NativeSelect value={template} onChange={event => edited(setTemplate)(event.target.value)}>
-          {templates.map(item => <option key={item.key} value={item.key}>{item.name}</option>)}
-        </NativeSelect>
-      </Field>
-      <Field label={message(locale, 'admin.projects.name')}>
-        <Input required maxLength={255} value={name} onChange={event => edited(setName)(event.target.value)} />
-      </Field>
-      <Field label={message(locale, 'admin.projects.key')}>
-        <Input required pattern="[a-z][a-z0-9\-]{1,62}" value={projectKey}
-          onChange={event => edited(setProjectKey)(event.target.value)} />
-      </Field>
-      <Button type="submit" className="self-start" disabled={!template}>
-        <FolderPlus size={16} aria-hidden="true" />{message(locale, 'admin.projects.new')}
-      </Button>
-    </form>
+    <p className="flex items-center gap-2 rounded-control bg-mint-soft p-4 text-sm text-ink">
+      <Info size={16} aria-hidden="true" className="flex-none text-accent" />{message(locale, 'admin.projects.byTeam')}</p>
     {projects.length === 0 && <p className="text-ink-muted">{message(locale, 'admin.projects.empty')}</p>}
     <ul className="flex flex-col gap-4">
-      {projects.map(project => <li key={project.id} className="rounded-control border border-line p-4">
-        <p className="font-semibold text-ink">{project.name} <span className="text-sm font-normal text-ink-muted">{project.project_key}</span></p>
-        <p className="mt-2 text-sm text-ink-muted">
+      {projects.map(project => <li key={project.id} className="flex flex-col gap-3 rounded-control border border-line p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-semibold text-ink">{project.name} <span className="text-sm font-normal text-ink-muted">{project.project_key}</span></p>
+          {project.template_version && <Badge variant="outline">
+            {project.template_name ?? project.template_key} · {message(locale, 'admin.projects.version', { version: project.template_version })}</Badge>}
+          {project.status && project.status !== 'active' && <Badge variant="warning">{labelOr(locale, `admin.projects.status.${project.status}`, project.status)}</Badge>}
+        </div>
+        {(project.missing ?? []).length > 0 && <p className="flex items-center gap-2 text-sm text-warning">
+          <PlugZap size={16} aria-hidden="true" />{message(locale, 'admin.projects.missing', {
+            kinds: (project.missing ?? []).map(kind => labelOr(locale, `admin.projects.connection.${kind}`, kind)).join(', ') })}</p>}
+        {(project.history ?? []).length > 0 && <details>
+          <summary className="cursor-pointer text-sm font-semibold text-accent">{message(locale, 'admin.projects.history')}</summary>
+          <ol className="mt-2 flex flex-col gap-1 text-sm text-ink-muted">{[...(project.history ?? [])].reverse().map(step =>
+            <li key={`${step.at}-${step.action}`}>{stepText(locale, step)}{step.notes && ` · ${step.notes}`}</li>)}</ol>
+        </details>}
+        <p className="text-sm text-ink-muted">
           {project.carteiras.length ? project.carteiras.map(item => item.name).join(', ') : message(locale, 'admin.projects.noCarteiras')}
         </p>
-        <div className="mt-3"><NewCarteira project={project} onCreated={onChanged} /></div>
+        <NewCarteira project={project} onCreated={onChanged} />
       </li>)}
     </ul>
   </div>

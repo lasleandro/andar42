@@ -56,7 +56,7 @@ function NewConnection({ projectId, onDone }: { projectId: number; onDone: () =>
     </Field>
     <Field label={message(locale, 'admin.workspace.mailboxes')}>
       <Input required value={mailboxes} onChange={event => setMailboxes(event.target.value)}
-        placeholder="controladoria@escritorio.com.br" />
+        placeholder="equipe@escritorio.com.br" />
     </Field>
     <KeyFile onRead={setKey} />
     <Button type="submit" className="w-fit" disabled={!key}><PlugZap size={16} aria-hidden="true" />{message(locale, 'admin.workspace.create')}</Button>

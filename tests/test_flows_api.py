@@ -1,5 +1,6 @@
 """Publishing flow versions and starting runs through the API; version pinning (H14) and simulation (roadmap FC3
-steps 7 and 8). Real database; runs are moved by the flow worker."""
+steps 7 and 8). The Andar 42 team publishes flows, from the platform console (roadmap WB4 step 6); the tenant's
+administrator starts runs. Real database; runs are moved by the flow worker."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from backend.app.core.database import set_tenant_context
 from backend.app.flow_worker import FlowWorker
 from backend.app.flows.catalog import Capability, Catalog
 from backend.app.models import (AccessGrant, AuditEvent, FlowTask, FlowTimer, FlowVersion, FlowWakeup, Project,
-                                TenantMembership)
+                                Tenant, TenantMembership)
 
 pytestmark = pytest.mark.postgres
 FLOWS = Path(__file__).parent / "flows"
@@ -34,7 +35,7 @@ def _yaml(change=None, name="synthetic_review") -> str:
 
 
 @pytest.fixture
-def admin_project(pg_engine, make_member):
+def admin_project(pg_engine, make_member, operator):
     tenant_id, user_id, headers = make_member(("tenant_admin",))
     with sessionmaker(bind=pg_engine)() as db:
         set_tenant_context(db, tenant_id)
@@ -43,13 +44,18 @@ def admin_project(pg_engine, make_member):
         db.add(project)
         db.flush()
         project_id = project.id
+        tenant_name = db.get(Tenant, tenant_id).display_name
         db.commit()
     return {"tenant": tenant_id, "user": user_id, "headers": headers, "project": project_id,
+            "tenant_name": tenant_name, "operator": operator[2],
+            "publish": f"/api/v1/platform/tenants/{tenant_id}/projects/{project_id}/flows",
             "flows": f"/api/v1/projects/{project_id}/flows", "runs": f"/api/v1/projects/{project_id}/runs"}
 
 
 def _publish(api_client, setup, text):
-    return api_client.post(setup["flows"], json={"definition": text}, headers={**setup["headers"], **_key()})
+    """Published by a platform operator, who confirms the tenant's name."""
+    return api_client.post(setup["publish"], json={"definition": text, "tenant_name": setup["tenant_name"]},
+                           headers=setup["operator"])
 
 
 def _start(api_client, setup, **body):
@@ -61,6 +67,19 @@ def _db(pg_engine, setup):
     db = sessionmaker(bind=pg_engine)()
     set_tenant_context(db, setup["tenant"])
     return db
+
+
+def test_flow_publication_by_the_tenant_administrator_is_retired(api_client, admin_project):
+    response = api_client.post(admin_project["flows"], json={"definition": SYNTHETIC},
+                               headers={**admin_project["headers"], **_key()})
+
+    assert response.status_code == 403
+
+
+def test_flow_publication_names_the_tenant_as_the_operator_confirmed_it(api_client, admin_project):
+    response = _publish(api_client, admin_project | {"tenant_name": "Outro escritório"}, SYNTHETIC)
+
+    assert response.status_code == 400
 
 
 def test_flow_published_is_listed_immutable_and_audited(api_client, pg_engine, admin_project):

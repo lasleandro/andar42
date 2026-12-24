@@ -14,19 +14,22 @@ import { formatDateTime, labelOr } from './labels'
 import { numberParam, setParams } from './ViewToggle'
 import { NativeSelect } from '../components/ui/native-select'
 import { Badge } from '../components/ui/badge'
+import { findWord, wordOr, type OfficeWords } from '../words/words'
+import { useWords } from '../words/WordsContext'
 
-const actsLabel = (locale: Locale, acts: string) =>
-  labelOr(locale, `admin.role.${acts}`, labelOr(locale, `panel.health.acts.${acts}`, acts))
+const actsLabel = (locale: Locale, words: OfficeWords, acts: string) =>
+  labelOr(locale, `admin.role.${acts}`, findWord(words, 'functions', acts) ?? labelOr(locale, `panel.health.acts.${acts}`, acts))
 
 function Causes({ causes, acts }: { causes: string[]; acts: string }) {
   const { locale } = useLocale()
+  const words = useWords()
   if (causes.length === 0) {
     return <Badge variant="success"><CheckCircle2 size={14} aria-hidden="true" />{message(locale, 'panel.health.ok')}</Badge>
   }
   return <span className="flex flex-col gap-1">
     {causes.map(cause => <span key={cause} className="flex items-center gap-1 text-danger">
       <AlertTriangle size={14} aria-hidden="true" />{labelOr(locale, `panel.health.cause.${cause}`, cause)}</span>)}
-    <span className="text-sm text-ink-muted">{message(locale, 'panel.health.acts', { role: actsLabel(locale, acts) })}</span>
+    <span className="text-sm text-ink-muted">{message(locale, 'panel.health.acts', { role: actsLabel(locale, words, acts) })}</span>
   </span>
 }
 
@@ -41,6 +44,7 @@ function summaryLabel(locale: Locale, period: string): string {
 /** A project's health: each connection, the model key and everything stopped, with its cause and who acts. */
 export default function HealthPage() {
   const { locale } = useLocale()
+  const words = useWords()
   const toast = useToast()
   const [projects, setProjects] = useState<Pick<OfficeProject, 'id' | 'name'>[] | 'failed'>([])
   const [projectId, setProjectId] = useState<number | null>(() => numberParam('project'))
@@ -136,7 +140,7 @@ export default function HealthPage() {
           {loaded.alerts.map(alert => <li key={`alert-${alert.id}`} className="flex flex-wrap justify-between gap-3 rounded-control border border-line bg-surface p-4">
             <span>{alert.case_code ? message(locale, 'panel.health.alert', { code: alert.case_code }) : message(locale, 'panel.health.alertNoCase')}</span><Causes causes={alert.causes} acts={alert.acts} /></li>)}
           {loaded.effects.map(effect => <li key={`effect-${effect.id}`} className="flex flex-wrap justify-between gap-3 rounded-control border border-line bg-surface p-4">
-            <span className="flex flex-col gap-1">{message(locale, 'panel.health.effect', { run: effect.run_id, capability: labelOr(locale, `panel.capability.${effect.capability}`, effect.capability) })}
+            <span className="flex flex-col gap-1">{message(locale, 'panel.health.effect', { run: effect.run_id, capability: wordOr(words, 'capabilities', effect.capability, project?.id) })}
               {flowLink(effect.run_id)}</span>
             <Causes causes={effect.causes} acts={effect.acts} /></li>)}
           {loaded.summaries.map(summary => <li key={`summary-${summary.id}`} className="flex flex-wrap justify-between gap-3 rounded-control border border-line bg-surface p-4">

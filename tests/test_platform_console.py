@@ -18,15 +18,6 @@ ROUTES = [("get", "/api/v1/platform/tenants"), ("post", "/api/v1/platform/tenant
           ("get", "/api/v1/platform/operators"), ("put", "/api/v1/platform/operators"), ("delete", "/api/v1/platform/operators/1")]
 
 
-@pytest.fixture
-def operator(make_member, pg_engine):
-    tenant_id, user_id, headers = make_member(())
-    with sessionmaker(bind=pg_engine)() as db:
-        db.execute(update(User).where(User.id == user_id).values(platform_operator=True))
-        db.commit()
-    return tenant_id, user_id, headers
-
-
 def _new_tenant(api_client, headers, **overrides):
     domain = f"{uuid.uuid4().hex[:10]}.test"
     body = {"key": domain.split(".")[0], "name": "Escritório Novo", "domain": domain, "admin_email": f"socia@{domain}"}

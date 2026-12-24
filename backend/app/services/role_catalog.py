@@ -25,7 +25,7 @@ from ..flows.registry import PRODUCT_CATALOG
 from ..models import ACCESS_ROLES, AccessGrant, FlowVersion, Project, TenantMembership, User
 from . import avatars, desks, stations
 from .team import display_name, people_for_role
-from .templates import TEMPLATES, template_flows
+from .templates import known, template_flows, template_ref
 
 Kind = Literal["view", "change", "decide"]
 
@@ -71,10 +71,11 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
         ("GET", f"{_P}/team-profile"), ("PUT", f"{_P}/team-profile"), ("PUT", f"{_P}/members/{{membership_id}}/profile"),
         ("PUT", f"{_P}/projects/{{project_id}}/agents/{{desk_key}}/profile"))),
     Action("projects.view", "projects", "view", SETTINGS, (
-        ("GET", f"{_P}/projects"), ("GET", f"{_P}/projects/templates"), ("GET", f"{_P}/projects/{{project_id}}/desks"))),
+        ("GET", f"{_P}/projects"), ("GET", f"{_P}/projects/{{project_id}}/desks"))),
     Action("projects.create", "projects", "change", SETTINGS, (
         ("POST", f"{_P}/projects"), ("POST", f"{_P}/projects/{{project_id}}/carteiras"))),
-    Action("desks.rename", "projects", "change", SETTINGS, (("PUT", f"{_P}/projects/{{project_id}}/desks/{{desk_key}}"),)),
+    Action("labels.manage", "projects", "change", SETTINGS, (
+        ("GET", f"{_P}/projects/{{project_id}}/labels"), ("PUT", f"{_P}/projects/{{project_id}}/labels"))),
     Action("policies.parameters", "projects", "change", SETTINGS, (
         ("GET", f"{_P}/projects/{{project_id}}/policy-parameters"), ("PUT", f"{_P}/projects/{{project_id}}/policy-parameters"))),
     Action("flows.publish", "projects", "change", ADMIN, (
@@ -142,7 +143,7 @@ EVERY_MEMBER: frozenset[tuple[str, str]] = frozenset({
     ("GET", f"{_P}/messages"), ("POST", f"{_P}/messages/{{message_id}}/read"),
     ("GET", f"{_P}/oauth/requests/{{request_id}}"), ("POST", f"{_P}/oauth/requests/{{request_id}}/decision"),
     ("GET", f"{_P}/oauth/connected-apps"), ("DELETE", f"{_P}/oauth/connected-apps/{{tenant_id}}/{{connection_id}}"),
-    ("GET", f"{_P}/oauth/chat-clients"),
+    ("GET", f"{_P}/oauth/chat-clients"), ("GET", f"{_P}/words"),
 })
 #: The platform console's routes: for Kognita's operators, a flag on the person and not a role of the office.
 PLATFORM_PREFIX = f"{_P}/platform/"
@@ -231,9 +232,9 @@ def _installed_flows(db: Session, project: Project) -> list[dict[str, Any]]:
                           .where(FlowVersion.tenant_id == project.tenant_id, FlowVersion.project_id == project.id)
                           .order_by(FlowVersion.flow_key))
     published = [dict(version.definition) for version in versions]
-    if published or project.template_key not in TEMPLATES:
+    if published or not known(template_ref(project)):
         return published
-    return [yaml.safe_load(text) for text in template_flows(project.template_key).values()]
+    return [yaml.safe_load(text) for text in template_flows(template_ref(project)).values()]
 
 
 def project_functions(db: Session, project: Project) -> list[dict[str, Any]]:

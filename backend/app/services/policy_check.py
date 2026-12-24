@@ -24,7 +24,7 @@ from .alerts import recipients
 from .audit import record_event
 from .object_review import task_objects
 from .office_events import run_scope
-from .templates import template_ontology, template_policies, template_settings
+from .templates import template_ontology, template_policies, template_ref, template_settings
 
 #: Where a project keeps the values its administrator gave the policies' parameters.
 PARAMETERS_SETTING = "policy_parameters"
@@ -49,7 +49,7 @@ class Facts:
 
 def parameters(project: Project) -> dict[str, Any]:
     """The project's parameter values: each declared default, replaced by the value the administrator set."""
-    declared = template_policies(project.template_key).parameters
+    declared = template_policies(template_ref(project)).parameters
     chosen = (project.settings or {}).get(PARAMETERS_SETTING, {})
     return {name: parameter_value(spec, chosen[name]) if name in chosen else parameter_value(spec, spec.default)
             for name, spec in declared.items()}
@@ -89,7 +89,7 @@ def _principal(db: Session, facts: Facts, principal: str) -> bool:
         return facts.obj is not None and facts.user_id in creators(db, facts.obj)
     if principal == "holder_of(case)":
         case = _case(db, facts)
-        holder_role = (template_settings(facts.project.template_key).get("alerts") or {}).get("holder_role")
+        holder_role = (template_settings(template_ref(facts.project)).get("alerts") or {}).get("holder_role")
         return case is not None and holder_role is not None and facts.user_id in recipients(db, case, holder_role)
     return _holds_role(db, facts, role_in(principal))
 
@@ -123,7 +123,7 @@ def holds(db: Session, condition: Condition, facts: Facts, values: dict[str, Any
     value = facts.attributes.get(condition.attribute)
     if value is None:
         return None
-    spec = template_ontology(facts.project.template_key).types[facts.obj.type_key]
+    spec = template_ontology(template_ref(facts.project)).types[facts.obj.type_key]
     return _compare(condition, spec.attributes[condition.attribute].range, value, _operand(condition, values))
 
 
@@ -164,7 +164,7 @@ def _facts(db: Session, project: Project, run: FlowRun, obj: DeclaredObject | No
 def _scope(db: Session, run: FlowRun) -> tuple[Project, Policies, FlowDefinition]:
     project = db.get(Project, run.project_id)
     definition = FlowDefinition.model_validate(db.get(FlowVersion, run.flow_version_id).definition)
-    return project, template_policies(project.template_key), definition
+    return project, template_policies(template_ref(project)), definition
 
 
 def decision_refusal(db: Session, user_id: int, task: FlowTask, decision: str) -> Refusal | None:
@@ -202,7 +202,7 @@ def effect_refusal(db: Session, run: FlowRun, spec: ConnectorCall, inputs: dict[
     """The `requires` policy this call does not meet, if one: fewer distinct approvers in the run than it needs,
     the object's creators left out when it says so."""
     project = db.get(Project, run.project_id)
-    guarding = [p for p in template_policies(project.template_key).policies if p.requires and guards(p.on, spec)]
+    guarding = [p for p in template_policies(template_ref(project)).policies if p.requires and guards(p.on, spec)]
     values = parameters(project) if guarding else {}
     for policy in guarding:
         given = str(inputs.get("object", ""))
@@ -231,7 +231,7 @@ def record_refusal(db: Session, tenant_id: int, user_id: int | None, refusal: Re
 def set_parameters(db: Session, user_id: int, project: Project, changes: dict[str, Any]) -> dict[str, Any]:
     """Set declared parameters, each validated by its range; `ValueError` naming the first that is unknown or does
     not fit. Audited with the old and new values; the caller commits."""
-    declared: dict[str, Parameter] = template_policies(project.template_key).parameters
+    declared: dict[str, Parameter] = template_policies(template_ref(project)).parameters
     before = parameters(project)
     chosen = dict((project.settings or {}).get(PARAMETERS_SETTING, {}))
     for name, value in changes.items():

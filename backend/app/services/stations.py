@@ -18,14 +18,14 @@ from ..models import ACCESS_ROLES, AccessGrant, Project, Tenant, TenantMembershi
 from . import avatars, desks, team_profile
 from .access_grants import GrantRefused, checked_grants
 from .team import display_name
-from .templates import TEMPLATES, template_office
+from .templates import known, template_office, template_ref
 
 
 def template_stations(project: Project) -> list[dict[str, Any]]:
     """The template's stations, or none for a project whose template has no office."""
-    if project.template_key not in TEMPLATES:
+    if not known(template_ref(project)):
         return []
-    return list(template_office(project.template_key).get("stations") or [])
+    return list(template_office(template_ref(project)).get("stations") or [])
 
 
 def seat_roles(project: Project) -> set[str]:

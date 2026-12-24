@@ -20,12 +20,12 @@ function actorName(locale: Locale, actor: EventActor): string {
 function destination(locale: Locale, to: OfficeEvent['to']): string {
   if (to?.person) return to.person.name ?? message(locale, 'panel.events.actor.removed')
   if (to?.label) return to.label
-  return to?.role ? labelOr(locale, `panel.function.${to.role}`, to.role) : ''
+  return to?.role ?? ''
 }
 
 const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
 
-/** One event in words (roadmap EV4): the template's phrase when it has one ("Rita arquivou o ofício na pasta do
+/** One event in words (roadmap EV4): the template's phrase when it has one ("Rita arquivou o documento na pasta do
  * caso"), else the platform's sentence for the verb. The API sends the parts; the words are written here. */
 export function eventSentence(locale: Locale, event: OfficeEvent): string {
   const actor = actorName(locale, event.actor)
@@ -45,7 +45,7 @@ export function eventSentence(locale: Locale, event: OfficeEvent): string {
         ? message(locale, 'panel.events.sentence.reassigned', { actor, task, to })
         : message(locale, 'panel.events.sentence.released', { task, to })
       case 'decided': return message(locale, 'panel.events.sentence.decided',
-        { actor, task, decision: labelOr(locale, `panel.decision.${event.outcome}`, event.outcome ?? '') })
+        { actor, task, decision: event.decision_label ?? event.outcome ?? '' })
       case 'escalated': return message(locale, 'panel.events.sentence.escalated', { actor, to })
       case 'expired': case 'paused': case 'resumed': case 'failed': case 'completed':
         return message(locale, `panel.events.sentence.${event.verb}`)

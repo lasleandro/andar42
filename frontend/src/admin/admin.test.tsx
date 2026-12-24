@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import App from '../App'
 import { LocaleProvider } from '../locale'
 import { ToastProvider } from '../ui/ToastContext'
+import { founderWords } from '../test/words'
 
 const ADMIN = { user: { id: 1, email: 'socia@escritorio.test' }, tenant: { id: 3, display_name: 'Escritório Modelo' }, roles: ['tenant_admin'] }
 const MEMBERS = [
@@ -13,7 +14,10 @@ const MEMBERS = [
 ]
 const LISTS = { professions: [{ key: 'advogado', name: 'Advogado' }, { key: 'financeiro', name: 'Financeiro' }],
   seniorities: [{ key: 'junior', name: 'Júnior' }, { key: 'pleno', name: 'Pleno' }] }
-const PROJECTS = [{ id: 5, project_key: 'oficios', name: 'Ofícios', template_key: 'oficios', carteiras: [{ id: 7, project_id: 5, name: 'Trabalhista' }] }]
+const PROJECTS = [{ id: 5, project_key: 'oficios', name: 'Ofícios', template_key: 'oficios', carteiras: [{ id: 7, project_id: 5, name: 'Trabalhista' }],
+  template_version: '2', template_name: 'Ofícios e controladoria', status: 'awaiting_connection', missing: ['google_workspace'],
+  history: [{ action: 'installed', at: '2026-12-01T12:00:00+00:00', to: '1', notes: null },
+    { action: 'upgraded', at: '2026-12-20T12:00:00+00:00', from: '1', to: '2', notes: 'Novo prazo' }] }]
 
 const AVATAR = { body: 'female', skin: 'bronze', hair: 'bob', hair_color: 'black', shirt: 'teal', pants: 'navy', shoes: 'brown' }
 const MARINA = { user_id: 3, name: 'Marina Costa', avatar: AVATAR, project: 'Ofícios', function: null }
@@ -34,10 +38,10 @@ const ROLES = {
       { key: 'changes', effects: [] }] }] }] }],
 }
 const TRAIL = [
-  { id: 42, action: 'project.desk_renamed', resource_type: 'project', resource_id: '5', actor_user_id: 1, actor_email: 'socia@escritorio.test',
-    actor_avatar: AVATAR, details: {}, case_id: null, client_address: '10.0.0.1', created_at: '2026-12-21T12:00:00+00:00' },
+  { id: 42, action: 'project.template_upgraded', resource_type: 'project', resource_id: '5', actor_user_id: 1, actor_email: 'ops@andar42.test',
+    actor_avatar: AVATAR, details: { by: 'platform', template: 'oficios', from: '1', to: '2' }, case_id: null, client_address: '10.0.0.1', created_at: '2026-12-21T12:00:00+00:00' },
   { id: 41, action: 'flow.effect_executed', resource_type: 'flow_run', resource_id: '9', actor_user_id: null, actor_email: null,
-    actor_avatar: null, details: {}, case_id: 7, client_address: null, created_at: '2026-12-21T11:00:00+00:00' },
+    actor_avatar: null, details: { capability: 'drive.file_case' }, case_id: 7, client_address: null, created_at: '2026-12-21T11:00:00+00:00' },
 ]
 
 const CONNECTION = { id: 9, project_id: 5, kind: 'google_workspace', operator_subject: 'andar42@escritorio.test',
@@ -47,6 +51,13 @@ const CONNECTIONS: unknown[] = [CONNECTION]
 const MAPPINGS = { drive_root_folder_id: 'root-1', answer_template_id: null, intake_sheet: null, register_sheet: null }
 
 type Call = { method: string; path: string; body: unknown; headers: Headers }
+
+const LABELS = [
+  { key: 'project.name', kind: 'project', default: 'Ofícios e controladoria', value: null, form: 'plain', localized: false },
+  { key: 'term.oficio', kind: 'term', default: 'o ofício', value: null, form: 'article', localized: true },
+  { key: 'function.controladoria', kind: 'function', default: 'Controladoria', value: null, form: 'plain', localized: true },
+  { key: 'desk.recepcao', kind: 'desk', default: 'Recepção', value: 'Entrada', form: 'plain', localized: false },
+]
 
 /** A server for the administration page. `writes` answers writes by "METHOD path" (default 201 with an empty body). */
 function stubServer(session: unknown = ADMIN, writes: Record<string, () => Response> = {}) {
@@ -58,13 +69,14 @@ function stubServer(session: unknown = ADMIN, writes: Record<string, () => Respo
     if (method !== 'GET') return writes[`${method} ${path}`]?.() ?? json(201, { data: {} })
     if (path === '/api/v1/auth/session') return session ? json(200, session) : json(401, {})
     if (path === '/api/v1/auth/tenants') return json(200, { data: [] })
+    if (path.startsWith('/api/v1/words?')) return json(200, { data: founderWords(5) })
     if (path === '/api/v1/members') return json(200, { data: MEMBERS })
     if (path === '/api/v1/projects') return json(200, { data: PROJECTS })
+    if (path === '/api/v1/projects/5/labels?locale=pt-BR') return json(200, { data: LABELS })
     if (path === '/api/v1/projects/5/desks') return json(200, { data: [
       { key: 'recepcao', title: 'Recepção', template_title: 'Recepção' },
       { key: 'controladoria', title: 'Prazos', template_title: 'Controladoria', agent: { name: 'Leitor', profession: null, seniority: null } }] })
     if (path === '/api/v1/team-profile') return json(200, { data: LISTS })
-    if (path === '/api/v1/projects/templates') return json(200, { data: [{ key: 'oficios', version: '1', name: 'Ofícios e controladoria' }] })
     if (path === '/api/v1/invitations') return json(200, { data: [{ id: 20, email: 'caio@escritorio.test', status: 'pending',
       expires_at: '2027-01-04T12:00:00+00:00', grants: [{ role: 'operator', project_id: 5, carteira_id: 7, function_key: 'controladoria' }] }] })
     if (path === '/api/v1/model-credential') return json(200, { data: { configured: true, provider: 'gemini', model: 'gemini-2.5-flash',
@@ -175,18 +187,17 @@ describe('invitations', () => {
 })
 
 describe('projects', () => {
-  it('creates a project from the template and a carteira in it', async () => {
+  it('shows what the Andar 42 team installed, what is missing and the history, and adds a carteira', async () => {
     const calls = stubServer()
-    renderAdmin()
-    fireEvent.click(await screen.findByRole('tab', { name: 'Projetos' }))
-    await screen.findByRole('option', { name: 'Ofícios e controladoria' })
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Ofícios 2027' } })
-    fireEvent.change(screen.getByLabelText('Identificador (letras minúsculas, números e hífen)'), { target: { value: 'oficios-2027' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Novo projeto' }))
+    renderAdmin('/settings/projects')
+    expect(await screen.findByText('Ofícios e controladoria · versão 2')).toBeTruthy()
+    expect(screen.getByText('Aguardando conexão')).toBeTruthy()
+    expect(screen.getByText('Falta conectar: Google Workspace')).toBeTruthy()
+    expect(screen.getByText(/^Atualizado · versão 2 · /)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Novo projeto' })).toBeNull()
     fireEvent.change(screen.getByLabelText('Nome da carteira'), { target: { value: 'Cível' } })
     fireEvent.click(screen.getByRole('button', { name: 'Nova carteira em Ofícios' }))
     await waitFor(() => expect(writes(calls).map(call => [call.path, call.body])).toEqual([
-      ['/api/v1/projects', { template_key: 'oficios', project_key: 'oficios-2027', name: 'Ofícios 2027' }],
       ['/api/v1/projects/5/carteiras', { name: 'Cível' }],
     ]))
   })
@@ -219,22 +230,31 @@ describe('settings home (FC6b step 5)', () => {
     renderAdmin('/settings')
     expect(await screen.findByRole('heading', { name: 'Pessoas' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Saúde O que impede/ }).getAttribute('href')).toBe('/project-health')
-    fireEvent.click(screen.getByRole('link', { name: /Mesas O nome/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Mesas O agente/ }))
     expect(await screen.findByRole('tab', { name: 'Mesas', selected: true })).toBeTruthy()
     expect(window.location.pathname).toBe('/settings/desks')
   })
 })
 
-describe('desks', () => {
-  it('renames a desk, showing the template name beside a renamed one', async () => {
+describe('names and labels (roadmap WB6)', () => {
+  it('previews the words as they are typed, resets one to the template\'s and saves only the changes', async () => {
     const calls = stubServer()
-    renderAdmin('/settings/desks')
-    expect(await screen.findByText('No modelo: Controladoria')).toBeTruthy()
-    const save = screen.getByRole('button', { name: 'Salvar o nome de Recepção' }) as HTMLButtonElement
+    renderAdmin('/settings/labels')
+    const term = await screen.findByLabelText('No modelo: o ofício') as HTMLInputElement
+    expect(screen.getByText('Ana aprovou o ofício')).toBeTruthy()
+    expect(screen.getByText('Comece com o artigo (o, a, os, as, um, uma).')).toBeTruthy()
+    const save = screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement
     expect(save.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('Nome da mesa Recepção'), { target: { value: '  Entrada  ' } })
+
+    fireEvent.change(term, { target: { value: 'a notificação' } })
+    expect(screen.getByText('Ana aprovou a notificação')).toBeTruthy()
+    expect(writes(calls)).toEqual([])
+    expect((screen.getByLabelText('No modelo: Recepção') as HTMLInputElement).value).toBe('Entrada')
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar a Recepção' }))
+    expect((screen.getByLabelText('No modelo: Recepção') as HTMLInputElement).value).toBe('Recepção')
     fireEvent.click(save)
-    await waitFor(() => expect(writes(calls)).toEqual([expect.objectContaining({ method: 'PUT', path: '/api/v1/projects/5/desks/recepcao', body: { name: 'Entrada' } })]))
+    await waitFor(() => expect(writes(calls)).toEqual([expect.objectContaining({ method: 'PUT', path: '/api/v1/projects/5/labels',
+      body: { locale: 'pt-BR', labels: { 'term.oficio': 'a notificação', 'desk.recepcao': null } } })]))
   })
 })
 
@@ -264,12 +284,12 @@ describe('audit trail (FC6b step 5)', () => {
     const calls = stubServer()
     renderAdmin('/settings/trail')
     const table = await screen.findByRole('table', { name: 'Trilha de auditoria' })
-    expect(await within(table).findByText('Mesa renomeada')).toBeTruthy()
-    expect(within(table).getByText('socia@escritorio.test')).toBeTruthy()
+    expect(await within(table).findByText('Modelo atualizado')).toBeTruthy()
+    expect(within(table).getByText('Equipe Andar 42 · ops@andar42.test')).toBeTruthy()
     expect(within(table).getByText('Projeto #5')).toBeTruthy()
     expect(within(table).getByText('10.0.0.1')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }))
-    expect(await within(table).findByText('Ação executada')).toBeTruthy()
+    expect(await within(table).findByText('Ação executada: arquivar no Drive')).toBeTruthy()
     expect(within(table).getByText('Andar 42')).toBeTruthy()
     expect(within(table).getByRole('link', { name: 'Caso #7' }).getAttribute('href')).toBe('/cases/7')
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull()
