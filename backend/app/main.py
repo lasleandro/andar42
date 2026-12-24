@@ -70,7 +70,7 @@ def create_app(settings: Settings | None = None, sessions: Callable[[], Session]
     settings = settings or get_settings()
     templates.configure(sessions or _sessions)  # template versions built in the editor (roadmap WB0)
     development = settings.environment.strip().lower() == "development"
-    mcp_app = None
+    mcp_app = builder_app = None
     if settings.mcp_enabled:
         from urllib.parse import urlsplit
 
@@ -87,6 +87,12 @@ def create_app(settings: Settings | None = None, sessions: Callable[[], Session]
                                              allowed_origins=[f"{public_url.scheme}://{public_url.netloc}"])
         mcp_app = mcp_server.streamable_http_app(stateless_http=True, json_response=True, streamable_http_path="/",
                                                  transport_security=security)
+        if settings.mcp_builder_enabled:  # the template builder for the team's assistants (roadmap BM1)
+            from .mcp_adapter.builder_server import build_builder_server
+
+            builder_server = build_builder_server(settings, sessions)
+            builder_app = builder_server.streamable_http_app(stateless_http=True, json_response=True,
+                                                             streamable_http_path="/", transport_security=security)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -94,7 +100,11 @@ def create_app(settings: Settings | None = None, sessions: Callable[[], Session]
             yield
             return
         async with mcp_server.session_manager.run():
-            yield
+            if builder_app is None:
+                yield
+                return
+            async with builder_server.session_manager.run():
+                yield
 
     # The interactive documentation lists every route; it is served in development only.
     app = FastAPI(title="Andar 42", docs_url="/docs" if development else None, redoc_url=None,
@@ -179,6 +189,10 @@ def create_app(settings: Settings | None = None, sessions: Callable[[], Session]
 
         app.router.routes.extend(build_oauth_routes(settings, sessions))
         app.mount("/mcp", mcp_app)
+        if builder_app is not None:
+            from .mcp_adapter.oauth_provider import BUILDER_PATH
+
+            app.mount(BUILDER_PATH, builder_app)
 
     bundle = settings.frontend_bundle
     if bundle is not None:

@@ -36,6 +36,10 @@ the flow each desk holds. A desk's state is the most urgent of: `failure` (a sta
 approval task), `awaiting_data` (any other task), `free`. A task on a node no desk names is counted as `unplaced`,
 so the desks always add up to the queue.
 
+A task a rule decides (roadmap MS4, a task's `automation`) is written already decided, with no person
+(`flow_tasks.decided_by_rule`), so it never enters the queue nor a desk's counts; the office's events name the system
+as who decided it. When the tenant sets the task back to "a person always checks", the next ones are items again.
+
 `tests/test_projection.py` checks that the queue and the office carry the same revision and total (H15 on the
 server), that a suspended run turns its desk to `failure` and changes the revision, and that a person with no
 grant sees no office.
@@ -136,10 +140,14 @@ role that can resolve it:
 | What | Shown | Causes | Who acts |
 | --- | --- | --- | --- |
 | Each connection | state, last check and last success, earliest expiry of its active channels, last notification, oldest pending notification | `connection_unchecked`, `connection_read_only`, `connection_failing`, `connection_paused`, `channel_expiring` (under 24 h), `notification_backlog` (pending over 15 min) | tenant admin |
-| The tenant's model key | state, model, last error and success | `model_missing`, `model_unchecked`, `model_failing` | tenant admin |
+| The tenant's model key | the default model's state, last error and success (the other registered models, used by the projects' model profiles, show their own state on the AI model tab) | `model_missing`, `model_unchecked`, `model_failing` | tenant admin |
 | Runs stopped on a step | status, last worker error | `connection_unusable` (suspended), `run_failed` | tenant admin; project admin |
 | Alerts not delivered | case code, channel, attempts | `alert_undelivered` | tenant admin |
 | Actions of unknown outcome | run, step, capability | `effect_unknown` | the role of the run's open task (the reconciliation task of FC5), else the project admin |
+
+Every model call is recorded in `model_calls` with its purpose, model, tokens and, for a flow step, the flow, node
+and model profile that made it (roadmap MS5); the project's settings page sums them per step for the last 30 days.
+The health answer reads none of it: a failing call already turns its model's state `failing`.
 
 The `problems` count adds one per connection with causes, one for the model key, one per stopped run, alert and
 action, and one when the project is paused. Nothing in the answer holds case content.
@@ -169,9 +177,16 @@ the office and what it may read, and allows or refuses. Allowing returns a singl
 assistant's registered address; the assistant trades it at `/token` for an access token (60 minutes) and a refresh
 token (30 days). Refresh tokens rotate; presenting a rotated one again revokes the whole family.
 
-**Who may connect.** Assistants are registered by the platform (`scripts/register_ai_client.py`, exact return
-addresses, https or loopback only); there is no dynamic registration. Each tenant then lists the assistants it allows
-(`GET`/`PUT /api/v1/ai-clients`, the "Assistentes de IA" tab). A client the tenant does not allow is refused at
+**Who may connect.** Assistants are registered by the platform, on the console's Assistentes tab
+(`/api/v1/platform/ai-clients`, roadmap CA) or by `scripts/register_ai_client.py`, both through
+`services/platform_ai_clients.py`: exact return addresses, https or loopback only; there is no dynamic registration.
+Each assistant holds the scopes the console gave it (`oauth_clients.scopes`): `andar42:read` offers it to the offices,
+`andar42:build` lets it use the template builder; a new one holds none. `/authorize` refuses a scope the client does not
+hold, and consent, exchange, refresh and every call check again, so taking a use away acts on the next call. Changing
+an assistant's return addresses needs the name typed and a sign-in of the last five minutes (the session's
+`auth_time`, 403 `RECENT_SIGN_IN_REQUIRED` otherwise), and every operator sees a notice of it for seven days. Each tenant
+then lists the assistants it allows among those offered (`GET`/`PUT /api/v1/ai-clients`, the "Assistentes de IA"
+tab). A client the tenant does not allow is refused at
 consent (403 `AI_CLIENT_NOT_ALLOWED`). Withdrawing it revokes its tokens in the tenant, and every call checks again,
 so the next call answers 401.
 
@@ -209,6 +224,12 @@ what came from where.
 `tests/test_mcp.py` goes the whole way a real client does (authorize, consent, token, `/mcp/`) and checks H13, H12
 through the assistant, the refused approval, the client refused at consent and the 401 after it is withdrawn.
 
+**A second server for the Andar 42 team.** The OAuth server also serves the template builder at `/mcp-build/`
+(2026-12-24): a platform operator's assistant drafts templates there, under its own scope, `andar42:build`, and the
+team's own list of assistants. A token names one scope, so an offices token does not open the builder and a builder
+token does not open `/mcp/`. The builder is described in the [workflow studio reference](WORKFLOW_STUDIO_2026-12-23.md)
+§12.
+
 ## Settings
 
 | Setting | Default | Meaning |
@@ -218,6 +239,7 @@ through the assistant, the refused approval, the client refused at consent and t
 | `OAUTH_ACCESS_TOKEN_MINUTES` | `60` | Lifetime of an access token. |
 | `OAUTH_REFRESH_TOKEN_DAYS` | `30` | Lifetime of a refresh token. |
 | `FRONTEND_URL` | (existing) | Where `/authorize` sends the browser for consent (`/oauth/consent`). |
+| `MCP_BUILDER_ENABLED` | `false` | Mounts the template builder at `/mcp-build/` (needs `MCP_ENABLED`). |
 
 The office layout is in the template (`office.yaml`); the health thresholds (24 hours for a channel, 15 minutes for a
 backlog) are constants in `services/health.py`.

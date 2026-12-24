@@ -5,8 +5,9 @@ import App from '../App'
 import { LocaleProvider } from '../locale'
 import { ToastProvider } from '../ui/ToastContext'
 
-const session = (operator: boolean) => ({ user: { id: 1, email: 'op@kognita.test', platform_operator: operator },
-  tenant: { id: 1, display_name: 'Kognita' }, roles: [] })
+const KOGNITA = { id: 1, display_name: 'Kognita' }
+const session = (operator: boolean, tenant = KOGNITA) => ({ user: { id: 1, email: 'op@kognita.test', platform_operator: operator },
+  tenant, roles: [] })
 const TENANTS = [
   { id: 1, key: 'kognita', name: 'Kognita', status: 'active', domain: 'kognita.test', created_at: '2026-12-01T12:00:00+00:00' },
   { id: 3, key: 'escritorio', name: 'Escritório Modelo', status: 'active', domain: 'escritorio.test', created_at: '2026-12-21T12:00:00+00:00' },
@@ -18,13 +19,13 @@ const OPERATORS = [{ user_id: 1, email: 'op@kognita.test' }, { user_id: 2, email
 
 type Call = { method: string; path: string; body: unknown }
 
-function stubServer(operator = true) {
+function stubServer(operator = true, tenant = KOGNITA) {
   const calls: Call[] = []
   vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit = {}) => {
     const method = (init.method ?? 'GET').toUpperCase()
     calls.push({ method, path, body: init.body ? JSON.parse(init.body as string) : undefined })
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
-    if (path === '/api/v1/auth/session') return json(200, session(operator))
+    if (path === '/api/v1/auth/session') return json(200, session(operator, tenant))
     if (path === '/api/v1/platform/tenants' && method === 'GET') return json(200, { data: TENANTS })
     if (path === '/api/v1/platform/events') return json(200, { data: EVENTS, next_cursor: null })
     if (path === '/api/v1/platform/operators' && method === 'GET') return json(200, { data: OPERATORS })
@@ -44,24 +45,13 @@ beforeEach(() => { window.localStorage.clear(); document.cookie = 'csrf_token=ab
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
 describe('platform console (FC7 step 0)', () => {
-  it('lists the offices, suspends another one and creates a new one, with its own trail', async () => {
-    const calls = stubServer()
+  it('opens on the templates, keeps the offices out (roadmap PH2) and shows its own trail', async () => {
+    stubServer()
     renderAt('/platform')
-    const table = within(await screen.findByRole('table', { name: 'Escritórios' }))
-    expect(await table.findByText('Escritório Modelo')).toBeTruthy()
-    expect(table.queryByRole('button', { name: 'Suspender Kognita' })).toBeNull()  // not its own office
-    fireEvent.click(table.getByRole('button', { name: 'Suspender Escritório Modelo' }))
-
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Novo' } })
-    fireEvent.change(screen.getByLabelText('Chave (letras minúsculas, números e hífen)'), { target: { value: 'Novo' } })
-    fireEvent.change(screen.getByLabelText('Domínio do Google Workspace'), { target: { value: 'novo.test' } })
-    fireEvent.change(screen.getByLabelText('E-mail do primeiro administrador'), { target: { value: 'socia@novo.test' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Criar escritório' }))
-    await waitFor(() => expect(calls.filter(c => c.method !== 'GET')).toEqual([
-      { method: 'PUT', path: '/api/v1/platform/tenants/3/status', body: { status: 'suspended' } },
-      { method: 'POST', path: '/api/v1/platform/tenants', body: { key: 'novo', name: 'Novo', domain: 'novo.test', admin_email: 'socia@novo.test' } }]))
+    expect(await screen.findByRole('tab', { name: 'Modelos', selected: true })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Escritórios' })).toBeNull()
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Trilha' }), { button: 0 })
-    expect(within(screen.getByRole('list', { name: 'Trilha do console' })).getByText('Escritório criado: Escritório Modelo')).toBeTruthy()
+    expect(within(await screen.findByRole('list', { name: 'Trilha do console' })).getByText('Escritório criado: Escritório Modelo')).toBeTruthy()
     expect(window.location.search).toBe('?tab=trail')
     fireEvent.keyDown(screen.getByRole('button', { name: 'Menu da conta' }), { key: 'Enter' })
     expect(screen.getByRole('menuitem', { name: 'Configuração da plataforma' }).getAttribute('href')).toBe('/platform')
@@ -80,6 +70,26 @@ describe('platform console (FC7 step 0)', () => {
     await waitFor(() => expect(calls.filter(c => c.method !== 'GET')).toEqual([
       { method: 'DELETE', path: '/api/v1/platform/operators/2', body: undefined },
       { method: 'PUT', path: '/api/v1/platform/operators', body: { email: 'bia@kognita.test' } }]))
+  })
+
+  it('shows an operator what the platform does in this office only, with no choice of office (roadmap PH3)', async () => {
+    const calls = stubServer()
+    renderAt('/platform/office')
+    expect(await screen.findByRole('heading', { name: 'Plataforma neste escritório' })).toBeTruthy()
+    await waitFor(() => expect(calls.some(c => c.path === '/api/v1/platform/tenants/1/projects')).toBe(true))
+    expect(screen.queryByLabelText('Cliente')).toBeNull()
+    expect(calls.some(c => c.path === '/api/v1/platform/tenants/3/projects')).toBe(false)
+    expect(within(screen.getByRole('navigation', { name: 'Áreas' })).queryByRole('link', { name: 'Escritórios' })).toBeNull()  // a tenant's page
+  })
+
+  it('says the sandbox has no installations, and is not there for anyone who is not an operator', async () => {
+    stubServer(true, { id: 8, display_name: 'Sandbox' })  // not in the console's list
+    renderAt('/platform/office')
+    expect(await screen.findByText(/Este é o sandbox da plataforma/)).toBeTruthy()
+    cleanup()
+    stubServer(false)
+    renderAt('/platform/office')
+    expect((await screen.findByRole('alert')).textContent).toBe('Página não encontrada.')
   })
 
   it('is not there for anyone who is not an operator', async () => {

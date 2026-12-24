@@ -87,7 +87,7 @@ exactly the folder it would be on disk. The paths a draft may hold are fixed (`t
 
 | Path | What it is | Edited in the studio as |
 | --- | --- | --- |
-| `template.yaml` | Key, version and name; the general settings (case prefix, `intake_flow`, fields); and the sections the steps read when they run: linking, folders, extraction, deadlines, alerts, drafting, follow-ups, indicators (§8). | Form (`SettingsForm.tsx`) |
+| `template.yaml` | Key, version and name; `kind` (`project`, or `library`: flows other templates copy, never installed); the general settings (case prefix, `intake_flow`, fields); the `model_profiles` a model step may name; and the sections the steps read when they run: linking, folders, extraction, deadlines, alerts, drafting, follow-ups, indicators (§8). | Form (`SettingsForm.tsx`) |
 | `flows/<id>.yaml` | One flow definition each ([flow layer](FLOW_LAYER_2026-12-21.md#writing-a-definition)). | Canvas, list or YAML |
 | `ontology.yaml` | The template's object types, their attributes, states, transitions and links. | Form (`OntologyForm.tsx`) |
 | `policies.yaml` | Parameters and policies that narrow what roles allow. | Form (`PoliciesForm.tsx`) |
@@ -95,6 +95,7 @@ exactly the folder it would be on disk. The paths a draft may hold are fixed (`t
 | `office.yaml` | Desks on a grid, the steps each holds, agents, stations. | Form (`OfficeForm.tsx`) |
 | `vocabulary.yaml` | Every word: terms, sources, each step's term, place and phrase, decisions, types, functions, capabilities. | Form (`WordsForm.tsx`) |
 | `samples/<name>.yaml` | Synthetic inputs for simulations and tests (`samples/objects.yaml` as a form). | Form or YAML |
+| `libraries/<library>/<version>/<flow>.yaml` | A copy of a library's published flow that a subflow calls: added when a flow that calls it is saved, dropped when none does, copied again at publication, and frozen with the version. | Not edited: the draft API refuses a write to it |
 
 Limits, enforced by the server: 60 files, 200,000 characters per file, 500 nodes per flow layout, coordinates within
 ±1,000,000. Only `flows/` and `samples/` files can be removed; the others always exist, possibly empty.
@@ -181,6 +182,8 @@ widened by the draft's own declarations. It is everything the studio offers, and
 | `capabilities` | Each capability: `key`, `system` (the first system it writes, else reads), `touches` (every system it reads or writes), `protected`, `inputs`, `outputs`, `optional`, `settings` (the sections of `template.yaml` it reads, §8), and for a parametrized one its `parameters` (with choices, e.g. the draft's types) and `variants` (the signature per choice). | The panel's actions, the inspector, the details window's outputs, a step's place per system, the settings form |
 | `functions` | Native functions with typed inputs and outputs. | `native.step` |
 | `flows` | The draft's flows usable as subflows, with inputs and outcomes. | `subflow` |
+| `libraries` | The flows of every published library version, by library, version and id, with inputs and outcomes. | `subflow` |
+| `model_profiles` | The model profiles `template.yaml` declares, each with what it is for. | A model step's profile |
 | `types`, `links` | The declared object types (states, identifier, attributes, JSON Schema) and links. | The types and plan forms, parametrized capabilities |
 | `roles` | The functions (roles) the flows use. | A task's role, a wait's owner |
 | `desks` | The office's desks. | The step's desk |
@@ -381,11 +384,11 @@ Double-click, Enter, the toolbar's "Abrir o passo" or a list row opens `NodeDeta
 
 | Type | Fields |
 | --- | --- |
-| `human.task` | Role (from `palette.roles`), decisions (comma-separated; the routes follow, `withDecisions`), due (ISO 8601), `bind` (references, from the reach), `separate_from` (task keys) |
-| `connector.call` | Capability; its parameters (closed choices, a `state` depending on the chosen type); its inputs (each a reference from the reach); `approval` (a task key) when the capability is protected |
-| `decision` | Conditions (`ref` from the reach, `equals`), added or removed; `otherwise` is an exit |
+| `human.task` | Role (from `palette.roles`), decisions (comma-separated; the routes follow, `withDecisions`), due (ISO 8601), `bind` (references, from the reach), `separate_from` (task keys); "Automação" (`AutomationFields.tsx`): whether a rule may decide it, the decision it takes, the model step it follows (`after`), its comparisons (an operand may be `param.<name>`), the level the template ships with, the levels the tenant may choose, and the decision on doubt for the level `never` |
+| `connector.call` | Capability; its parameters (closed choices, a `state` depending on the chosen type); its inputs (each a reference from the reach); the model profile (from `palette.model_profiles`, or the office's default) when the capability works with the model; `approval` (a task key) when the capability is protected |
+| `decision` | Conditions (`DecisionFields.tsx`), added or removed: each is one or more comparisons that must all hold, a `ref` from the reach with an operator that fits its type (`equals`, `in`, `above`, `below`, `present`); `otherwise` is an exit |
 | `wait.timer` | Duration, or until a date reference with an optional `before` (setting one clears the other, as the definition takes exactly one); owner (a role) |
-| `subflow` | Flow (from `palette.flows`; its version, inputs and routes follow, `callingFlow`); its inputs |
+| `subflow` | Flow (from `palette.flows`, or a library's flow from `palette.libraries`, which sets `library`; its version, inputs and routes follow, `callingFlow`); its inputs |
 | `native.step` | Function; its inputs |
 | `conclusion` | Outcome |
 | all but `conclusion` | Visit limit (`max_visits`; setting it adds `on_limit` to the flow's end, clearing it removes both), note |
@@ -568,15 +571,104 @@ draws, that a long flow opens readable, that a simulation's path appears) was ch
 
 ## 11. Limits and what is not built
 
-- **No co-editing.** Two operators on one draft get a 409 and a reload, not a merge (enough for a small team).
+- **No co-editing.** Two operators on one draft, or an operator and an assistant through the builder (§12), get a
+  409 and a reload, not a merge (enough for a small team); the studio also reads the draft again when its window gets
+  the focus back.
 - **Undo is per session and per flow.** Reloading the page clears it; the draft's revision history is not
   browsable.
 - **No sample data on steps.** The details window shows the types a step reads and gives, not example values; a
   simulation is the way to see values move.
 - **The entry of a simulation is typed by hand** (`field: value` lines); picking one of the draft's samples is not
   offered yet.
-- **New capabilities come from code.** The studio only uses what the platform registers (§4).
+- **New capabilities come from code.** The studio only uses what the platform registers (§4). Classifying a
+  message, decisions beyond `equals`, automation levels, a model profile per step and library flows came with the
+  [model steps and shared subflows roadmap](FINISHED_ROADMAPS/ROADMAP_MODEL_STEPS_AND_SHARED_SUBFLOWS_2026-12-24.md);
+  a library's flow is drawn as one step and is not opened read-only in the studio.
 - **Comments in YAML** survive only edits made in the YAML view (D-WB4).
 - **Simulations wait for the worker's poll** (30 s locally); the drawer does not say so beyond the run's status.
 - **Tenants never edit structure.** They rename words in "Nomes e rótulos"; any change to a flow goes through the
   Andar 42 team and a new version.
+
+## 12. The template builder over MCP
+
+Built on 2026-12-24 from the [MCP template builder roadmap](FINISHED_ROADMAPS/ROADMAP_MCP_TEMPLATE_BUILDER_2026-12-24.md).
+An operator describes a process in plain language to an assistant of their own (Claude Code or Claude Desktop at
+first), and the assistant writes the draft, reads its problems after each save, simulates it and compares it with the
+published version. The operator then opens the same draft in the studio, fixes what the assistant got wrong, and
+publishes it. The assistant never publishes, installs, deletes, sets the audience or moves steps on the canvas.
+
+### A second MCP server
+
+| | The offices' server | The template builder |
+| --- | --- | --- |
+| Address | `/mcp/` | `/mcp-build/` (`BUILDER_PATH`), mounted only when `MCP_BUILDER_ENABLED` and `MCP_ENABLED` are set |
+| Acts for | A member of a tenant, with their roles | A platform operator, checked again on every call |
+| Scope | `andar42:read` | `andar42:build` |
+| Assistants | Those holding `andar42:read` that the tenant allows (`ai_client_policy`) | Those holding `andar42:build`, given on the platform console (roadmap CA) |
+| Tools | Read the office's work | Read templates, write drafts, simulate and compare (§12, tools) |
+| Pipeline | `mcp_adapter/pipeline.py` | `mcp_adapter/builder_pipeline.py` |
+| Trail | `mcp.tool_called` in the tenant's audit trail | `builder.tool_called` in the platform's events |
+
+Both servers share the OAuth server (`services/oauth_server.py`) and its tables. A request names one scope, which
+its resource decides (`_requested_scope`); a request for both, or for a scope its resource does not serve, is refused.
+The consent page (`auth/ConsentPage.tsx`) shows a builder request apart ("escrever rascunhos de templates") and only a
+platform operator can approve it, for an assistant on the team's list (`may_approve`). The code, the refresh and every
+token check (`client_permitted`) test the same list. Each server requires its own scope, so a token opens one server
+only; the offices' verifier is built without the team's list, so a builder token is not even live there.
+
+The token is issued in the tenant of the operator's session, as every token is; the builder's tools read no table of
+that tenant. `builder_pipeline.operator_of` loads the person through their membership, then requires
+`users.platform_operator`: a person who loses the role gets "unknown tool" at their next call and an empty tool list.
+
+### The tools
+
+`mcp_adapter/builder_tools.py` holds fifteen tools, each over the service the studio's route already calls, so a rule
+changes in one place:
+
+- **Read:** `read_guide`, `list_templates`, `read_template`, `read_draft` (files as text and the revision, not the
+  layout), `read_version`, `read_palette`, `read_problems` (problems and reach).
+- **Write:** `create_template` (always private to the office the operator names, by its key), `start_draft`,
+  `save_file` (one whole file from the revision read; answers the new revision and the draft's problems after the
+  save), `remove_file`.
+- **Simulate and compare:** `simulate`, `read_simulation`, `decide_simulated_task` (the sandbox's tasks, to follow a
+  branch), `compare`.
+
+A template refusal reaches the assistant as an envelope with a next step and, for a refused file, its problems; a
+stale revision tells it to read the draft again and apply its change to the current file. The tools are marked
+read-only or not, and `save_file` and `remove_file` destructive, so a client can ask the person before them.
+
+### The language guide
+
+`mcp_adapter/builder_guide.md` is the hand-written overview: the files of a template, the order to write them in
+(settings, ontology, flows, samples, plan and office, then `vocabulary.yaml` last), how a flow is written from the
+palette, the revision, every rule a problem can name, simulating, and what the person does better on the screen. It is
+served as the resource `andar42://builder/guide` and as `read_guide`, whose other parts are the JSON Schemas of a flow,
+of `ontology.yaml` and of `template.yaml`, built from the models on each call. Two tests keep the overview honest: it
+describes every file `template_drafts.PATH` accepts, and lists every rule the validator and the store can answer.
+
+### The studio and the assistant on one draft
+
+Both save with the revision they read. The studio reads the draft again when its window gets the focus back
+(`TemplateEditorPage`), so the assistant's saves appear before the person edits anything, with a notice; a stale save
+from the screen still reloads as before. Every builder call is a platform event naming the operator, the assistant's
+`client_id`, the tool, the template, version and file, and the revision a save produced.
+
+### Connecting an assistant
+
+1. Set `MCP_ENABLED` and `MCP_BUILDER_ENABLED`.
+2. Register the assistant once on the platform console's Assistentes tab (or with `scripts/register_ai_client.py
+   --scope andar42:build`), with its return address, and give it the use "Construtor de templates" (`andar42:build`).
+   The tab's setup shows the values to paste. Taking the use away refuses the assistant at its next call.
+3. The operator adds `https://<api>/mcp-build/` as an MCP server in Claude Code or Claude Desktop, signs in when the
+   browser opens, and approves on the consent page.
+
+### Tests
+
+`tests/test_mcp_builder.py`: the scope rules and the guide without a database; then, through the HTTP stack, an
+operator connecting and reading the guide, an offices token refused by the builder and the builder's token refused by
+`/mcp/`, a member who cannot approve, an assistant whose builder use was taken away (refused at its next call and at
+`/authorize`), and a person who lost the role; then, through the
+pipeline, a template drafted with its problems after each save, a stale save and the trail, the refusals, a draft
+simulated and compared with its published version, and the payables template written file by file in the guide's
+order until it has no problems. `auth/consent.test.tsx` and `platform/builder/builder.test.tsx` cover the consent
+page's builder request and the reload on focus.

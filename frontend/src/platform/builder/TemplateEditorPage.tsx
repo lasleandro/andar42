@@ -144,6 +144,20 @@ export default function TemplateEditorPage({ templateKey, version }: { templateK
     reread()
   }, [templateKey, version, reread])
   useEffect(() => { if (operator) load() }, [operator, load])
+  /** The draft may change elsewhere, as when an assistant writes it through the template builder (roadmap BM3,
+   * D-BM7): it is read again when the window gets the focus back, before the person touches anything. */
+  const revision = draft && draft !== 'failed' ? draft.revision : null
+  useEffect(() => {
+    if (!operator || revision === null) return
+    const onFocus = () => void getDraft(templateKey, version).then(found => {
+      if (found.revision === revision) return
+      setDraft(found)
+      reread()
+      toast.info(message(locale, 'admin.builder.changedElsewhere'))
+    }, () => undefined)
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [operator, revision, templateKey, version, reread, toast, locale])
 
   /** Save one file from the draft's revision; a stale revision reloads, problems are shown as the server gives them. */
   const save = useCallback(async (path: string, file: { text: string } | { content: unknown }): Promise<boolean> => {

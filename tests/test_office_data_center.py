@@ -83,7 +83,7 @@ def test_data_center_assistant_racks_one_per_provider_with_its_latest_call(pg_en
         db.add(TenantAiClient(tenant_id=tenant, client_id="claude-ai"))
         for n in (1, 2):
             db.add(OAuthClient(client_id=f"ge-{tenant}-{n}", client_name="Gemini", redirect_uris=[], tenant_id=tenant,
-                               host="gemini-enterprise", secret_digest="x" * 64))
+                               host="gemini-enterprise", secret_digest="x" * 64, scopes="andar42:read"))
         _call(db, tenant, user, "claude-ai", T0)
         _call(db, tenant, user, f"ge-{tenant}-1", T0 + timedelta(minutes=1))
         _call(db, tenant, user, f"ge-{tenant}-2", T0 + timedelta(minutes=2))

@@ -86,6 +86,12 @@ person belongs to with their roles in each, which explains why the start page sh
 office. For operators it also lists the other offices with the console's actions only, so being a platform operator
 still opens no office's data. It is built.
 
+The [platform home and tenant scope roadmap](FINISHED_ROADMAPS/ROADMAP_PLATFORM_HOME_AND_TENANT_SCOPE_2026-12-24.md)
+then gives every page one scope. The platform's pages (the Escritórios page, now the operator's home with the tenant
+list and a new office, and the console, left with what applies to every office) wear a header of their own, with
+nothing of a tenant in it. Inside a tenant, the operator's card becomes "Plataforma neste escritório", what the
+platform does in that office. It is built.
+
 The [office manager reports roadmap](FINISHED_ROADMAPS/ROADMAP_OFFICE_MANAGER_REPORTS_2026-12-22.md) gives the person who
 runs the office the numbers over a period that the live views do not: deadlines met, time to triage, where cases
 wait, open load by age, rework, and each team member's work. Each indicator is defined once in a catalogue owned by
@@ -162,6 +168,33 @@ taken from n8n and draw.io, how a step's exits become handles, why every edit is
 (and why a definition never leaves an exit open), adding and connecting steps, the keyboard, undo. It then covers a
 step opened in full with what it may read, the part forms, the problems drawn on the canvas, the simulation in the
 sandbox tenant, the comparison and the publication, and ends with the security measures, the tests and the limits.
+
+The [model steps and shared subflows roadmap](FINISHED_ROADMAPS/ROADMAP_MODEL_STEPS_AND_SHARED_SUBFLOWS_2026-12-24.md),
+built on 2026-12-24, extends what the studio's steps can say: classifying a message against a declared list, reading
+it before a case exists, and deciding with `present`, `in`, `above`, `below` and `all`. It draws the line between a
+step on the canvas and the work inside it (reading a message into memory stays in code), lets a review step aside
+when the author or the tenant allows it, lets each model step name a model profile that each project maps to one of
+the tenant's own models, and shares groups of steps across templates as libraries, copied in and frozen when a
+template is published. Its §10 says where each piece lives and where the build departed from the plan.
+
+The [MCP template builder roadmap](FINISHED_ROADMAPS/ROADMAP_MCP_TEMPLATE_BUILDER_2026-12-24.md), built on
+2026-12-24, opens the same drafts to an assistant: an operator describes a process in plain language, and an AI client
+(Claude Code or Desktop at first) writes the template, reads its problems after each save, simulates it and shows what
+changed, while the operator fixes what it got wrong on the canvas. It explains why this is a second MCP server for the
+Andar 42 team (`/mcp-build/`), apart from the offices' read-only one, why the assistant drafts but never publishes or
+installs, and why it never reads an office's data. It also covers the language guide that teaches the template format
+to the assistant, the whole-file writes, how the assistant and the screen share a draft through its revision, and the
+security review; its §10 says where each piece lives. The workflow studio reference's §12 is the engineer's view of
+the same server.
+
+The [console assistants roadmap](FINISHED_ROADMAPS/ROADMAP_CONSOLE_ASSISTANTS_2026-12-24.md), built on 2026-12-24,
+moves the registration of the platform's AI assistants from a script and an `.env` list to an **Assistentes** tab on
+the platform console: registering an assistant, its uses (offered to the offices, usable in the template builder) kept
+as the scopes it may hold, its reach counted without reading any office, and disabling it. Changing the return
+addresses, the one change that could send every office's sign-ins elsewhere, is guarded: the name typed, a sign-in
+through Google of the last five minutes, and a notice to every operator. It records which ideas come from Kirya Core's
+platform screens and which do not (Kirya keeps this list in reviewed configuration), why the recent sign-in cannot ask
+Google for the password again, and, in its §10, where each piece lives.
 
 ## How work arrives and a case opens
 

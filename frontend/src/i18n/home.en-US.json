@@ -14,7 +14,7 @@
   "home.choose.settings": "People, roles, connectors, keys and desks.",
   "home.choose.office": "The desks, the cases and the team's tasks.",
   "home.choose.projects": "The office's projects",
-  "home.choose.platform": "The client offices and the state of the platform.",
+  "home.choose.platform": "This office's situation and the templates installed in it.",
   "offices.title": "Choose an office",
   "offices.lead": "The offices you work in, with your roles in each. Your roles decide what you find when you open the office.",
   "offices.mine": "My offices",
@@ -35,5 +35,16 @@
   "offices.confirmResume": "Resume {office}?",
   "offices.confirmResumeText": "The office's people can sign in again, with the roles they had.",
   "offices.seeAll": "See all offices",
-  "offices.loading": "Reading the offices…"
+  "offices.loading": "Reading the offices…",
+  "offices.nav": "Offices",
+  "offices.platformLabel": "Platform",
+  "offices.platform": "Platform",
+  "offices.platformLead": "What applies to every office, in the platform settings.",
+  "offices.card.templates": "The work templates and the builder.",
+  "offices.card.installations": "The templates installed in each office.",
+  "offices.card.operators": "Who holds the platform operator role.",
+  "offices.card.trail": "What was done in the console, by whom and when.",
+  "offices.showRetired": "Show retired ones",
+  "offices.cannotSuspendCurrent": "You are in this office now. To suspend it, open another one first.",
+  "offices.sandbox": "Platform sandbox"
 }

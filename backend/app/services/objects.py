@@ -86,8 +86,9 @@ def _exists(db: Session, project_id: int, kind: str, target_id: int) -> bool:
     return found is not None and found.project_id == project_id and found.type_key == kind
 
 
-def _partial(spec: ObjectType, values: dict[str, Any]) -> dict[str, Any]:
-    """A proposal's attributes: each value that fits its attribute, the others left out (they stay doubts)."""
+def fitting(spec: ObjectType, values: dict[str, Any]) -> dict[str, Any]:
+    """A proposal's attributes: each value that fits its attribute, as stored (money as a decimal string, a date in ISO
+    form), the others left out (they stay doubts)."""
     kept: dict[str, Any] = {}
     for name, value in values.items():
         attribute = spec.attributes.get(name)
@@ -106,7 +107,7 @@ def _valid_attributes(db: Session, project_id: int, type_key: str, spec: ObjectT
     """The attributes as stored (JSON), or `ObjectRefused` naming the attributes that do not fit. A `partial` set (a
     model's proposal) keeps what fits and may lack required attributes: a person completes it."""
     if partial:
-        attributes = _partial(spec, values)
+        attributes = fitting(spec, values)
     else:
         try:
             attributes = type_model(type_key, spec).model_validate(values).model_dump(mode="json", exclude_none=True)

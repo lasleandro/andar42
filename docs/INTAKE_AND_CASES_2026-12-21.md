@@ -4,7 +4,7 @@
 **For:** developers and the implementation team who connect a project to the customer's Google Workspace, change
 how entries arrive, or change how a case is opened.
 **Code:** `backend/app/connectors/`, `backend/app/services/{connections,channels,pubsub_push,mailbox_sync,sheets,
-cases,case_folders,linking,intake_actions,panel}.py`, `backend/app/intake_worker.py`, `backend/app/api/{connections,
+cases,case_folders,linking,intake_actions,extraction,classification,panel}.py`, `backend/app/intake_worker.py`, `backend/app/api/{connections,
 hooks,cases,tasks}.py`, `templates/juridico_oficios/`.
 
 Intake is how work reaches a project: a message in a watched mailbox, or a row released in the intake spreadsheet.
@@ -93,7 +93,8 @@ keyed by mailbox and message id, with `ON CONFLICT DO NOTHING`, and the cursor m
 stored. A session advisory lock per cursor keeps two workers from reading one mailbox at once. Each mailbox is read
 when notified and every `MAILBOX_SYNC_SECONDS` without a notification: a lost notification adds a delay, never a loss,
 and a late one adds nothing (H08). Attachments are recorded as document references (name, type, size); their bytes
-are read only when a case is filed.
+are read when a case is filed, or in memory by a step that reads the entry before its case (below), and never stored
+by Andar 42.
 
 **Spreadsheets** (`services/sheets.py`). A sheet binding maps a project's spreadsheet to field names: the tab, the key
 column (the business id of a row), the columns of each field, and for an intake spreadsheet the release column and
@@ -111,6 +112,29 @@ and the outcome tells the flow what happened:
 | `divergent` | A person edited or deleted the row after Andar 42 wrote it, or the code is ambiguous. | denied: a person reviews |
 
 A divergent row is never overwritten.
+
+## Reading an entry before its case
+
+A flow may read an entry before deciding what to do with it (roadmap MS2, MS3), so a message can be routed by what it
+says, not only by a reference in its subject. Two capabilities of the product catalog do it, both on a
+`google_workspace` connection and the tenant's own model:
+
+- **`entry.extract`** (`params: {type: ...}`) asks the model for the attributes of a declared type (an invoice's
+  number, amount and due date) and gives each one found as an output of the flow, with `outcome` (`complete`,
+  `incomplete`, `unreadable`, `unavailable`).
+- **`entry.classify`** (`params: {classes: ...}`) puts the entry in one value of a choice list declared in
+  `ontology.yaml` (an invoice to pay, anything else), and gives `class`, the `excerpt` it came from, and `outcome`
+  (`classified`, `doubt`, `unreadable`, `unavailable`). A decision on `class` then routes the entry.
+
+What they read (`entry_sources` in `services/extraction.py`): the message's text, and each attachment, downloaded from
+the mailbox (or from Drive once filed), checked against its recorded sha256, and held in memory for the call only. A
+value counts only when its excerpt is found in the original; a class outside the list, or an excerpt not found, is a
+doubt, and the model's own confidence never counts as one. The extraction and its evidence rows belong to the entry
+(`extractions.entry_id`), so a person reviewing it later sees where each value came from, and they are kept when the
+entry is attached to a case.
+
+As every step that calls the model, these use the model the project maps to the step's profile, or the tenant's
+default model, and without a key they end `unavailable`: the flow then takes its manual path, as triage by a person.
 
 ## Opening a case
 

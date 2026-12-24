@@ -23,11 +23,11 @@ target_metadata = Base.metadata
 #: published flow versions (a correction is a new version) and the revisions of declared objects (roadmap ON1). A
 #: table is skipped until the migration that creates it has run.
 WRITE_ONCE_TABLES = ("audit_events", "office_events", "flow_versions", "object_revisions")
-#: The ways across tenants (migrations 5c4912d44206, c657137c47cd and ab8932c0299d), and the runtime's read of a
-#: published template version (a3c5e7f9b1d2), executable by the application role only.
+#: The ways across tenants (migrations 5c4912d44206, c657137c47cd, ab8932c0299d and f8b0d2e4a6c7), and the runtime's
+#: read of a published template version (a3c5e7f9b1d2), executable by the application role only.
 WORKER_FUNCTIONS = ("flow_fire_due_timers(integer)", "flow_claim_wakeup(text, integer, integer)", "flow_queue_lag()",
                     "intake_find_channel(text, text)", "intake_tenants()", "oauth_code_tenant(text)",
-                    "oauth_token_tenant(text)", "template_bundle(text, text)")
+                    "oauth_token_tenant(text)", "template_bundle(text, text)", "ai_client_reach(text)")
 #: LangGraph's checkpoint tables; the worker creates them there (they hold run positions, no tenant data).
 CHECKPOINT_SCHEMA = "lg"
 

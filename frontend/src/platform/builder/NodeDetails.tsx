@@ -26,6 +26,12 @@ function outputsOf(node: FlowNode, palette: Palette | null): [string, string][] 
   return []
 }
 
+/** Whether a node is a model step a task's rule may follow: a capability that works with the model and says how its
+ * reading went (`outcome`). */
+const readsWithModel = (node: FlowNode, palette: Palette | null) => node.type === 'connector.call'
+  && Boolean(palette?.capabilities.find(c => c.key === node.capability)?.touches?.some(t => t.system === 'model'))
+  && outputsOf(node, palette).some(([name]) => name === 'outcome')
+
 const column = 'flex min-h-0 flex-col gap-3 overflow-y-auto rounded-panel border border-line bg-surface p-4'
 
 /** A step opened in full (n8n's node details view): what reaches it on the left, its settings in the middle, and on
@@ -72,7 +78,8 @@ export default function NodeDetails({ flow, nodeKey, palette, reach, problems, p
         <div className="min-h-0 overflow-y-auto">
           <NodeInspector nodeKey={nodeKey} node={node} palette={palette} reach={reach} problems={problems} place={place}
             others={{ tasks: others.filter(key => flow.nodes[key].type === 'human.task'),
-              end: others.find(key => flow.nodes[key].type === 'conclusion') ?? flow.start }}
+              end: others.find(key => flow.nodes[key].type === 'conclusion') ?? flow.start,
+              modelSteps: others.filter(key => readsWithModel(flow.nodes[key], palette)) }}
             onChange={onChange} onRename={onRename} onRemove={onRemove} />
         </div>
         <section aria-label={message(locale, 'admin.builder.detailsOut')} className={column}>

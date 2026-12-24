@@ -15,7 +15,10 @@ pg = pytest.mark.postgres
 
 ROUTES = [("get", "/api/v1/platform/tenants"), ("post", "/api/v1/platform/tenants"),
           ("put", "/api/v1/platform/tenants/1/status"), ("get", "/api/v1/platform/events"),
-          ("get", "/api/v1/platform/operators"), ("put", "/api/v1/platform/operators"), ("delete", "/api/v1/platform/operators/1")]
+          ("get", "/api/v1/platform/operators"), ("put", "/api/v1/platform/operators"), ("delete", "/api/v1/platform/operators/1"),
+          ("get", "/api/v1/platform/ai-clients"), ("post", "/api/v1/platform/ai-clients"),
+          ("put", "/api/v1/platform/ai-clients/claude-ai"), ("put", "/api/v1/platform/ai-clients/claude-ai/redirect-uris"),
+          ("put", "/api/v1/platform/ai-clients/claude-ai/status"), ("get", "/api/v1/platform/ai-clients/notices")]
 
 
 def _new_tenant(api_client, headers, **overrides):

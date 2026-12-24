@@ -29,7 +29,8 @@ const later = (template: StoredTemplate | undefined, version: string | undefined
 
 /** A tenant's installations (roadmap WB4 steps 3 to 6): the Andar 42 team installs a published version as a project,
  * upgrades it, undoes the last upgrade or withdraws it. Every write is confirmed by typing the tenant's name, which the
- * server checks again, so it never lands in the wrong tenant. */
+ * server checks again, so it never lands in the wrong tenant. Given one tenant (a tenant's own page, roadmap PH3), it
+ * offers no choice of tenant. */
 export default function InstallationsCard({ tenants }: { tenants: PlatformTenant[] }) {
   const { locale } = useLocale()
   const toast = useToast()
@@ -90,11 +91,11 @@ export default function InstallationsCard({ tenants }: { tenants: PlatformTenant
     <div className="flex flex-wrap items-end justify-between gap-3">
       <h2 className="flex items-center gap-2 text-lg font-bold text-navy"><PackagePlus size={18} aria-hidden="true" className="text-accent" />
         {message(locale, 'admin.installations.title')}</h2>
-      <Field label={message(locale, 'admin.installations.tenant')}>
+      {tenants.length > 1 && <Field label={message(locale, 'admin.installations.tenant')}>
         <NativeSelect value={tenantId} onChange={event => setTenantId(Number(event.target.value))}>
           {tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
         </NativeSelect>
-      </Field>
+      </Field>}
     </div>
     {projects === 'failed' ? <p role="alert" className="text-ink-muted">{message(locale, 'panel.loadFailed')}</p>
       : projects.length === 0 ? <p className="text-sm text-ink-muted">{message(locale, 'admin.installations.none')}</p>

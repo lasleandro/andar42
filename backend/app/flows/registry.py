@@ -52,15 +52,24 @@ def project_connections(db: Session, project_id: int) -> set[str]:
 
 
 def project_catalog(db: Session, project_id: int, base: Catalog = PRODUCT_CATALOG) -> Catalog:
-    """The base catalog with the project's published versions, which its flows may run as subflows, and the types
-    and policies its template declares, and the roles its room seats (roadmap ON2, ON4)."""
+    """The base catalog with the project's published versions, which its flows may run as subflows, the library
+    flows its template versions hold (roadmap MS6), the types and policies its template declares, and the roles its
+    room seats (roadmap ON2, ON4)."""
     versions = db.query(FlowVersion).filter(FlowVersion.project_id == project_id).all()
     flows = {(v.flow_key, v.version): FlowDefinition.model_validate(v.definition) for v in versions}
     project = db.get(Project, project_id)
     if project is None:
         return Catalog(capabilities=base.capabilities, functions=base.functions, flows=flows, ontology=base.ontology,
                        policies=base.policies, seated=base.seated)
-    from ..services.stations import seat_roles  # the services import the flow layer
+    from ..services.installation import history  # the services import the flow layer
+    from ..services.stations import seat_roles
+    from ..services.templates import library_flows
+
+    # the library flows copied into every version the project installed: a run stays on its version after an upgrade
+    installed = {template_ref(project)} | {(project.template_key, step["to"]) for step in history(project)
+                                           if step.get("to")}
+    for reference in installed:
+        flows |= library_flows(reference)
     return Catalog(capabilities=base.capabilities, functions=base.functions, flows=flows,
                    ontology=template_ontology(template_ref(project)), policies=template_policies(template_ref(project)),
                    seated=frozenset(seat_roles(project)) or None)

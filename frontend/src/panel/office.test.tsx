@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import App from '../App'
 import { LocaleProvider } from '../locale'
 import { ToastProvider } from '../ui/ToastContext'
-import { reloadPage } from '../services/navigation'
 import { REFRESH_MS } from './PanelPage'
 
 vi.mock('../services/navigation', () => ({ reloadPage: vi.fn() }))
@@ -582,22 +581,18 @@ describe('office', () => {
     expect(screen.queryByRole('button', { name: 'Mover para…' })).toBeNull()
   })
 
-  it('offers the person\'s other offices when this one has no project', async () => {
-    const fetchMock = vi.fn(async (path: string) => {
+  it('leads to the person\'s other offices when this one has no project (roadmap PH4)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
       const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
       if (path === '/api/v1/auth/session') return json(SESSION)
       if (path === '/api/v1/auth/tenants') return json({ data: [{ id: 3, display_name: 'Escritório Modelo', current: true },
         { id: 4, display_name: 'Escritório de demonstração', current: false }] })
       if (path === '/api/v1/office') return json({ data: [] })
-      if (path === '/api/v1/auth/tenant') return json(SESSION)
       return new Response('{}', { status: 404 })
-    })
-    vi.stubGlobal('fetch', fetchMock)
+    }))
     renderAt('/office')
     expect(await screen.findByText('Você ainda não tem acesso a nenhum projeto.')).toBeTruthy()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ir para Escritório de demonstração' }))
-    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1))
-    const [, init] = fetchMock.mock.calls.find(([path]) => path === '/api/v1/auth/tenant') as unknown as [string, RequestInit]
-    expect(init.body).toBe(JSON.stringify({ tenant_id: 4 }))
+    expect((await screen.findByRole('link', { name: 'Ver todos os escritórios' })).getAttribute('href')).toBe('/offices')
+    expect(screen.queryByRole('button', { name: /Escritório de demonstração/ })).toBeNull()
   })
 })

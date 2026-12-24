@@ -10,7 +10,7 @@ const SESSION = { user: { id: 1, email: 'ana@escritorio.test' }, tenant: { id: 3
 const SETUP = { mcp_url: 'https://api.test/mcp/', authorization_url: 'https://api.test/authorize', token_url: 'https://api.test/token', scopes: 'andar42:read' }
 const TOOL = { family: 'my_work', action: 'assistant.work', roles: ['operator', 'tenant_admin'], read_only: true, enabled: true }
 
-function stubServer(allowed: boolean) {
+function stubServer(allowed: boolean, builder = false) {
   const writes: { path: string; method: string; body: unknown }[] = []
   let tools = [{ ...TOOL, name: 'list_my_tasks', description: 'Your open tasks.' }, { ...TOOL, name: 'get_case', description: 'One case.' }]
   let assistants = [
@@ -39,7 +39,7 @@ function stubServer(allowed: boolean) {
     }
     if (path === '/api/v1/auth/session') return json(SESSION)
     if (path === '/api/v1/auth/tenants') return json({ data: [] })
-    if (path === '/api/v1/oauth/requests/r1') return json({ data: { client_name: 'Gemini CLI', scopes: ['andar42:read'], tenant: 'Escritório Modelo', allowed } })
+    if (path === '/api/v1/oauth/requests/r1') return json({ data: { client_name: 'Gemini CLI', scopes: [builder ? 'andar42:build' : 'andar42:read'], tenant: 'Escritório Modelo', builder, allowed } })
     if (path === '/api/v1/ai-clients') return json({ data: screenOf() })
     if (path === '/api/v1/mcp-tools') return json({ data: tools })
     if (path === '/api/v1/oauth/connected-apps') return json({ data: apps })
@@ -79,6 +79,16 @@ describe('AI assistant', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('ainda não permite')
     expect(screen.queryByRole('button', { name: 'Permitir' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeTruthy()
+  })
+
+  it('asks an operator to let an assistant draft templates, and says it publishes nothing (roadmap BM1)', async () => {
+    stubServer(true, true)
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, search: '?request_id=r1', pathname: '/oauth/consent' })
+    renderAt('/oauth/consent?request_id=r1')
+    expect(await screen.findByRole('heading', { name: 'Permitir que Gemini CLI escreva rascunhos de templates?' })).toBeTruthy()
+    expect(screen.getByText(/Não pode publicar, instalar/)).toBeTruthy()
+    expect(screen.queryByText(/No escritório Escritório Modelo/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Permitir' })).toBeTruthy()
   })
 
   it('lets the tenant admin allow an assistant once the egress is acknowledged', async () => {

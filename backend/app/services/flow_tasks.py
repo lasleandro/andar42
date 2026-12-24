@@ -22,9 +22,10 @@ from ..core.access import Principal
 from ..core.crypto.tokens import content_digest
 from ..flows.definition import HumanTask
 from ..models import AccessGrant, FlowRun, FlowTask, FlowWakeup, NodeActivation, TenantMembership, User
-from . import assignment
+from . import assignment, objects
 from .audit import record_event
 from .office_events import SYSTEM, member, node_actor, record_office_event, run_scope
+from .object_review import task_objects
 from .policy_check import Refusal, decision_refusal
 
 
@@ -55,6 +56,53 @@ def open_task(db: Session, run: FlowRun, node: str, visit: int, spec: HumanTask,
         _routed_event(db, run, task)
         assignment.assign_on_open(db, run, task)
     return task
+
+
+def decide_by_rule(db: Session, run: FlowRun, node: str, visit: int, spec: HumanTask, bound: dict[str, Any],
+                   content_digests: dict[str, str], decision: str, level: str) -> FlowTask | None:
+    """The task of this visit, decided by its automation's rule instead of a person (roadmap MS4); None when the rule
+    cannot take it (an object it would accept does not take its values), and a person decides.
+
+    The task is written decided, with no person (`decided_by_rule`), so the trail, the panel and the approval check
+    tell it apart. Accepting (the rule's `decision`) writes an `accepted` revision of each proposed object the task
+    binds, never a `confirmed` one. Called again after a crash, it returns the task written the first time."""
+    task = db.query(FlowTask).filter(FlowTask.run_id == run.id, FlowTask.node == node, FlowTask.visit == visit).one_or_none()
+    if task is not None:
+        return task
+    now = datetime.now(timezone.utc)
+    task = FlowTask(tenant_id=run.tenant_id, run_id=run.id, node=node, visit=visit, title=spec.title or node, role=spec.role,
+                    decisions=list(spec.decisions), bound=bound,
+                    bound_digest=content_digest({"bound": bound, "content": content_digests}),
+                    separate_from=list(spec.separate_from), content_digests=content_digests, due_at=now + spec.due,
+                    status="decided", decision=decision, decided_by_rule=True, decided_at=now, created_at=now)
+    db.add(task)
+    db.flush()
+    if decision == spec.automation.decision and not _accepted(db, run, task):
+        db.delete(task)
+        db.flush()
+        return None
+    audit = record_event(db, tenant_id=run.tenant_id, actor_user_id=None, action="task.decided", resource_type="task",
+                         resource_id=task.id, cause=f"run:{run.id}",
+                         details={"node": node, "visit": visit, "decision": decision, "rule": level})
+    scope = run_scope(db, run)
+    record_office_event(db, tenant_id=run.tenant_id, **scope.fields(), actor=SYSTEM, verb="decided", object_type="task",
+                        object_id=task.id, task_id=task.id, node=node, outcome=decision, to_role=task.role,
+                        details=scope.details(visit) | {"rule": level}, audit_event=audit)
+    return task
+
+
+def _accepted(db: Session, run: FlowRun, task: FlowTask) -> bool:
+    """Write an `accepted` revision of each proposed object the task binds; False when one does not take it."""
+    savepoint = db.begin_nested()
+    try:
+        for obj in task_objects(db, task):
+            if objects.current(db, obj).basis == "proposed":
+                objects.revise(db, obj, {}, actor=SYSTEM, basis="accepted", run_id=run.id, node=task.node)
+    except objects.ObjectRefused:
+        savepoint.rollback()
+        return False
+    savepoint.commit()
+    return True
 
 
 def _routed_event(db: Session, run: FlowRun, task: FlowTask) -> None:

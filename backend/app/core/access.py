@@ -10,7 +10,7 @@ to the transaction: an endpoint that commits and then reads again calls `bind(db
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from fastapi import Depends, Request, status
@@ -30,6 +30,8 @@ class Principal:
     membership_id: int
     session_version: int
     roles: frozenset[str]
+    #: When the person last signed in (the token's `auth_time`, roadmap CA2); 0 when not known.
+    signed_in_at: int = 0
 
     def bind(self, db: Session) -> None:
         set_user_context(db, self.user_id)
@@ -80,7 +82,7 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal:
     principal = load_principal(db, int(claims["sub"]), claims["tid"], claims["session_version"])
     if principal is None:
         raise _unauthenticated()
-    return principal
+    return replace(principal, signed_in_at=sessions.signed_in_at(claims))
 
 
 def require_access(*roles: str) -> Callable[..., Principal]:

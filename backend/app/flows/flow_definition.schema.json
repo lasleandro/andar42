@@ -1,5 +1,195 @@
 {
   "$defs": {
+    "Automation": {
+      "additionalProperties": false,
+      "description": "When a rule decides a task instead of a person. The rule takes `decision` when the model step named in `after`\nended without a doubt and every comparison of `when` holds (an operand may be `param.<name>`, a parameter of the\ntemplate's policies the tenant sets). Otherwise a person decides, or, at the level `never`, the rule takes\n`doubt_decision`. `level` is the author's choice; `levels` the ones the tenant may choose instead (none: only\n`level`).",
+      "properties": {
+        "level": {
+          "default": "always",
+          "enum": [
+            "always",
+            "on_doubt",
+            "never"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "levels": {
+          "items": {
+            "enum": [
+              "always",
+              "on_doubt",
+              "never"
+            ],
+            "type": "string"
+          },
+          "title": "Levels",
+          "type": "array"
+        },
+        "decision": {
+          "maxLength": 63,
+          "pattern": "^[a-z](?:_?[a-z0-9])*$",
+          "title": "Decision",
+          "type": "string"
+        },
+        "doubt_decision": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doubt Decision"
+        },
+        "after": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After"
+        },
+        "when": {
+          "items": {
+            "$ref": "#/$defs/Comparison"
+          },
+          "maxItems": 10,
+          "title": "When",
+          "type": "array"
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "title": "Automation",
+      "type": "object"
+    },
+    "Comparison": {
+      "additionalProperties": false,
+      "description": "One comparison of the referenced value: exactly one operator.",
+      "properties": {
+        "ref": {
+          "anyOf": [
+            {
+              "maxLength": 127,
+              "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "equals": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equals"
+        },
+        "in": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In"
+        },
+        "above": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Above"
+        },
+        "below": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Below"
+        },
+        "present": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Present"
+        }
+      },
+      "title": "Comparison",
+      "type": "object"
+    },
     "Conclusion": {
       "additionalProperties": false,
       "description": "The end of a run, with its outcome.",
@@ -37,13 +227,21 @@
     },
     "Condition": {
       "additionalProperties": false,
-      "description": "`when` the referenced value `equals` the given one, go to `then`.",
+      "description": "`when` the test holds, go to `then`. The test is the condition's own `ref` and operator, or `all` of several\ntests (each with its ref and operator).",
       "properties": {
         "ref": {
-          "maxLength": 127,
-          "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
-          "title": "Ref",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 127,
+              "pattern": "^[a-z](?:_?[a-z0-9])*\\.[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
         },
         "equals": {
           "anyOf": [
@@ -55,9 +253,105 @@
             },
             {
               "type": "boolean"
+            },
+            {
+              "type": "null"
             }
           ],
+          "default": null,
           "title": "Equals"
+        },
+        "in": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In"
+        },
+        "above": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Above"
+        },
+        "below": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Below"
+        },
+        "present": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Present"
+        },
+        "all": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Comparison"
+              },
+              "maxItems": 10,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "All"
         },
         "then": {
           "maxLength": 63,
@@ -67,8 +361,6 @@
         }
       },
       "required": [
-        "ref",
-        "equals",
         "then"
       ],
       "title": "Condition",
@@ -76,7 +368,7 @@
     },
     "ConnectorCall": {
       "additionalProperties": false,
-      "description": "An operation on a connected system. A protected capability needs `approval`: the human task whose\n`approved` decision authorizes it. A parametrized capability names what it acts on in `params`\n(`{type: invoice}`).",
+      "description": "An operation on a connected system. A protected capability needs `approval`: the human task whose\n`approved` decision authorizes it. A parametrized capability names what it acts on in `params`\n(`{type: invoice}`). A step that works with the model may name `model`, one of the model profiles of\n`template.yaml` (roadmap MS5): the installation says which of the tenant's models the profile uses.",
       "properties": {
         "title": {
           "default": "",
@@ -169,6 +461,20 @@
           ],
           "default": null,
           "title": "Approval"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
         },
         "routes": {
           "$ref": "#/$defs/ConnectorRoutes"
@@ -292,7 +598,7 @@
     },
     "HumanTask": {
       "additionalProperties": false,
-      "description": "A task for a person holding `role`, answered with one of `decisions`. `bind` lists the values the decision\napproves: changing any of them after the decision invalidates it. Whoever decided a task named in\n`separate_from` may not decide this one (separation between who requests and who approves).",
+      "description": "A task for a person holding `role`, answered with one of `decisions`. `bind` lists the values the decision\napproves: changing any of them after the decision invalidates it. Whoever decided a task named in\n`separate_from` may not decide this one (separation between who requests and who approves). `automation` lets a\nrule decide it (roadmap MS4).",
       "properties": {
         "title": {
           "default": "",
@@ -390,6 +696,17 @@
           },
           "title": "Separate From",
           "type": "array"
+        },
+        "automation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Automation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -487,7 +804,7 @@
     },
     "Subflow": {
       "additionalProperties": false,
-      "description": "Another published flow, run in place. `inputs` maps the subflow's inputs to values of this flow; `routes`\nmaps each of its conclusions' outcomes to the next node here.",
+      "description": "Another published flow, run in place. `inputs` maps the subflow's inputs to values of this flow; `routes`\nmaps each of its conclusions' outcomes to the next node here. With `library`, the flow is one of a library's\n(roadmap MS6) and `version` names the library's published version, whose flow is copied into the template.",
       "properties": {
         "title": {
           "default": "",
@@ -543,6 +860,20 @@
           "exclusiveMinimum": 0,
           "title": "Version",
           "type": "integer"
+        },
+        "library": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z](?:_?[a-z0-9])*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Library"
         },
         "inputs": {
           "patternProperties": {

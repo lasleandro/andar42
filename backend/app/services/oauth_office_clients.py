@@ -23,7 +23,7 @@ from ..core.access import Principal
 from ..models import OAuthClient, OAuthToken, Tenant
 from .ai_client_policy import AiClientPolicyError, acknowledge_egress
 from .audit import record_event
-from .oauth_server import digest
+from .oauth_server import SCOPE, digest
 
 SECRET_PREFIX = "a42cs_"
 
@@ -78,7 +78,8 @@ def issue(db: Session, principal: Principal, host: str, acknowledged: bool, now:
     secret, secret_digest = _new_secret()
     row = OAuthClient(client_id=f"andar42-{tenant.tenant_key}-{host}-{secrets.token_hex(4)}"[:255],
                       client_name=f"{profile['client_name']} ({tenant.display_name})"[:150],
-                      redirect_uris=list(profile["redirect_uris"]), status="active", tenant_id=principal.tenant_id,
+                      redirect_uris=list(profile["redirect_uris"]), status="active", scopes=SCOPE,
+                      tenant_id=principal.tenant_id,
                       host=host, secret_digest=secret_digest, created_by=principal.user_id, created_at=now)
     db.add(row)
     acknowledge_egress(db, principal, now)

@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     gemini_enterprise_redirect_uri: str = "https://vertexaisearch.cloud.google.com/oauth-redirect"
     # Tool calls one person's assistant makes a minute (roadmap MR4), answered RATE_LIMITED beyond.
     mcp_calls_per_minute: int = 60
+    # The template builder for the Andar 42 team's own assistants (`/mcp-build/`, roadmap BM): needs `mcp_enabled`.
+    # Which assistants it answers is chosen on the platform console (roadmap CA1), never in a tenant's list.
+    mcp_builder_enabled: bool = False
 
     # Master key of the envelope (backend/app/core/crypto): base64 of 32 bytes, and its id. Until the secret store
     # of FC2 step 6, the key comes from here (Key Vault reference on Azure).

@@ -9,8 +9,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
 from backend.app.flows.catalog import Capability, Catalog, NativeFunction
-from backend.app.flows.compiler import compile_flow, graph_name
-from backend.app.flows.definition import FlowDefinition, parse_definition
+from backend.app.flows.compiler import compile_flow, graph_name, holds
+from backend.app.flows.definition import FlowDefinition, Comparison, parse_definition
 
 FLOWS = Path(__file__).parent / "flows"
 
@@ -34,7 +34,7 @@ class MemoryRuntime:
         if (node, visit) not in self.path:
             self.path.append((node, visit))
 
-    def task(self, run_id, node, visit, spec, bound, guards):
+    def task(self, run_id, node, visit, spec, bound, guards, facts):
         self.guards[(node, visit)] = guards
         return self.tasks.setdefault((run_id, node, visit), None)
 
@@ -171,3 +171,35 @@ def test_compile_flow_subflow_runs_inline_and_returns_its_outcome():
 
 def test_graph_name_carries_the_version():
     assert graph_name(_flow("synthetic_review")) == "synthetic_review_v1"
+
+
+@pytest.mark.parametrize("test, value, expected", [
+    ({"equals": "a"}, "a", True),
+    ({"in": ["a", "b"]}, "c", False),
+    ({"above": 1000}, "1500.00", True),  # money is a decimal string
+    ({"below": "1000.00"}, "1500.00", False),
+    ({"above": "2026-12-01"}, "2026-12-24", True),  # an ISO date orders as text
+    ({"above": 3}, None, False),  # a value not set is never above anything
+    ({"above": 3}, "2026-12-24", False),  # a date never orders against a number
+    ({"present": True}, "", False),
+    ({"present": False}, None, True),
+    ({"present": True}, 0, True),
+], ids=["equals", "not in", "money above", "money not below", "date above", "unset not above", "date vs number",
+        "empty text absent", "unset absent", "zero present"])
+def test_holds_compares_one_value(test, value, expected):
+    assert holds(Comparison.model_validate({"ref": "x.v", **test}), {"x.v": value}) is expected
+
+
+def test_compile_flow_decision_with_all_takes_its_branch_only_when_every_test_holds():
+    definition = FlowDefinition.model_validate({
+        "id": "decide", "version": 1, "title": "Decide", "inputs": {"amount": "money", "tax_id": "text"},
+        "start": "check", "nodes": {
+            "check": {"type": "decision", "otherwise": "manual", "when": [{"all": [
+                {"ref": "inputs.tax_id", "present": True}, {"ref": "inputs.amount", "below": "500.00"}],
+                "then": "auto"}]},
+            "auto": {"type": "conclusion", "outcome": "automatic"},
+            "manual": {"type": "conclusion", "outcome": "manual"}}})
+
+    assert Run(definition, MemoryRuntime(), run_id=1).start(amount="120.00", tax_id="12")["outcome"] == "automatic"
+    assert Run(definition, MemoryRuntime(), run_id=2).start(amount="120.00", tax_id=None)["outcome"] == "manual"
+    assert Run(definition, MemoryRuntime(), run_id=3).start(amount="900.00", tax_id="12")["outcome"] == "manual"

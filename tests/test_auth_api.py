@@ -141,8 +141,12 @@ def test_auth_refresh_needs_the_csrf_header_and_renews_the_session(client, fake_
     tenant = _tenant(pg_engine, invite="ana")
     _sign_in(client, fake_google, tenant.google_hosted_domain)
     assert client.post("/api/v1/auth/refresh").status_code == 403
+    signed_in = sessions.verify_token(client.cookies.get(sessions.ACCESS_COOKIE), "access")["auth_time"]
     response = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": client.cookies.get("csrf_token")})
     assert response.status_code == 204 and sessions.ACCESS_COOKIE in response.cookies
+    # The sign-in's time is the session's: a refresh does not make it recent again (roadmap CA2).
+    renewed = sessions.verify_token(response.cookies[sessions.ACCESS_COOKIE], "access")
+    assert signed_in > 0 and renewed["auth_time"] == signed_in
 
 
 def test_auth_logout_ends_every_token_issued_before(client, fake_google, pg_engine):
@@ -198,9 +202,13 @@ def test_auth_switch_to_a_tenant_without_membership_or_csrf_is_refused(client, f
 def test_auth_tenants_lists_the_roles_of_each_membership_and_keeps_the_session_tenant(client, fake_google, pg_engine):
     home = _tenant(pg_engine, invite="ana", grants=[{"role": "tenant_admin"}], project="Home project")
     other = _tenant(pg_engine, invite=f"ana@{home.google_hosted_domain}", project="Other project")
+    with sessionmaker(bind=pg_engine)() as db:  # the platform's sandbox is told apart (roadmap PH4)
+        db.get(Tenant, other.id).sandbox = True
+        db.commit()
     _sign_in(client, fake_google, home.google_hosted_domain)
     rows = client.get("/api/v1/auth/tenants").json()["data"]
-    assert {row["id"]: row["roles"] for row in rows} == {home.id: ["tenant_admin"], other.id: []}
+    assert {row["id"]: (row["roles"], row["sandbox"]) for row in rows} == {home.id: (["tenant_admin"], False),
+                                                                            other.id: ([], True)}
     user_id = client.get("/api/v1/auth/session").json()["user"]["id"]
     with sessionmaker(bind=pg_engine)() as db:  # the request's tenant is bound again after the other tenants are read
         set_user_context(db, user_id)

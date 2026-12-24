@@ -12,6 +12,16 @@ def test_sessions_access_token_round_trip_carries_person_tenant_and_version(auth
     assert (claims["sub"], claims["tid"], claims["session_version"]) == ("7", 3, 2)
 
 
+def test_sessions_sign_in_time_is_carried_and_a_token_without_it_counts_as_long_ago(auth_settings):
+    """Roadmap CA2: `auth_time` is the sign-in's, kept on refresh; tokens issued before it was kept have none."""
+    kept = sessions.verify_token(sessions.create_refresh_token(7, 3, 0, auth_time=1_700_000_000), "refresh")
+    old = crypto.jwk.sign({"sub": "7", "tid": 3, "session_version": 0, "type": "access", "exp": 4102444800},
+                          sessions._secrets()[0], algorithm="HS256",
+                          headers={"kid": crypto.jwk.secret_kid(sessions._secrets()[0])})
+    assert sessions.signed_in_at(kept) == 1_700_000_000
+    assert sessions.signed_in_at(sessions.verify_token(old, "access")) == 0
+
+
 def test_sessions_refresh_token_is_not_an_access_token(auth_settings):
     assert sessions.verify_token(sessions.create_refresh_token(7, 3, 0), "access") is None
 

@@ -21,8 +21,12 @@ from typing import Any, Protocol, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
+from .automation import reads as automation_reads
 from .catalog import Catalog
+from .comparisons import holds
 from .definition import (
+    Automation,
+    Condition,
     Conclusion,
     ConnectorCall,
     Decision,
@@ -51,9 +55,10 @@ class Runtime(Protocol):
         """Record that the run entered `node` for the `visit`-th time."""
 
     def task(self, run_id: int, node: str, visit: int, spec: HumanTask, bound: dict[str, Any],
-             guards: dict[str, tuple[str, dict[str, Any]]]) -> str | None:
+             guards: dict[str, tuple[str, dict[str, Any]]], facts: dict[str, Any]) -> str | None:
         """Open the task once; its decision, or None while it is open. `guards` names the protected effects this task
-        approves, as effect node to (capability, inputs): their content is fingerprinted when the task opens."""
+        approves, as effect node to (capability, inputs): their content is fingerprinted when the task opens. `facts`
+        are the values its automation reads (roadmap MS4): a rule may decide it when it opens."""
 
     def timer(self, run_id: int, node: str, visit: int, spec: WaitTimer, until: Any = None) -> bool:
         """Set the timer once (at `until` less the margin, for a wait until a date); True once it has fired."""
@@ -107,7 +112,7 @@ def flatten(definition: FlowDefinition, catalog: Catalog) -> dict[str, Any]:
         if not isinstance(node, Subflow):
             nodes[name] = node
             continue
-        child = catalog.flow(node.flow, node.version)
+        child = catalog.flow(node.called, node.version)
         nodes[name] = Jump(next=f"{name}__{child.start}", max_visits=node.max_visits, on_limit=node.on_limit)
         for child_name, child_node in flatten(child, catalog).items():
             nodes[f"{name}__{child_name}"] = _Rehome(name, node).node(child_node)
@@ -129,6 +134,21 @@ class _Rehome:
         head, tail = ref.split(".", 1)
         return self.subflow.inputs[tail] if head == "inputs" else f"{self.prefix}__{head}.{tail}"
 
+    def condition(self, condition: Condition) -> Condition:
+        renamed = {"then": self.target(condition.then)}
+        if condition.all is not None:
+            renamed["all"] = [test.model_copy(update={"ref": self.ref(test.ref)}) for test in condition.all]
+        else:
+            renamed["ref"] = self.ref(condition.ref)
+        return condition.model_copy(update=renamed)
+
+    def automation(self, automation: Automation | None) -> Automation | None:
+        if automation is None:
+            return None
+        return automation.model_copy(update={
+            "after": self.target(automation.after),
+            "when": [test.model_copy(update={"ref": self.ref(test.ref)}) for test in automation.when]})
+
     def node(self, node):
         if isinstance(node, Conclusion):
             return Jump(next=self.subflow.routes[node.outcome], sets=((f"{self.prefix}.outcome", node.outcome),))
@@ -139,9 +159,10 @@ class _Rehome:
         match node:
             case HumanTask():
                 update |= {"routes": {k: self.target(v) for k, v in node.routes.items()}, "bind": [self.ref(r) for r in node.bind],
-                           "separate_from": [self.target(other) for other in node.separate_from]}
+                           "separate_from": [self.target(other) for other in node.separate_from],
+                           "automation": self.automation(node.automation)}
             case Decision():
-                update |= {"when": [c.model_copy(update={"ref": self.ref(c.ref), "then": self.target(c.then)}) for c in node.when],
+                update |= {"when": [self.condition(c) for c in node.when],
                            "otherwise": self.target(node.otherwise)}
             case WaitTimer():
                 update |= {"next": self.target(node.next), "until": self.ref(node.until) if node.until else None}
@@ -176,6 +197,8 @@ def _step(name: str, spec, catalog: Catalog, runtime: Runtime, guards: dict[str,
 #: The key under which a connector receives a parametrized call's parameters (roadmap ON3). A flow's input names are
 #: lower snake case and cannot start with an underscore, so it never meets one.
 PARAMS = "_params"
+#: The key under which a model step receives the model profile it names (roadmap MS5).
+MODEL = "_model"
 
 
 def _inputs(spec, values: dict[str, Any]) -> dict[str, Any]:
@@ -183,8 +206,10 @@ def _inputs(spec, values: dict[str, Any]) -> dict[str, Any]:
 
 
 def _call_inputs(spec: ConnectorCall, values: dict[str, Any]) -> dict[str, Any]:
-    """What a connector receives: the call's inputs, and its parameters when it has any."""
-    return _inputs(spec, values) | ({PARAMS: dict(spec.params)} if spec.params else {})
+    """What a connector receives: the call's inputs, its parameters when it has any, and its model profile when it
+    names one."""
+    return (_inputs(spec, values) | ({PARAMS: dict(spec.params)} if spec.params else {})
+            | ({MODEL: spec.model} if spec.model else {}))
 
 
 def _run(name, spec, catalog, runtime, run_id, visit, values, guards) -> tuple[str, dict[str, Any], dict[str, Any]]:
@@ -195,13 +220,14 @@ def _run(name, spec, catalog, runtime, run_id, visit, values, guards) -> tuple[s
         case HumanTask():
             bound = {ref: values[ref] for ref in spec.bind}
             effects = {effect: (call.capability, _call_inputs(call, values)) for effect, call in guards.items()}
-            decision = runtime.task(run_id, name, visit, spec, bound, effects)
+            facts = {ref: values.get(ref) for ref in automation_reads(spec.automation)} if spec.automation else {}
+            decision = runtime.task(run_id, name, visit, spec, bound, effects, facts)
             while decision is None:
                 interrupt({"wait": "task", "node": name})
-                decision = runtime.task(run_id, name, visit, spec, bound, effects)
+                decision = runtime.task(run_id, name, visit, spec, bound, effects, facts)
             return spec.routes[decision], {f"{name}.decision": decision}, {}
         case Decision():
-            matched = next((c.then for c in spec.when if values.get(c.ref) == c.equals), spec.otherwise)
+            matched = next((c.then for c in spec.when if all(holds(t, values) for t in c.tests)), spec.otherwise)
             return matched, {}, {}
         case WaitTimer():
             until = values.get(spec.until) if spec.until else None

@@ -33,7 +33,8 @@ Quem participa de mais de um escritório cai, depois de entrar, na tela **Escrit
 papéis da pessoa nele; **Abrir** leva à página inicial do escritório escolhido. A mesma tela abre pelo nome do
 escritório, no topo da página, em **Ver todos os escritórios**. Como os papéis valem só no seu escritório, a página
 inicial pode mostrar cartões diferentes em cada um: por exemplo, **Configuração do escritório** só aparece onde a
-pessoa é administradora do escritório ou gestora de configuração.
+pessoa é administradora do escritório ou gestora de configuração. Quando um escritório ainda não tem projeto para a
+pessoa, o Painel, o Escritório e os Eventos mostram o link **Ver todos os escritórios**, que leva à mesma tela.
 
 **O gestor de configuração** é para quem cuida da instalação, em geral a TI do escritório. Ele não vê casos, tarefas,
 minutas, prazos nem o escritório. Na saúde do projeto, vê os problemas sem o código dos casos, e na trilha, só o que
@@ -153,6 +154,19 @@ também fica na trilha de auditoria, como "Equipe Andar 42 · e-mail de quem fez
 Dentro de cada projeto, **Nova carteira** cria uma carteira. Um papel dado numa carteira só vale para ela; dado no
 projeto, vale para todas as carteiras dele.
 
+**Quanto uma pessoa confere.** Quando o modelo do projeto permite que uma regra decida uma tarefa (por exemplo,
+aceitar os valores de uma nota fiscal lidos sem dúvida pelo modelo de IA), o projeto mostra essa tarefa com a lista
+**Uma pessoa confere**: **Sempre**, **Só quando houver dúvida** ou **Nunca**, entre as opções que o modelo permite.
+Ao lado, os números: quantas foram decididas pela regra, quantas por uma pessoa, e quantas a regra aceitou e uma
+pessoa corrigiu depois. Se as correções aumentarem, volte para **Sempre**. A mudança vale para as tarefas abertas
+depois dela e fica na trilha de auditoria. Uma aprovação de pagamento ou de envio só é dada por regra abaixo de um
+limite que o escritório define nas regras do projeto, e nunca é recusada por regra.
+
+**Qual modelo cada etapa usa.** Quando o modelo do projeto pede perfis de IA (por exemplo, um rápido para classificar
+mensagens e um preciso para ler notas), escolha, para cada perfil, um dos modelos cadastrados na aba **Modelo de IA**,
+ou deixe o padrão do escritório. Abaixo aparece o gasto de cada etapa nos últimos 30 dias: chamadas e tokens, por
+modelo, para saber se o modelo escolhido vale o que custa. A escolha fica na trilha de auditoria.
+
 ## Nomes e rótulos
 
 Em **Nomes e rótulos**, o escritório troca as palavras que o modelo usa pelas suas: "a notificação" em vez de "o
@@ -230,6 +244,10 @@ mostra **Prontos** quando a conexão do Workspace está funcionando.
 O Andar 42 usa o Gemini com a chave do próprio escritório: nenhuma outra chave é usada no lugar dela. Em **Modelo de
 IA**, cole a chave de API do Gemini, escolha o modelo e clique em **Salvar chave**. A chave não aparece de novo
 depois de salva. **Testar a chave** confirma que ela funciona com o modelo escolhido.
+
+Em **Outros modelos**, cadastre outros modelos do Gemini com a mesma chave (por exemplo, um mais barato e um mais
+preciso), para os perfis de IA dos projetos. Cada um tem o seu estado e o botão de testar. O modelo padrão é o
+escolhido junto com a chave; um modelo que algum projeto usa num perfil não pode ser removido.
 
 Se a chave for recusada ou a cota acabar, a seção mostra o estado **Com problema** e o motivo. Enquanto isso, nada para:
 as tarefas que usariam o modelo seguem pelo caminho manual (as datas e a minuta são preenchidas por uma pessoa).

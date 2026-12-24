@@ -78,6 +78,10 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
         ("GET", f"{_P}/projects/{{project_id}}/labels"), ("PUT", f"{_P}/projects/{{project_id}}/labels"))),
     Action("policies.parameters", "projects", "change", SETTINGS, (
         ("GET", f"{_P}/projects/{{project_id}}/policy-parameters"), ("PUT", f"{_P}/projects/{{project_id}}/policy-parameters"))),
+    Action("automation.levels", "projects", "change", SETTINGS, (
+        ("GET", f"{_P}/projects/{{project_id}}/automation"), ("PUT", f"{_P}/projects/{{project_id}}/automation"))),
+    Action("models.profiles", "projects", "change", SETTINGS, (
+        ("GET", f"{_P}/projects/{{project_id}}/model-profiles"), ("PUT", f"{_P}/projects/{{project_id}}/model-profiles"))),
     Action("flows.publish", "projects", "change", ADMIN, (
         ("GET", f"{_P}/projects/{{project_id}}/flows"), ("POST", f"{_P}/projects/{{project_id}}/flows"),
         ("GET", f"{_P}/flow-versions/{{version_id}}/graph"))),
@@ -90,7 +94,8 @@ ACCESS_ACTIONS: tuple[Action, ...] = (
         ("PUT", f"{_P}/connections/{{connection_id}}/key"), ("PUT", f"{_P}/projects/{{project_id}}/mappings"))),
     Action("model.manage", "connections", "change", SETTINGS, (
         ("GET", f"{_P}/model-credential"), ("PUT", f"{_P}/model-credential"), ("DELETE", f"{_P}/model-credential"),
-        ("POST", f"{_P}/model-credential/checks"))),
+        ("POST", f"{_P}/model-credential/checks"), ("POST", f"{_P}/model-credential/models"),
+        ("DELETE", f"{_P}/model-credential/models/{{credential_id}}"))),
     Action("assistants.manage", "connections", "change", SETTINGS, (
         ("GET", f"{_P}/ai-clients"), ("PUT", f"{_P}/ai-client-policy"), ("PUT", f"{_P}/ai-clients/{{key}}"),
         ("GET", f"{_P}/mcp-tools"), ("PUT", f"{_P}/mcp-tools/{{tool}}"), ("DELETE", f"{_P}/ai-clients/{{key}}/people/{{user_id}}"),
@@ -151,7 +156,7 @@ PLATFORM_PREFIX = f"{_P}/platform/"
 #: The tool each capability on a Workspace connection uses; a capability of the platform itself uses Andar 42.
 TOOL_OF_CAPABILITY = {
     "drive.file_case": "drive", "sheet.register_case": "sheets", "sheet.write_object": "sheets", "case.extract": "model",
-    "object.extract": "model",
+    "object.extract": "model", "entry.extract": "model", "entry.classify": "model",
     "draft.write": "docs", "draft.check": "docs", "mail.send_approved": "gmail", "mail.confirm_sent": "gmail",
 }
 MAX_PROJECTS = 50

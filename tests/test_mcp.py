@@ -27,7 +27,7 @@ def office(pg_engine, make_member, memory_secrets, service_account_key, flow_che
 def client_id(pg_engine):
     client_id = f"gemini-{uuid.uuid4().hex[:8]}"
     with sessionmaker(bind=pg_engine)() as db:
-        db.add(OAuthClient(client_id=client_id, client_name="Gemini", redirect_uris=[REDIRECT]))
+        db.add(OAuthClient(client_id=client_id, client_name="Gemini", redirect_uris=[REDIRECT], scopes="andar42:read"))
         db.commit()
     return client_id
 

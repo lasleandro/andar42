@@ -67,9 +67,9 @@ Cada tipo tem um ícone e uma cor no desenho.
 | --- | --- | --- |
 | **Tarefa de uma pessoa** | Alguém do escritório decide (aprovar, devolver, encaminhar...). Você escolhe a função que faz a tarefa, as decisões possíveis e o prazo. | Uma saída por decisão |
 | **Ação num sistema** | Age num sistema do cliente ou do Andar 42: ler um e-mail, criar uma pasta no Drive, escrever numa planilha, pedir uma leitura ao modelo de IA, abrir um caso... | **ok**, **unknown** e **denied** |
-| **Decisão por regra** | Segue um caminho conforme um valor já conhecido no fluxo (por exemplo, "o documento é urgente?" ou "a situação é *aprovado*?"), sem ninguém decidir. Cada condição compara o valor com um só resultado. | Uma saída por condição, e **otherwise** (nenhuma delas) |
+| **Decisão por regra** | Segue um caminho conforme valores já conhecidos no fluxo (por exemplo, "o documento é urgente?", "o valor passa de 5.000?" ou "a mensagem é uma nota fiscal?"), sem ninguém decidir. Cada condição faz uma ou mais comparações, e todas precisam valer. | Uma saída por condição, e **otherwise** (nenhuma delas) |
 | **Espera** | Espera um prazo (um dia, uma semana) ou até uma data. | **next** |
-| **Outro fluxo** | Roda outro fluxo do modelo dentro deste. | Uma saída por resultado do outro fluxo |
+| **Outro fluxo** | Roda outro fluxo do modelo, ou um fluxo de uma **biblioteca**, dentro deste. | Uma saída por resultado do outro fluxo |
 | **Passo da plataforma** | Uma conta feita pela plataforma (por exemplo, calcular um prazo). | **next** |
 | **Fim** | Encerra o fluxo com um resultado. | Não tem saída |
 
@@ -166,13 +166,34 @@ E os de cada tipo:
 
 | Passo | Campos |
 | --- | --- |
-| Tarefa de uma pessoa | **Função** que faz a tarefa; **Decisões** (separadas por vírgula, por exemplo `approved, returned`; cada decisão nova é uma saída que vai para o Fim até você ligá-la); **Prazo** (`P1D` é um dia, `PT4H` são quatro horas, `P2W` duas semanas); **O que a decisão aprova** (os valores que a pessoa está aprovando, como o texto de uma minuta); **Quem decidiu estas tarefas não decide esta** (para quem redigiu não aprovar o próprio trabalho). |
-| Ação num sistema | **Capacidade** (a ação); as escolhas dela, quando tem (por exemplo, o tipo de objeto e a situação); **Entradas**, cada uma escolhida entre os valores que o passo pode ler; **Tarefa que aprova esta ação**, numa ação protegida. |
-| Decisão por regra | **Condições**: o valor lido e o resultado com que ele é comparado. Inclua ou tire condições; o que não cair em nenhuma sai por **otherwise**. |
+| Tarefa de uma pessoa | **Função** que faz a tarefa; **Decisões** (separadas por vírgula, por exemplo `approved, returned`; cada decisão nova é uma saída que vai para o Fim até você ligá-la); **Prazo** (`P1D` é um dia, `PT4H` são quatro horas, `P2W` duas semanas); **O que a decisão aprova** (os valores que a pessoa está aprovando, como o texto de uma minuta); **Quem decidiu estas tarefas não decide esta** (para quem redigiu não aprovar o próprio trabalho); **Automação** (veja abaixo). |
+| Ação num sistema | **Capacidade** (a ação); as escolhas dela, quando tem (por exemplo, o tipo de objeto e a situação); **Entradas**, cada uma escolhida entre os valores que o passo pode ler; **Perfil de modelo de IA**, numa ação que usa o modelo (veja abaixo); **Tarefa que aprova esta ação**, numa ação protegida. |
+| Decisão por regra | **Condições**: cada uma tem uma ou mais comparações, e vale quando todas valem. Uma comparação tem o valor lido, o **Operador** e o resultado: **é igual a**, **é um de** (uma lista separada por vírgula), **é maior que** e **é menor que** (só para número, valor em dinheiro e data) e **existe** (o valor foi encontrado, ou não). **Incluir comparação (todas valem)** junta mais uma à condição. O que não cair em nenhuma condição sai por **otherwise**. |
 | Espera | **Duração**, ou **Até a data em** (um valor de data do fluxo) com **Antecedência**; **Função avisada** se a espera atrasar. |
-| Outro fluxo | **Fluxo** e as entradas dele. |
+| Outro fluxo | **Fluxo** e as entradas dele. A lista mostra os fluxos do modelo e os das bibliotecas publicadas, com o nome e a versão da biblioteca. |
 | Passo da plataforma | **Função da plataforma** e as entradas dela. |
 | Fim | **Resultado** (por exemplo, `done` ou `cancelled`). |
+
+**Automação de uma tarefa.** Uma tarefa de conferência pode ser decidida por uma regra, sem uma pessoa, quando o
+modelo permitir. Marque **Uma regra pode decidir esta tarefa** e escolha: **A regra decide** (a decisão que a regra
+toma, como `confirmed`); **Depois da leitura** (o passo com modelo de IA cuja leitura precisa ter terminado sem
+dúvida); as comparações que também precisam valer (o resultado pode ser um parâmetro das políticas que o escritório
+define, como `param.large_amount`); **Uma pessoa confere** (sempre, só quando houver dúvida, ou nunca); e as **Opções
+que o escritório pode escolher** entre esses níveis. No nível **nunca**, escolha também a decisão tomada quando há
+dúvida. Uma aprovação de ação protegida (pagar, enviar) só é dada por regra com uma comparação, e nunca é recusada por
+regra sozinha: quem recusa é uma pessoa.
+
+**Perfil de modelo de IA.** Uma ação que lê com o modelo de IA (ler uma nota, classificar uma mensagem) pode pedir um
+perfil declarado em `template.yaml`, como `quick` (barato, para classificar) ou `careful` (mais preciso, para ler
+documentos). Cada escritório escolhe qual dos seus modelos atende cada perfil; sem perfil, o passo usa o modelo
+padrão do escritório.
+
+**Bibliotecas.** Uma biblioteca é um modelo com fluxos prontos para outros modelos usarem (por exemplo, uma triagem
+de e-mail), feito e publicado pela equipe Andar 42 como qualquer modelo, mas nunca instalado sozinho: `kind: library`
+em `template.yaml`. Ao escolher um fluxo de biblioteca num passo **Outro fluxo** e salvar, o estúdio copia esse fluxo,
+na versão escolhida, para dentro do modelo; a cópia é congelada na publicação, e uma versão nova da biblioteca só
+chega ao modelo numa versão nova dele. O que o fluxo da biblioteca lê (uma lista de opções, um tipo, um perfil de
+modelo) precisa estar declarado no modelo; a lista de problemas diz o que falta.
 
 Em **No escritório e nos eventos** você escolhe a **mesa** do escritório virtual que cuida deste passo e as
 palavras com que ele aparece nos eventos ("Ana Julia aprovou a minuta"): o termo, o lugar e a frase em português e
@@ -245,7 +266,9 @@ inteiro, no botão **Salvar**. Os exemplos de entrada são editados só como tex
   **Incluir**, que a cria com valores iniciais para você ajustar. O modelo só é publicado com todas as seções que os
   passos leem, e cada uma no formato certo.
 - **Tipos**: os objetos de que o trabalho trata (um ofício, uma nota fiscal, um fornecedor), cada um com os
-  atributos, as situações e as passagens de uma situação para outra; e as ligações entre os tipos.
+  atributos, as situações e as passagens de uma situação para outra; as ligações entre os tipos; e as **Listas de
+  opções**, cada uma com as opções e o que cada uma significa (por exemplo, o que uma mensagem pede: uma nota fiscal a
+  pagar, ou outra coisa), que a ação de classificar uma mensagem usa.
 - **Regras**: os parâmetros que o escritório pode ajustar (por exemplo, o valor acima do qual um pagamento precisa de
   duas aprovações) e as regras que os usam, montadas só com escolhas fechadas.
 - **Plano do caso**: o que inicia cada fluxo num caso (por exemplo, "quando a nota fica *aprovada*, inicie o
@@ -320,6 +343,39 @@ conferência, no máximo três vezes.
 7. Quando o alto do estúdio disser **Pronto para publicar**, clique em **Simular este fluxo**, depois em **Simular
    agora**. Decida **returned** uma vez e **approved** na segunda, e veja o caminho marcado no desenho.
 
+## Montar um modelo conversando com um assistente
+
+Você também pode pedir a um assistente de IA (o Claude Code ou o Claude Desktop, no seu computador) que escreva o
+rascunho a partir de uma descrição em português, e depois corrigir no estúdio o que ele errou. O assistente usa o
+**construtor de templates** do Andar 42: ele lê os modelos, escreve rascunhos, lê os problemas depois de cada
+gravação, simula os fluxos na área de testes e compara versões. Ele **não publica**, não instala, não apaga e não
+abre um modelo para os escritórios: isso continua com você, no console. Ele também não lê os dados de nenhum
+escritório.
+
+**Conectar (uma vez).**
+
+1. Na **Configuração da plataforma**, aba **Assistentes**, o assistente precisa ter o uso **Construtor de templates**
+   (registre-o ali se ainda não existir). O botão de configurar da linha mostra os valores a colar.
+2. No Claude Code ou no Claude Desktop, inclua um servidor MCP com o endereço `https://<endereço do Andar 42>/mcp-build/`.
+3. O navegador abre no Andar 42. Entre com a sua conta e clique em **Permitir** na página "Permitir que ... escreva
+   rascunhos de templates?". Só um operador da plataforma vê o botão.
+
+**Pedir.** Descreva o processo como contaria a um colega, por exemplo: "Crie um modelo `compras` para o escritório
+`escritorio_modelo`. Quando chega um pedido de compra por e-mail, leia o pedido e o anexo, extraia o fornecedor, o
+valor e a data; acima de 5.000, duas pessoas aprovam; depois grave uma linha na planilha." O assistente lê o guia da
+linguagem e as peças disponíveis, cria o modelo (sempre privado ao escritório que você nomeou), escreve as partes em
+ordem e conserta os problemas que aparecem. Peça também que ele simule o fluxo com dois ou três exemplos inventados.
+Para mudar um modelo que já existe, peça um novo rascunho a partir da versão publicada e o que deve mudar; peça a
+comparação com a versão publicada no fim.
+
+**Revisar no estúdio.** Abra o rascunho no estúdio como sempre. Se o assistente gravar algo enquanto a página está
+aberta, o estúdio lê o rascunho de novo quando você volta para a janela, e avisa "O rascunho mudou em outro lugar". Use
+o assistente para o que ele faz bem (escrever um fluxo inteiro, as descrições dos tipos, os exemplos, as palavras,
+consertar uma lista de problemas) e a tela para o resto: arrumar o desenho, renomear e religar alguns passos, escolher
+perfis e parâmetros, e publicar.
+
+Cada coisa que o assistente faz fica no registro da plataforma, com o seu nome e o do assistente.
+
 ## Perguntas frequentes
 
 **O desenho não mostra nada.** Clique em **Ver o fluxo inteiro** (canto de baixo à esquerda). Se o fluxo for novo, ele
@@ -347,3 +403,10 @@ atualização** volta à versão anterior.
 
 **O cliente pode mudar o fluxo?** Não. No escritório, os administradores só trocam as palavras em **Nomes e
 rótulos** e os parâmetros das regras. Qualquer mudança de estrutura é pedida à equipe Andar 42.
+
+**O assistente pode publicar o modelo?** Não. Ele só escreve rascunhos. Publicar, instalar e decidir quem pode
+instalar são feitos por você, no console.
+
+**O assistente disse que o rascunho "mudou desde que foi lido".** Você ou outra pessoa gravou o mesmo rascunho no
+estúdio enquanto ele trabalhava. Ele lê o rascunho de novo e refaz a mudança dele sobre o que você gravou; nada do que
+você fez se perde.

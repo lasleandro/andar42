@@ -136,8 +136,18 @@ class _Document:
 
 def released_sources(sessions, tenant_id: int, case_id: int, workspace: Workspace) -> list[Source]:
     """The messages and documents of the entries linked to the case, as text by page."""
+    return _sources(sessions, tenant_id, Entry.case_id == case_id, workspace)
+
+
+def entry_sources(sessions, tenant_id: int, entry_id: int, workspace: Workspace) -> list[Source]:
+    """One entry's message and attachments, as text by page, before any case (roadmap MS2). An attachment not filed
+    yet is read from the mailbox; nothing read is stored."""
+    return _sources(sessions, tenant_id, Entry.id == entry_id, workspace)
+
+
+def _sources(sessions, tenant_id: int, which, workspace: Workspace) -> list[Source]:
     with tenant_transaction(sessions, tenant_id) as db:
-        entries = db.scalars(select(Entry).where(Entry.case_id == case_id).order_by(Entry.id)).all()
+        entries = db.scalars(select(Entry).where(which).order_by(Entry.id)).all()
         texts = [Source(f"entry:{e.id}", e.subject or "message", [e.body_text], entry_id=e.id)
                  for e in entries if e.source == "gmail" and (e.body_text or "").strip()]
         source_keys = {e.id: e.source_key for e in entries}
@@ -192,10 +202,12 @@ def outcome_of(fields: list[FieldSpec], rows: list[dict]) -> str:
     return "complete" if complete else "incomplete"
 
 
-def _store(sessions, tenant_id: int, case_id: int, run_id: int | None, outcome: str, failure: str | None,
-           rows: list[dict]) -> int:
+def store_extraction(sessions, tenant_id: int, case_id: int | None, run_id: int | None, outcome: str,
+                     failure: str | None, rows: list[dict], entry_id: int | None = None) -> int:
+    """Record an extraction (or a classification) and its evidence rows; its id."""
     with tenant_transaction(sessions, tenant_id) as db:
-        extraction = Extraction(tenant_id=tenant_id, case_id=case_id, run_id=run_id, outcome=outcome, failure=failure)
+        extraction = Extraction(tenant_id=tenant_id, case_id=case_id, entry_id=entry_id, run_id=run_id,
+                                outcome=outcome, failure=failure)
         db.add(extraction)
         db.flush()
         db.add_all([Evidence(tenant_id=tenant_id, extraction_id=extraction.id, **row) for row in rows])
@@ -211,25 +223,49 @@ def fields_of_type(spec: ObjectType) -> list[FieldSpec]:
 
 def extract_case(sessions, tenant_id: int, case_id: int, workspace: Workspace, settings: dict[str, Any], *,
                  provider_for: model_calls.ProviderFor, run_id: int | None = None,
-                 fields: list[FieldSpec] | None = None, instructions: str | None = None) -> tuple[str, int]:
+                 fields: list[FieldSpec] | None = None, instructions: str | None = None,
+                 step: model_calls.Step | None = None) -> tuple[str, int]:
     """Extract the template's fields for a case (or the `fields` of a declared type, with its `instructions`); the
     outcome and the extraction's id."""
     fields = fields if fields is not None else fields_of(settings)
     instructions = instructions if instructions is not None else settings["extraction"]["instructions"]
     sources = [s for s in released_sources(sessions, tenant_id, case_id, workspace) if any(p.strip() for p in s.pages)]
     if not any(s.document_id for s in sources):
-        return "unreadable", _store(sessions, tenant_id, case_id, run_id, "unreadable", None, [])
+        return "unreadable", store_extraction(sessions, tenant_id, case_id, run_id, "unreadable", None, [])
+    return _read(sessions, tenant_id, sources, fields, instructions, provider_for=provider_for, run_id=run_id,
+                 case_id=case_id, step=step)
+
+
+def extract_entry(sessions, tenant_id: int, entry_id: int, workspace: Workspace, *,
+                  provider_for: model_calls.ProviderFor, fields: list[FieldSpec], instructions: str,
+                  run_id: int | None = None, case_id: int | None = None,
+                  step: model_calls.Step | None = None) -> tuple[str, int]:
+    """Extract the `fields` of a declared type from one entry's message and attachments (roadmap MS2): the outcome and
+    the extraction's id, which belongs to the entry. The message's text counts: an e-mail without attachments can be
+    read. `unreadable` when nothing has text."""
+    sources = [s for s in entry_sources(sessions, tenant_id, entry_id, workspace) if any(p.strip() for p in s.pages)]
+    if not sources:
+        return "unreadable", store_extraction(sessions, tenant_id, case_id, run_id, "unreadable", None, [], entry_id)
+    return _read(sessions, tenant_id, sources, fields, instructions, provider_for=provider_for, run_id=run_id,
+                 case_id=case_id, entry_id=entry_id, step=step)
+
+
+def _read(sessions, tenant_id: int, sources: list[Source], fields: list[FieldSpec], instructions: str, *,
+          provider_for: model_calls.ProviderFor, run_id: int | None, case_id: int | None,
+          entry_id: int | None = None, step: model_calls.Step | None = None) -> tuple[str, int]:
+    """Ask the model for the fields in the sources, keep each value with its excerpt found in the original."""
     request = Request(prompt(instructions, fields, sources), system=SYSTEM,
                       json_schema=answer_schema(fields), temperature=0.0, max_tokens=4096)
     try:
         completion = model_calls.complete(sessions, tenant_id, request, purpose="extraction",
-                                          provider_for=provider_for, case_id=case_id, run_id=run_id)
+                                          provider_for=provider_for, case_id=case_id, run_id=run_id, step=step)
     except ModelError as failed:
-        return "unavailable", _store(sessions, tenant_id, case_id, run_id, "unavailable", failed.category, [])
+        return "unavailable", store_extraction(sessions, tenant_id, case_id, run_id, "unavailable", failed.category, [],
+                                               entry_id)
     try:
         answer = json.loads(re.sub(r"^```(?:json)?|```$", "", completion.text.strip()))
     except ValueError:
         answer = {}
     rows = evidence_of(fields, answer, sources)
     outcome = outcome_of(fields, rows)
-    return outcome, _store(sessions, tenant_id, case_id, run_id, outcome, None, rows)
+    return outcome, store_extraction(sessions, tenant_id, case_id, run_id, outcome, None, rows, entry_id)

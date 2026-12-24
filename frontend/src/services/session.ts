@@ -37,8 +37,8 @@ export async function signOut(): Promise<boolean> {
   }
 }
 
-/** An office of this person, with their roles in it (roadmap TS0). */
-export type TenantChoice = { id: number; display_name: string; current: boolean; roles: string[] }
+/** An office of this person, with their roles in it (roadmap TS0) and whether it is the platform's sandbox (PH4). */
+export type TenantChoice = { id: number; display_name: string; current: boolean; roles: string[]; sandbox: boolean }
 
 /** The offices this person can work in; fails when the list cannot be read (the Escritórios page says so). */
 export const readTenants = () => readData<TenantChoice[]>('/api/v1/auth/tenants')

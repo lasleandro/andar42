@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from ..flows.definition import ConnectorCall, FlowDefinition
+from ..flows.definition import ConnectorCall, FlowDefinition, Key
 from .indicator_catalog import BindingInvalid, parse_bindings
 
 #: The sections (a dotted path for a key inside one) each capability reads when it runs. `link` is read for every
@@ -180,10 +180,19 @@ class FollowUp(_Section):
     due_days: int = Field(gt=0)
 
 
+class ModelProfile(_Section):
+    """A kind of model a template's steps ask for, in the template's words (roadmap MS5): what it is for, so whoever
+    installs the template knows which of the tenant's models to give it."""
+
+    description: str = Field(min_length=1, max_length=200)
+
+
 class Settings(_Section):
     key: str
     version: str | int
     name: str
+    #: `library`: flows other templates copy (roadmap MS6), never installed on its own.
+    kind: Literal["project", "library"] = "project"
     case_prefix: str | None = Field(None, pattern=r"^[A-Z][A-Z0-9]{0,9}$")
     intake_flow: str | None = None
     folders: Folders | None = None
@@ -197,6 +206,7 @@ class Settings(_Section):
     follow_ups: list[FollowUp] | None = None
     indicators: dict[str, Any] | None = None
     assistant_fields: list[str] | None = None
+    model_profiles: dict[Key, ModelProfile] | None = None
 
 
 def _detail(error: dict[str, Any]) -> str:
@@ -236,11 +246,15 @@ def problems(settings: dict[str, Any], flows: list[FlowDefinition]) -> list[str]
     except ValidationError as refused:
         return [_detail(error) for error in refused.errors()]
     found = _cross_problems(parsed)
-    found += [f"every template has {path}" for path in ALWAYS if not _has(settings, path)]
+    if parsed.kind == "project":
+        found += [f"every template has {path}" for path in ALWAYS if not _has(settings, path)]
     for definition in flows:
         for node_id, node in definition.nodes.items():
             if not isinstance(node, ConnectorCall):
                 continue
             found += [f"the step {definition.id}.{node_id} ({node.capability}) reads {path}, which is missing"
                       for path in NEEDS.get(node.capability, ()) if not _has(settings, path)]
+            if node.model is not None and node.model not in (parsed.model_profiles or {}):
+                found.append(f"the step {definition.id}.{node_id} names the model profile {node.model}, which "
+                             "model_profiles does not declare")
     return found

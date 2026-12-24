@@ -53,6 +53,17 @@ BAD_DEFINITIONS = [
     ("unknown input type", lambda d: d.update(inputs={"case_ref": "pdf"}), None, "inputs"),
     ("connector without all routes", lambda d: d["nodes"].update(
         send={"type": "connector.call", "capability": "mail.send", "routes": {"ok": "done"}}), None, "routes"),
+    ("condition with two operators", lambda d: d["nodes"].update(check={"type": "decision", "when": [
+        {"ref": "inputs.case_ref", "equals": "a", "above": 1, "then": "done"}]}), None, "exactly one of"),
+    ("condition without an operator", lambda d: d["nodes"].update(check={"type": "decision", "when": [
+        {"ref": "inputs.case_ref", "then": "done"}]}), None, "exactly one of"),
+    ("all with its own ref", lambda d: d["nodes"].update(check={"type": "decision", "when": [
+        {"ref": "inputs.case_ref", "all": [{"ref": "a.b", "present": True}, {"ref": "a.c", "present": True}],
+         "then": "done"}]}), None, "names no ref"),
+    ("above a flag", lambda d: d["nodes"].update(check={"type": "decision", "when": [
+        {"ref": "inputs.case_ref", "above": True, "then": "done"}]}), None, "above"),
+    ("all with a single test", lambda d: d["nodes"].update(check={"type": "decision", "when": [
+        {"all": [{"ref": "a.b", "present": True}], "then": "done"}]}), None, "all"),
 ]
 
 
@@ -72,3 +83,20 @@ def test_published_schema_accepts_the_synthetic_flow():
     schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
 
     jsonschema.validate(json.loads(json.dumps(yaml.safe_load(SYNTHETIC))), schema)
+
+
+def test_condition_published_before_ms1_dumps_as_it_did():
+    """A published version's digest is taken from its dump: the new operators must not appear in an old condition."""
+    definition = parse_definition(_with(lambda d: d["nodes"].update(check={"type": "decision", "when": [
+        {"ref": "inputs.case_ref", "equals": "a", "then": "done"}], "otherwise": "done"})))
+
+    assert definition.model_dump(mode="json")["nodes"]["check"]["when"] == [
+        {"ref": "inputs.case_ref", "equals": "a", "then": "done"}]
+
+
+def test_condition_in_and_all_round_trip_by_their_names():
+    when = [{"ref": "inputs.case_ref", "in": ["a", "b"], "then": "done"},
+            {"all": [{"ref": "a.b", "present": True}, {"ref": "a.c", "above": 3}], "then": "done"}]
+    definition = parse_definition(_with(lambda d: d["nodes"].update(check={"type": "decision", "when": when})))
+
+    assert definition.model_dump(mode="json")["nodes"]["check"]["when"] == when

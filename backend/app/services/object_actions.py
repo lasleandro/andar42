@@ -24,14 +24,16 @@ from .. import error_codes
 from ..connectors.workspace import GoogleWorkspace, Workspace
 from ..core.crypto.tokens import content_digest
 from ..core.database import tenant_transaction
-from ..flows.compiler import PARAMS
+from ..flows.compiler import MODEL, PARAMS
 from ..flows.effects import CallResult
-from ..models import Connection, DeclaredObject, Evidence, FlowEffect, FlowRun, Project, SheetBinding
+from ..models import (Connection, DeclaredObject, Entry, Evidence, FlowEffect, FlowRun, FlowVersion, Project,
+                      SheetBinding)
 from ..ontology.kernel import KERNEL_TYPES
 from . import objects
 from .connections import service_account_key
-from .extraction import extract_case, fields_of_type
-from .model_calls import ProviderFor
+from .classification import classify_entry
+from .extraction import extract_case, extract_entry, fields_of_type
+from .model_calls import ProviderFor, Step
 from .objects import ObjectRefused
 from .office_events import Actor, node_actor, run_scope
 from .intake_actions import SHEET_LOCK_CLASS
@@ -52,6 +54,13 @@ class Call:
     actor: Actor
     params: dict[str, Any]
     inputs: dict[str, Any]
+    #: The flow the node is in, and the model profile it names (roadmap MS5): the step a model call is recorded on.
+    flow_key: str = ""
+    profile: str | None = None
+
+    @property
+    def step(self) -> Step:
+        return Step(self.project_id, self.flow_key, self.node, self.profile)
 
 
 def _call(db: Session, tenant_id: int, key: str, inputs: dict[str, Any]) -> Call | None:
@@ -60,9 +69,11 @@ def _call(db: Session, tenant_id: int, key: str, inputs: dict[str, Any]) -> Call
     if run is None:
         return None
     scope = run_scope(db, run)
-    values = {k: v for k, v in inputs.items() if k != PARAMS}
+    values = {k: v for k, v in inputs.items() if k not in (PARAMS, MODEL)}
+    version = db.get(FlowVersion, run.flow_version_id)
     return Call(tenant_id, run.project_id, scope.case_id, run.id, effect.node, node_actor(scope.template_key, effect.node),
-                dict(inputs.get(PARAMS, {})), values)
+                dict(inputs.get(PARAMS, {})), values, version.flow_key if version else "",
+                inputs.get(MODEL))
 
 
 def _object(db: Session, call: Call, value: Any, type_key: str) -> DeclaredObject:
@@ -145,6 +156,21 @@ class ObjectAction:
         return None
 
 
+def _workspace_context(sessions, tenant_id: int, key: str, inputs: dict[str, Any]):
+    """A call that reads with the project's Workspace connection: the call, its template, the connection's key and
+    operator; None when the run or the connection is not there."""
+    with tenant_transaction(sessions, tenant_id) as db:
+        call = _call(db, tenant_id, key, inputs)
+        if call is None:
+            return None
+        project = db.get(Project, call.project_id)
+        connection = db.scalars(select(Connection).where(Connection.project_id == call.project_id,
+                                                         Connection.kind == "google_workspace")).one_or_none()
+        if connection is None:
+            return None
+        return call, template_ref(project), service_account_key(db, connection), connection.operator_subject
+
+
 @dataclass
 class ExtractAction:
     """`object.extract`: the case's released documents read by the tenant's model, the type's attributes proposed
@@ -161,21 +187,9 @@ class ExtractAction:
     def fingerprint(self, tenant_id: int, inputs: dict[str, Any]) -> str:
         return content_digest(inputs)
 
-    def _context(self, tenant_id: int, key: str, inputs: dict[str, Any]):
-        with tenant_transaction(self.sessions, tenant_id) as db:
-            call = _call(db, tenant_id, key, inputs)
-            if call is None or call.case_id is None:
-                return None
-            project = db.get(Project, call.project_id)
-            connection = db.scalars(select(Connection).where(Connection.project_id == call.project_id,
-                                                             Connection.kind == "google_workspace")).one_or_none()
-            if connection is None:
-                return None
-            return (call, template_ref(project), service_account_key(db, connection), connection.operator_subject)
-
     def execute(self, tenant_id: int, key: str, inputs: dict[str, Any]) -> CallResult:
-        context = self._context(tenant_id, key, inputs)
-        if context is None:
+        context = _workspace_context(self.sessions, tenant_id, key, inputs)
+        if context is None or context[0].case_id is None:
             return CallResult("denied")
         call, template_key, secret, operator = context
         type_key = call.params["type"]
@@ -184,7 +198,8 @@ class ExtractAction:
         instructions = (settings.get("extraction") or {}).get("instructions") or spec.description
         outcome, extraction_id = extract_case(self.sessions, tenant_id, call.case_id, self.workspace_for(secret, operator),
                                               settings, provider_for=self.provider_for, run_id=call.run_id,
-                                              fields=fields_of_type(spec), instructions=instructions)
+                                              fields=fields_of_type(spec), instructions=instructions,
+                                              step=call.step)
         with tenant_transaction(self.sessions, tenant_id) as db:
             rows = db.scalars(select(Evidence).where(Evidence.extraction_id == extraction_id)).all()
             found = {row.field: row for row in rows if row.value and row.located}
@@ -198,6 +213,93 @@ class ExtractAction:
                                      node=call.node)
             outputs = {"outcome": outcome, "extraction": str(extraction_id), "object": str(obj.id) if obj else ""}
             return CallResult("ok", outputs, reference=f"object:{obj.id}" if obj else f"extraction:{extraction_id}")
+
+    def lookup(self, tenant_id: int, key: str) -> CallResult | None:
+        return None
+
+
+def _entry_of(sessions, tenant_id: int, call: Call) -> int | None:
+    """The entry a call names, when it is one of the run's project's."""
+    given = str(call.inputs.get("entry", ""))
+    with tenant_transaction(sessions, tenant_id) as db:
+        entry = db.get(Entry, int(given)) if given.isdigit() else None
+        return entry.id if entry is not None and entry.project_id == call.project_id else None
+
+
+@dataclass
+class EntryExtractAction:
+    """`entry.extract` (roadmap MS2): one entry's message and attachments read by the tenant's model before any case;
+    each attribute of the type that was found with its excerpt, and fits its type, is an output of the flow (empty
+    otherwise). The extraction and its evidence belong to the entry; nothing read is stored."""
+
+    engine: Engine
+    workspace_for: Callable[[str, str], Workspace] = GoogleWorkspace
+    provider_for: ProviderFor | None = None
+
+    @property
+    def sessions(self) -> Callable[[], Session]:
+        return sessionmaker(bind=self.engine)
+
+    def fingerprint(self, tenant_id: int, inputs: dict[str, Any]) -> str:
+        return content_digest(inputs)
+
+    def execute(self, tenant_id: int, key: str, inputs: dict[str, Any]) -> CallResult:
+        context = _workspace_context(self.sessions, tenant_id, key, inputs)
+        if context is None:
+            return CallResult("denied")
+        call, template_key, secret, operator = context
+        entry_id = _entry_of(self.sessions, tenant_id, call)
+        if entry_id is None:
+            return CallResult("denied")
+        spec = template_ontology(template_key).types[call.params["type"]]
+        settings = template_settings(template_key)
+        instructions = (settings.get("extraction") or {}).get("instructions") or spec.description
+        fields = fields_of_type(spec)
+        outcome, extraction_id = extract_entry(self.sessions, tenant_id, entry_id, self.workspace_for(secret, operator),
+                                               provider_for=self.provider_for, fields=fields, instructions=instructions,
+                                               run_id=call.run_id, case_id=call.case_id, step=call.step)
+        with tenant_transaction(self.sessions, tenant_id) as db:
+            rows = db.scalars(select(Evidence).where(Evidence.extraction_id == extraction_id)).all()
+            found = objects.fitting(spec, {row.field: row.value for row in rows if row.value and row.located})
+        values = {field.name: found.get(field.name) for field in fields}
+        return CallResult("ok", {"outcome": outcome, "extraction": str(extraction_id)} | values,
+                          reference=f"extraction:{extraction_id}")
+
+    def lookup(self, tenant_id: int, key: str) -> CallResult | None:
+        return None
+
+
+@dataclass
+class EntryClassifyAction:
+    """`entry.classify` (roadmap MS3): one entry put in a class of a declared list by the tenant's model, before any
+    case (`services/classification.py`). A doubt is an `ok` call with an empty class: the flow decides where it goes."""
+
+    engine: Engine
+    workspace_for: Callable[[str, str], Workspace] = GoogleWorkspace
+    provider_for: ProviderFor | None = None
+
+    @property
+    def sessions(self) -> Callable[[], Session]:
+        return sessionmaker(bind=self.engine)
+
+    def fingerprint(self, tenant_id: int, inputs: dict[str, Any]) -> str:
+        return content_digest(inputs)
+
+    def execute(self, tenant_id: int, key: str, inputs: dict[str, Any]) -> CallResult:
+        context = _workspace_context(self.sessions, tenant_id, key, inputs)
+        if context is None:
+            return CallResult("denied")
+        call, template_key, secret, operator = context
+        entry_id = _entry_of(self.sessions, tenant_id, call)
+        if entry_id is None:
+            return CallResult("denied")
+        classes = template_ontology(template_key).choices[call.params["classes"]]
+        result = classify_entry(self.sessions, tenant_id, entry_id, self.workspace_for(secret, operator), classes,
+                                provider_for=self.provider_for, run_id=call.run_id, case_id=call.case_id,
+                                step=call.step)
+        return CallResult("ok", {"class": result.value, "excerpt": result.excerpt, "outcome": result.outcome,
+                                 "classification": str(result.extraction_id)},
+                          reference=f"extraction:{result.extraction_id}")
 
     def lookup(self, tenant_id: int, key: str) -> CallResult | None:
         return None
@@ -269,5 +371,7 @@ def object_connectors(engine: Engine, workspace_for: Callable[[str, str], Worksp
         "object.link": ObjectAction(sessions, _link),
         "object.read": ObjectAction(sessions, _read),
         "object.extract": ExtractAction(engine, workspace_for, provider_for),
+        "entry.extract": EntryExtractAction(engine, workspace_for, provider_for),
+        "entry.classify": EntryClassifyAction(engine, workspace_for, provider_for),
         "sheet.write_object": SheetWriteAction(engine, workspace_for),
     }

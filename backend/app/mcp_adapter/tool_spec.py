@@ -24,8 +24,10 @@ Status = Literal["ok", "invalid", "not_found", "denied"]
 
 @dataclass(frozen=True)
 class ToolSpec:
-    """`action` is the `role_catalog.ACCESS_ACTIONS` key whose roles may call it. `model` validates the arguments
-    (`extra="forbid"`, every field bounded). `handler(db, principal, args, now)` answers a dict or a list."""
+    """`action` is the `role_catalog.ACCESS_ACTIONS` key whose roles may call it (the builder's tools name
+    `platform_operator`: the role is the person's, not a grant in a tenant). `model` validates the arguments
+    (`extra="forbid"`, every field bounded). `handler(db, principal, args, now)` answers a dict or a list.
+    `destructive` marks a write that replaces or removes what was there."""
 
     name: str
     version: str
@@ -34,6 +36,7 @@ class ToolSpec:
     model: type[BaseModel]
     handler: Callable[[Session, Principal, Any, datetime], Any]
     read_only: bool = True
+    destructive: bool = False
 
 
 class ToolRefusal(Exception):

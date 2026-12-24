@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from ..core.crypto.tokens import content_digest
 from ..core.database import set_platform_context
 from ..flows.catalog import Catalog, Capability
-from ..flows.definition import DefinitionError, FlowDefinition, parse_definition
+from ..flows.definition import DefinitionError, FlowDefinition, Subflow, parse_definition
 from ..flows.validator import validate
 from ..models import StoredTemplate, Tenant, TemplateVersion
 from ..models.templates import VISIBILITIES
@@ -34,7 +34,8 @@ from ..ontology.policies import parse_policies
 from . import platform_console
 from .event_vocabulary import ontology_problems, problems as vocabulary_problems, screen_word_problems
 from .template_sections import problems as section_problems
-from .templates import TEMPLATES, Template, from_files, register
+from .templates import (LIBRARIES, TEMPLATES, Template, from_files, library_flows, library_path, register,
+                        template_kind)
 
 KEY = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 _VERSION_LINE = re.compile(r"^version:.*$", re.MULTILINE)
@@ -69,7 +70,7 @@ def version_catalog(template: Template) -> tuple[Catalog, dict[str, FlowDefiniti
     """The catalog a version's flows are checked against (the product's capabilities and functions, the version's
     types, policies, flows and seated roles), the flows that parse by id, and the problems of those that do not."""
     from ..flows.registry import PRODUCT_CATALOG  # the registry reads the templates: imported when first needed
-    from .templates import template_office, template_ontology, template_policies
+    from .templates import library_flows, template_office, template_ontology, template_policies
 
     flows: dict[str, FlowDefinition] = {}
     found: list[dict[str, Any]] = []
@@ -86,7 +87,8 @@ def version_catalog(template: Template) -> tuple[Catalog, dict[str, FlowDefiniti
         flows[definition.id] = definition
     seated = {role for station in (template_office(template).get("stations") or []) for role in station["roles"]}
     catalog = Catalog(capabilities=PRODUCT_CATALOG.capabilities, functions=PRODUCT_CATALOG.functions,
-                      flows={(d.id, d.version): d for d in flows.values()}, ontology=template_ontology(template),
+                      flows={(d.id, d.version): d for d in flows.values()} | library_flows(template),
+                      ontology=template_ontology(template),
                       policies=template_policies(template), seated=frozenset(seated) or None)
     return catalog, flows, found
 
@@ -145,6 +147,23 @@ def _office_problems(template: Template, flows: dict[str, FlowDefinition]) -> li
             if node not in nodes]
 
 
+def _library_problems(template: Template, catalog: Catalog, flows: dict[str, FlowDefinition],
+                      connections: set[str]) -> list[dict[str, Any]]:
+    """The library flows copied into the template, checked against the template's own declarations (a list, a type
+    or a model profile they read must be declared here too, roadmap MS6); and, in a library, that its flows call no
+    subflow: a library's flow is copied alone."""
+    found = []
+    for (called, version), definition in library_flows(template).items():
+        name = f"{LIBRARIES}{called.split('/')[0]}/{version}/{definition.id}.yaml"
+        found += [_problem(p.rule, f"the library flow {called}: {p.detail}", p.node, name)
+                  for p in validate(definition, catalog, connections)]
+    if template_kind(template) == "library":
+        found += [_problem("schema", "a library's flow calls no subflow", node, f"flows/{definition.id}.yaml")
+                  for definition in flows.values() for node, step in definition.nodes.items()
+                  if isinstance(step, Subflow)]
+    return found
+
+
 def problems(files: dict[str, str], key: str | None = None, version: str | None = None) -> list[dict[str, Any]]:
     """Everything that keeps a version's files from being published (rule, node, detail, file); empty when they can
     be. `key` and `version` are what `template.yaml` must name."""
@@ -163,18 +182,89 @@ def problems(files: dict[str, str], key: str | None = None, version: str | None 
         found += [_problem(p.rule, p.detail, p.node, name) for p in validate(definition, catalog, connections)]
         found += [_problem("vocabulary", detail, file="vocabulary.yaml")
                   for detail in vocabulary_problems(template, definition, catalog.capabilities)]
-    if not flow_problems:  # the plan's and the screens' words are read against the flows
+    found += _library_problems(template, catalog, flows, connections)
+    # The plan's and the screens' words are read against the flows and the plan: not while either does not parse.
+    if not flow_problems and not any(p["rule"] == "plan" for p in found):
         found += [_problem("vocabulary", detail, file="vocabulary.yaml") for detail in ontology_problems(template)]
         found += [_problem("vocabulary", detail, file="vocabulary.yaml")
                   for detail in screen_word_problems(template, list(flows.values()), catalog.capabilities)]
     settings = yaml.safe_load(files["template.yaml"])
+    copies = list(library_flows(template).values())
     found += [_problem("template", detail, file="template.yaml")
-              for detail in section_problems(settings, list(flows.values()))]
+              for detail in section_problems(settings, list(flows.values()) + copies)]
     return found + _office_problems(template, flows)
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _is_library(files: dict[str, str]) -> bool:
+    settings = yaml.safe_load(files.get("template.yaml") or "")
+    return isinstance(settings, dict) and settings.get("kind") == "library"
+
+
+def _library_files(db: Session, key: str, version: str) -> dict[str, str] | None:
+    """The files of a public library's published version; None when there is no such library version. A private
+    template describes one tenant's work, so it is never copied into another template."""
+    stored = db.get(StoredTemplate, key)
+    row = _version(db, key, version)
+    if stored is None or stored.visibility != "public" or row is None or row.status != "published":
+        return None
+    files = dict(row.bundle["files"])
+    return files if _is_library(files) else None
+
+
+def _called_libraries(files: dict[str, str]) -> dict[str, tuple[str, str, str]]:
+    """`{copy path: (library, version, flow)}` for each library flow a subflow of the files calls."""
+    wanted = {}
+    for name, text in files.items():
+        if not name.startswith("flows/"):
+            continue
+        try:
+            definition = parse_definition(text)
+        except DefinitionError:
+            continue
+        wanted |= {library_path(s.library, s.version, s.flow): (s.library, str(s.version), s.flow)
+                   for s in definition.nodes.values() if isinstance(s, Subflow) and s.library}
+    return wanted
+
+
+def published_libraries(db: Session) -> list[dict[str, Any]]:
+    """The flows of every public library's published versions, for the studio's palette: the library, its version,
+    and each flow's id, title, inputs and outcomes (roadmap MS6)."""
+    from ..flows.definition import Conclusion
+
+    set_platform_context(db)
+    rows = (db.query(TemplateVersion).join(StoredTemplate, StoredTemplate.key == TemplateVersion.template_key)
+            .filter(TemplateVersion.status == "published", StoredTemplate.visibility == "public")
+            .order_by(TemplateVersion.template_key, TemplateVersion.id))
+    found = []
+    for row in rows:
+        files = dict(row.bundle.get("files") or {})
+        if not _is_library(files):
+            continue
+        for name, text in sorted(files.items()):
+            if name.startswith("flows/"):
+                d = parse_definition(text)
+                found.append({"library": row.template_key, "version": int(row.version), "id": d.id, "title": d.title,
+                              "inputs": dict(d.inputs),
+                              "outcomes": sorted({n.outcome for n in d.nodes.values() if isinstance(n, Conclusion)})})
+    return found
+
+
+def with_libraries(db: Session, files: dict[str, str]) -> dict[str, str]:
+    """A draft's files with a copy of each library flow its subflows call, from the library's published version
+    (roadmap MS6), and without the copies none calls any more. A library version that is not published is not
+    copied: the check says the subflow's flow is not published."""
+    set_platform_context(db)
+    wanted = _called_libraries(files)
+    kept = {name: text for name, text in files.items() if not name.startswith(LIBRARIES) or name in wanted}
+    for path, (library, version, flow) in wanted.items():
+        source = None if path in kept else (_library_files(db, library, version) or {}).get(f"flows/{flow}.yaml")
+        if source is not None:
+            kept[path] = source
+    return kept
 
 
 def _version(db: Session, key: str, version: str) -> TemplateVersion | None:
@@ -357,12 +447,13 @@ def start_draft(db: Session, key: str, from_version: str, actor_user_id: int) ->
 
 
 def publish(db: Session, key: str, version: str, notes: str, actor_user_id: int) -> TemplateVersion:
-    """Freeze a draft as a published version, after checking it as a whole; `problems` refuses it with what is
-    wrong, and it stays a draft."""
+    """Freeze a draft as a published version, with the library flows its subflows call copied in (roadmap MS6),
+    after checking it as a whole; `problems` refuses it with what is wrong, and it stays a draft."""
     draft = stored_version(db, key, version)
     if draft.status != "draft":
         raise TemplateRefused("conflict")
-    files = dict(draft.bundle["files"])
+    files = with_libraries(db, dict(draft.bundle["files"]))
+    draft.bundle = {"files": files}
     found = problems(files, key, version)
     if found:
         raise TemplateRefused("problems", found)

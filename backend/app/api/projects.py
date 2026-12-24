@@ -3,7 +3,9 @@
 A project is a template installed by the Andar 42 team (roadmap WB4, `api/installations.py`): the list shows each
 one's version, what it still needs and its history, read-only. A carteira narrows access within a project; creating
 one needs an `Idempotency-Key`. `/{id}/desks` lists the project's desks and renames one (`services/desks.py`);
-`/{id}/policy-parameters` reads and sets the values its template's policies use (roadmap ON4).
+`/{id}/policy-parameters` reads and sets the values its template's policies use (roadmap ON4); `/{id}/automation` lists
+the tasks a rule may decide and sets how much of each a person sees, among the levels the template allows (MS4);
+`/{id}/model-profiles` maps each model profile of its template to one of the tenant's models (MS5).
 The administrator and the gestor de configuração use all of it.
 """
 
@@ -22,7 +24,8 @@ from ..core.database import get_db
 from ..error_responses import api_error
 from ..models import Carteira, Project
 from ..ontology.policies import parameter_value
-from ..services import desks, installation, labels, policy_check, team_profile
+from ..flows.definition import Level
+from ..services import automation_levels, desks, installation, labels, model_profiles, policy_check, team_profile
 from ..services.audit import record_event
 from ..services.idempotency import run_once
 from ..services.templates import template_policies, template_ref
@@ -186,3 +189,64 @@ def set_policy_parameters(project_id: int, body: ParametersIn, principal: Princi
     body = _parameters_body(project)
     db.commit()
     return {"data": body}
+
+
+@router.get("/{project_id}/automation")
+def automation(project_id: int, principal: Principal = Depends(settings_admin), db: Session = Depends(get_db)) -> dict:
+    """The tasks a rule may decide in the project: the level each runs at, the levels the template allows, and how
+    often the rule decided, a person decided, and a person corrected what the rule accepted."""
+    return {"data": automation_levels.steps(db, _project(db, principal, project_id))}
+
+
+class LevelIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    flow: Annotated[str, StringConstraints(pattern=r"^[a-z](?:_?[a-z0-9])*$", max_length=63)]
+    node: Annotated[str, StringConstraints(pattern=r"^[a-z](?:_{1,2}[a-z0-9]|[a-z0-9])*$", max_length=200)]
+    level: Level
+
+
+@router.put("/{project_id}/automation")
+def set_automation(project_id: int, body: LevelIn, principal: Principal = Depends(settings_write),
+                   db: Session = Depends(get_db)) -> dict:
+    """Choose how much of one task a person sees, among the levels its template allows; audited with the old and new
+    levels. A change applies to the tasks opened after it."""
+    project = _project(db, principal, project_id)
+    try:
+        automation_levels.set_level(db, principal.user_id, project, body.flow, body.node, body.level)
+    except automation_levels.LevelRefused:
+        raise api_error(status.HTTP_400_BAD_REQUEST, error_codes.VALIDATION_FAILED,
+                        "This step has no automation, or the template does not allow this level here.") from None
+    steps = automation_levels.steps(db, project)
+    db.commit()
+    return {"data": steps}
+
+
+@router.get("/{project_id}/model-profiles")
+def read_model_profiles(project_id: int, principal: Principal = Depends(settings_admin),
+                        db: Session = Depends(get_db)) -> dict:
+    """The model profiles of the project's template, the model each uses, the tenant's models, and the tokens each
+    step spent in the last days."""
+    return {"data": model_profiles.profiles(db, _project(db, principal, project_id))}
+
+
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile: Annotated[str, StringConstraints(pattern=r"^[a-z](?:_?[a-z0-9])*$", max_length=63)]
+    #: None: the tenant's default model.
+    model: Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9.\-]*$", max_length=100)] | None
+
+
+@router.put("/{project_id}/model-profiles")
+def set_model_profile(project_id: int, body: ProfileIn, principal: Principal = Depends(settings_write),
+                      db: Session = Depends(get_db)) -> dict:
+    """Map one model profile to one of the tenant's models, or back to the default; audited with the old and new
+    models. The steps that run after it use the new model."""
+    project = _project(db, principal, project_id)
+    try:
+        model_profiles.set_profile(db, principal.user_id, project, body.profile, body.model)
+    except model_profiles.ProfileRefused:
+        raise api_error(status.HTTP_400_BAD_REQUEST, error_codes.VALIDATION_FAILED,
+                        "The template declares no such profile, or the tenant has no such model.") from None
+    body_out = model_profiles.profiles(db, project)
+    db.commit()
+    return {"data": body_out}

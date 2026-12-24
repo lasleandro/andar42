@@ -43,6 +43,8 @@ CAPABILITY_WORDS: dict[str, dict[str, str]] = {
     "object.transition": {"pt-BR": "mudar a situação de um registro", "en-US": "move a record to a state"},
     "object.link": {"pt-BR": "vincular registros", "en-US": "link records"},
     "object.extract": {"pt-BR": "ler os documentos", "en-US": "read the documents"},
+    "entry.extract": {"pt-BR": "ler a mensagem e os anexos", "en-US": "read the message and its attachments"},
+    "entry.classify": {"pt-BR": "classificar a mensagem", "en-US": "classify the message"},
     "deadline.suggest": {"pt-BR": "sugerir prazos", "en-US": "suggest deadlines"},
     "deadline.activate": {"pt-BR": "ativar prazos", "en-US": "activate deadlines"},
     "alert.urgent": {"pt-BR": "avisar a urgência", "en-US": "raise the urgency"},

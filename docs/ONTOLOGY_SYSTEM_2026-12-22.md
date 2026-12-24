@@ -118,6 +118,18 @@ is of that type.
 (`one_to_one`, `one_to_many`, `many_to_one`, `many_to_many`) and an optional `description`. `many_to_one` reads
 "many sources, one target each": many invoices of one supplier.
 
+**A choice list** (`choices`) is a closed list of values, each with what it means, which `entry.classify` puts a
+message in (§6). It has a `description` and 2 to 50 `values`:
+
+```yaml
+choices:
+  message_intent:
+    description: O que a mensagem pede
+    values:
+      invoice: Uma nota fiscal a pagar
+      other: Qualquer outra mensagem
+```
+
 **What the loader refuses.** An unknown key anywhere; a type with a kernel type's name; a `ref<...>` or a link that
 names no type; an identifier that is not a required text or number; repeated states, `states` without `initial` or the
 reverse, an `initial` or a transition naming a state the type does not have; a `pattern` on a non-text attribute or
@@ -326,6 +338,21 @@ review:
 - If the object changed since the person opened it, the answer is `OBJECT_CONFLICT` and the form reloads; if the task
   is no longer open, `TASK_NOT_OPEN`.
 
+**Before a case exists** (roadmap MS2, MS3). Two capabilities read one entry, its message and attachments, held in
+memory, and keep their extraction and evidence on the entry: `entry.extract` (`params: {type: ...}`) gives each
+attribute found, with its excerpt, as an output of the flow, and `entry.classify` (`params: {classes: ...}`) gives
+the `class` of a declared choice list with its excerpt. A class outside the list, or an excerpt not found in the
+original, is a doubt (`outcome: doubt`): the model's own confidence never counts as one. A decision on `class` then
+routes the entry before any case is opened.
+
+**Accepted by rule** (roadmap MS4). When a review task's `automation` lets a rule take `confirmed` after a reading
+without a doubt, the object gets an `accepted` revision, apart from a person's `confirmed`; a person who corrects it
+later writes a `confirmed` revision over it, which the project's automation page counts.
+
+**Which model reads** (roadmap MS5). A reading step may name a model profile of `template.yaml` (`model: careful`);
+each project maps the profile to one of the tenant's registered models, and a step without one uses the tenant's
+default model. Every call records the flow, node and profile that made it.
+
 Then `object.read` gives the confirmed values to the rest of the flow: in accounts payable, the supplier's tax id
 to `object.find` and its name to `object.create`; the watch flow reads the due date the same way. It refuses an object that still lacks a
 required value, so nothing downstream runs on a half-filled object.
@@ -515,11 +542,12 @@ files:
 
 | File | Says |
 | --- | --- |
-| `template.yaml` | Its `key`, `version` and `name`; the case code prefix; the intake (`intake_flow`, the entry fields, how an entry is linked to a case by a reference pattern); the case folder's subfolders; the extraction instructions; and the settings of the platform's kernel features it uses (deadline kinds, alerts with the case-holder role, drafting, follow-ups, indicators). |
+| `template.yaml` | Its `key`, `version` and `name`; its `kind` (`project`, or `library`: flows other templates copy, never installed); the `model_profiles` its reading steps name; the case code prefix; the intake (`intake_flow`, the entry fields, how an entry is linked to a case by a reference pattern); the case folder's subfolders; the extraction instructions; and the settings of the platform's kernel features it uses (deadline kinds, alerts with the case-holder role, drafting, follow-ups, indicators). |
 | `ontology.yaml` | Its declared types and links (§2). |
 | `ontology.schema.json` | The JSON Schema exported from `ontology.yaml` (§2). Generated, never edited. |
 | `samples/objects.yaml` | Synthetic objects of each type, which must validate against their types. |
 | `flows/*.yaml` | Its flow definitions. Each is published into a project as an immutable version when a platform operator installs or upgrades the template, checked against the version's catalog. |
+| `libraries/<library>/<version>/<flow>.yaml` | Copies of the library flows its subflows call, made by the template builder and frozen with the version. Never edited. |
 | `plan.yaml` | Its case plan: triggers, milestones, `closes_when` (§8). Optional. |
 | `policies.yaml` | Its parameters and policies (§7). Optional. |
 | `office.yaml` | Its virtual office: the desks (which nodes each holds, and its agent), and the stations (which functions and roles sit there, and which must be different people). |

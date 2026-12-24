@@ -163,6 +163,25 @@ describe('template builder (WB2, WB3)', () => {
     expect((saved.body as { content: typeof FLOW }).content.nodes.ask.title).toBe('Conferir o ofício')
   })
 
+  it('reads the draft again when the window gets the focus back and it changed elsewhere (roadmap BM3)', async () => {
+    const current = structuredClone(DRAFT)
+    const calls = stubServer([], current)
+    renderAt('/platform/templates/oficios/3')
+    expect(await screen.findByRole('heading', { name: 'Ofícios' }, { timeout: 3000 })).toBeTruthy()
+    const reads = () => calls.filter(call => call.path === '/api/v1/platform/templates/oficios/drafts/3').length
+    const before = reads()
+    fireEvent.focus(window)  // nothing changed: the draft is read, and the screen stays as it is
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    current.revision = 6
+    current.files['flows/intake.yaml'].content.nodes.ask.title = 'Conferir pelo assistente'
+    fireEvent.focus(window)
+    expect(await screen.findByText(/O rascunho mudou em outro lugar/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Lista' }))
+    expect(screen.getByRole('button', { name: /Conferir pelo assistente/ })).toBeTruthy()
+    expect(screen.getAllByText(/O rascunho mudou em outro lugar/)).toHaveLength(1)
+    expect(writes(calls)).toEqual([])
+  })
+
   it('saves another part as checked text and keeps publishing closed while there are problems', async () => {
     const calls = stubServer([{ rule: 'route', node: 'ask', detail: 'A decisão ok não leva a lugar nenhum.', file: 'flows/intake.yaml' }])
     renderAt('/platform/templates/oficios/3')

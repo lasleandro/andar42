@@ -270,7 +270,7 @@ def draft_catalog(key: Key, version: Version, principal: Principal = Depends(pla
     except ValueError:  # the draft's types or policies do not parse: its problems say why
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, error_codes.TEMPLATE_INVALID,
                         "Fix the draft's types and policies first.") from None
-    return {"data": builder_catalog.palette(template, catalog)}
+    return {"data": builder_catalog.palette(template, catalog, template_store.published_libraries(db))}
 
 
 # ── Compare and simulate (roadmap WB4 steps 1 and 2) ────────────────────────

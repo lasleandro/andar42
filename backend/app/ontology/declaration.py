@@ -114,11 +114,21 @@ class Link(_Shape):
     description: str = Field(default="", max_length=500)
 
 
+class ChoiceList(_Shape):
+    """A closed list of classes, each with what it means (roadmap MS3, after LinkML's `enums` with their
+    `permissible_values`): what `entry.classify` puts a message in. The description of each value is what the model is
+    told it means."""
+
+    description: str = Field(default="", max_length=500)
+    values: dict[Key, Annotated[str, StringConstraints(max_length=500)]] = Field(min_length=2, max_length=50)
+
+
 class Ontology(_Shape):
-    """The types and links one template declares."""
+    """The types, links and choice lists one template declares."""
 
     types: dict[Key, ObjectType] = Field(default_factory=dict)
     links: dict[Key, Link] = Field(default_factory=dict)
+    choices: dict[Key, ChoiceList] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _references(self) -> Ontology:

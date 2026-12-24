@@ -34,6 +34,16 @@ def mcp_resource(settings: Settings) -> str:
     return f"{settings.public_base_url.rstrip('/')}/mcp/"
 
 
+BUILDER_PATH = "/mcp-build"
+
+
+def builder_resource(settings: Settings) -> str | None:
+    """The template builder's public address (roadmap BM), when it is on."""
+    if not (settings.mcp_enabled and settings.mcp_builder_enabled):
+        return None
+    return f"{settings.public_base_url.rstrip('/')}{BUILDER_PATH}/"
+
+
 def _token(issued: IssuedTokens) -> OAuthToken:
     return OAuthToken(access_token=issued.access_token, token_type="Bearer", expires_in=issued.expires_in,
                       scope=issued.scope, refresh_token=issued.refresh_token)
@@ -58,7 +68,7 @@ class Andar42OAuthProvider:
                 client_id=client.client_id, client_name=client.client_name,
                 redirect_uris=[AnyUrl(uri) for uri in client.redirect_uris], token_endpoint_auth_method="none",
                 grant_types=["authorization_code", "refresh_token"], response_types=["code"],
-                scope=" ".join(oauth_server.OAUTH_SCOPES))
+                scope=client.scopes)
 
         return await in_thread(self._with_db, load)
 
@@ -70,7 +80,8 @@ class Andar42OAuthProvider:
             return oauth_server.start_authorization(
                 db, client_id=client.client_id, scopes=params.scopes or [], redirect_uri=str(params.redirect_uri),
                 explicit=params.redirect_uri_provided_explicitly, code_challenge=params.code_challenge,
-                state=params.state, resource=params.resource, mcp_resource=mcp_resource(self.settings))
+                state=params.state, resource=params.resource, mcp_resource=mcp_resource(self.settings),
+                builder_resource=builder_resource(self.settings))
 
         try:
             request_id = await in_thread(self._with_db, start)
@@ -115,7 +126,8 @@ class Andar42OAuthProvider:
 
 
 class Andar42TokenVerifier(TokenVerifier):
-    """The `/mcp/` side: a live access token, of a client the tenant still allows, and who it acts for."""
+    """The servers' side: a live access token, of a client still permitted, and who it acts for. Each server then
+    requires its own scope (`/mcp/` the offices', `/mcp-build/` the builder's), so a token opens one of them only."""
 
     def __init__(self, sessions: Sessions):
         self.sessions = sessions

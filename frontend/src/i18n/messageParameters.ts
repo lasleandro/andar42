@@ -3,7 +3,6 @@
 export type MessageValue = string | number
 export type MessageParameters = {
   "home.status.reason.unknown": { "code": MessageValue }
-  "auth.tenant.goTo": { "office": MessageValue }
   "offices.openOf": { "office": MessageValue }
   "offices.administerOf": { "office": MessageValue }
   "offices.confirmSuspend": { "office": MessageValue }
@@ -20,6 +19,16 @@ export type MessageParameters = {
   "admin.builder.problems": { "count": MessageValue }
   "admin.builder.inspector": { "node": MessageValue }
   "admin.builder.removeCondition": { "n": MessageValue }
+  "admin.builder.removeComparison": { "n": MessageValue }
+  "admin.builder.libraryFlow": { "flow": MessageValue; "library": MessageValue; "version": MessageValue }
+  "admin.projects.automation.title": { "project": MessageValue }
+  "admin.projects.automation.counts": { "rule": MessageValue; "person": MessageValue; "corrected": MessageValue }
+  "admin.projects.models.title": { "project": MessageValue }
+  "admin.projects.models.default": { "model": MessageValue }
+  "admin.projects.models.spent": { "step": MessageValue; "model": MessageValue; "calls": MessageValue; "input": MessageValue; "output": MessageValue }
+  "admin.model.checkOf": { "model": MessageValue }
+  "admin.model.removeOf": { "model": MessageValue }
+  "admin.builder.condition": { "n": MessageValue }
   "admin.builder.field.ref": { "n": MessageValue }
   "admin.builder.runStatus": { "status": MessageValue; "outcome": MessageValue }
   "admin.builder.filesChanged": { "files": MessageValue }
@@ -94,6 +103,7 @@ export type MessageParameters = {
   "panel.flow.titleOf": { "flow": MessageValue; "version": MessageValue }
   "panel.flow.run": { "run": MessageValue; "status": MessageValue }
   "auth.consent.title": { "client": MessageValue }
+  "auth.consent.builder.title": { "client": MessageValue }
   "auth.consent.tenant": { "tenant": MessageValue }
   "panel.office.team.at": { "desk": MessageValue }
   "avatar.option": { "part": MessageValue; "number": MessageValue }
@@ -129,8 +139,6 @@ export type MessageParameters = {
   "panel.network.panel.queue": { "count": MessageValue }
   "panel.network.panel.count": { "text": MessageValue; "count": MessageValue }
   "panel.network.following": { "code": MessageValue }
-  "admin.platform.suspendOf": { "name": MessageValue }
-  "admin.platform.resumeOf": { "name": MessageValue }
   "admin.roles.functions": { "project": MessageValue }
   "admin.roles.people": { "count": MessageValue }
   "admin.roles.tasks": { "count": MessageValue }
@@ -217,6 +225,16 @@ export type MessageParameters = {
   "admin.mcpTools.count": { "enabled": MessageValue; "total": MessageValue }
   "admin.mcpTools.who": { "action": MessageValue; "roles": MessageValue }
   "admin.mcpTools.switch": { "tool": MessageValue }
+  "admin.platform.assistants.editOf": { "name": MessageValue }
+  "admin.platform.assistants.confirmOfficesOff": { "offices": MessageValue; "connections": MessageValue; "name": MessageValue }
+  "admin.platform.assistants.reach": { "offices": MessageValue; "connections": MessageValue }
+  "admin.platform.assistants.redirectsOf": { "name": MessageValue }
+  "admin.platform.assistants.confirmName": { "name": MessageValue }
+  "admin.platform.assistants.setupOf": { "name": MessageValue }
+  "admin.platform.assistants.disableOf": { "name": MessageValue }
+  "admin.platform.assistants.enableOf": { "name": MessageValue }
+  "admin.platform.assistants.disableInUse": { "offices": MessageValue; "connections": MessageValue }
+  "admin.platform.assistants.notice": { "name": MessageValue; "who": MessageValue; "when": MessageValue; "added": MessageValue; "removed": MessageValue }
 }
 
 export const messageParameterNames = {
@@ -237,6 +255,16 @@ export const messageParameterNames = {
   "admin.builder.problems": ["count"],
   "admin.builder.inspector": ["node"],
   "admin.builder.removeCondition": ["n"],
+  "admin.builder.removeComparison": ["n"],
+  "admin.builder.libraryFlow": ["flow", "library", "version"],
+  "admin.projects.automation.title": ["project"],
+  "admin.projects.automation.counts": ["rule", "person", "corrected"],
+  "admin.projects.models.title": ["project"],
+  "admin.projects.models.default": ["model"],
+  "admin.projects.models.spent": ["step", "model", "calls", "input", "output"],
+  "admin.model.checkOf": ["model"],
+  "admin.model.removeOf": ["model"],
+  "admin.builder.condition": ["n"],
   "admin.builder.field.ref": ["n"],
   "admin.builder.runStatus": ["status", "outcome"],
   "admin.builder.filesChanged": ["files"],
@@ -299,7 +327,6 @@ export const messageParameterNames = {
   "panel.office.run.failed": ["run"],
   "panel.office.run.suspended": ["run"],
   "panel.office.handoff": ["from", "to"],
-  "auth.tenant.goTo": ["office"],
   "offices.openOf": ["office"],
   "offices.administerOf": ["office"],
   "offices.confirmSuspend": ["office"],
@@ -312,6 +339,7 @@ export const messageParameterNames = {
   "panel.flow.titleOf": ["flow", "version"],
   "panel.flow.run": ["run", "status"],
   "auth.consent.title": ["client"],
+  "auth.consent.builder.title": ["client"],
   "auth.consent.tenant": ["tenant"],
   "panel.office.team.at": ["desk"],
   "avatar.option": ["part", "number"],
@@ -347,8 +375,6 @@ export const messageParameterNames = {
   "panel.network.panel.queue": ["count"],
   "panel.network.panel.count": ["text", "count"],
   "panel.network.following": ["code"],
-  "admin.platform.suspendOf": ["name"],
-  "admin.platform.resumeOf": ["name"],
   "admin.roles.functions": ["project"],
   "admin.roles.people": ["count"],
   "admin.roles.tasks": ["count"],
@@ -435,4 +461,14 @@ export const messageParameterNames = {
   "admin.mcpTools.count": ["enabled", "total"],
   "admin.mcpTools.who": ["action", "roles"],
   "admin.mcpTools.switch": ["tool"],
+  "admin.platform.assistants.editOf": ["name"],
+  "admin.platform.assistants.confirmOfficesOff": ["offices", "connections", "name"],
+  "admin.platform.assistants.reach": ["offices", "connections"],
+  "admin.platform.assistants.redirectsOf": ["name"],
+  "admin.platform.assistants.confirmName": ["name"],
+  "admin.platform.assistants.setupOf": ["name"],
+  "admin.platform.assistants.disableOf": ["name"],
+  "admin.platform.assistants.enableOf": ["name"],
+  "admin.platform.assistants.disableInUse": ["offices", "connections"],
+  "admin.platform.assistants.notice": ["name", "who", "when", "added", "removed"],
 } as const

@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react'
-import { Activity, Building2, House, Inbox, Share2, type LucideIcon } from 'lucide-react'
+import { Activity, Building2, House, Inbox, LayoutGrid, Server, Share2, type LucideIcon } from 'lucide-react'
 import { seesWork } from './auth/roles'
 import { useLocale } from './localeContext'
 import { message, type MessageKey } from './messages'
@@ -37,6 +37,13 @@ function areas(roles: string[], path: string, wide: boolean): Area[] {
   return all.filter((area): area is Area => area !== false)
 }
 
+/** The platform's tabs (roadmap PH0): the offices, the operator's home, and the console, current on the template
+ * builder too. */
+const PLATFORM_AREAS: Area[] = [
+  { href: '/offices', label: 'offices.nav', Icon: LayoutGrid, also: /^\/offices$/, carries: [] },
+  { href: '/platform', label: 'admin.platform.nav', Icon: Server, also: /^\/platform(\/templates\/.+)?$/, carries: [] },
+]
+
 /** A tab's click, followed in this document with the project and the open task the page holds now: they live in the
  *  address, changed in place as the person chooses, so they are read when the tab is clicked, not when it is drawn. */
 function follow(event: MouseEvent<HTMLAnchorElement>, { href, carries }: Area): void {
@@ -53,12 +60,12 @@ function follow(event: MouseEvent<HTMLAnchorElement>, { href, carries }: Area): 
 }
 
 /** The header's tabs: one per place, the current one marked for assistive technology too. */
-export default function AreaNav({ roles }: { roles: string[] }) {
+export default function AreaNav({ roles, platform = false }: { roles: string[]; platform?: boolean }) {
   const { locale } = useLocale()
   const wide = useWide()
   const path = window.location.pathname
   return <nav aria-label={message(locale, 'shared.nav.areas')} className="-mb-px flex min-w-0 items-center gap-1 overflow-x-auto">
-    {areas(roles, path, wide).map(area => {
+    {(platform ? PLATFORM_AREAS : areas(roles, path, wide)).map(area => {
       const { href, label, Icon, also } = area
       const current = also.test(path)
       return <a key={href} href={href} aria-current={current ? 'page' : undefined} onClick={event => follow(event, area)}

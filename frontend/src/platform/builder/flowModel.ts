@@ -1,4 +1,5 @@
 import type { FlowContent, FlowNode, Palette } from '../../services/builder'
+import { describeCondition, type Condition } from './conditions'
 
 // The canvas edits a flow's definition, never a drawing of it (roadmap WB2): every change here is a new definition,
 // saved through the server, which checks it. These functions keep no rule of their own beyond the shape of a node.
@@ -12,7 +13,6 @@ export const CALL_EXITS = ['ok', 'unknown', 'denied'] as const
 export const NODE_TYPES = ['human.task', 'connector.call', 'decision', 'wait.timer', 'subflow', 'native.step', 'conclusion'] as const
 export type NodeType = typeof NODE_TYPES[number]
 
-type Condition = { ref: string; equals: unknown; then: string }
 const routesOf = (node: FlowNode) => (node.routes ?? {}) as Record<string, string>
 const conditionsOf = (node: FlowNode) => (node.when ?? []) as Condition[]
 
@@ -32,7 +32,7 @@ function ownExits(node: FlowNode, palette?: Palette | null): Exit[] {
       return [...new Set([...outcomes, ...Object.keys(routes)])].map(route)
     }
     case 'decision': return [
-      ...conditionsOf(node).map((condition, index) => ({ handle: `when:${index}`, label: `${condition.ref} = ${String(condition.equals)}`, target: condition.then || null })),
+      ...conditionsOf(node).map((condition, index) => ({ handle: `when:${index}`, label: describeCondition(condition), target: condition.then || null })),
       { handle: 'otherwise', label: 'otherwise', target: (node.otherwise as string | undefined) ?? null }]
     case 'wait.timer': case 'native.step': return [{ handle: 'next', label: 'next', target: (node.next as string | undefined) ?? null }]
     default: return []

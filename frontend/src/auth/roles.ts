@@ -13,10 +13,11 @@ export const manages = (roles: string[]) => roles.includes('tenant_admin') || ro
 /** The health of a project: who can act on what stops it. */
 export const seesHealth = (roles: string[]) => configures(roles) || roles.includes('project_admin')
 
-/** The areas a person can start in: the office's work, its settings, and, for Kognita's operators, the platform's. */
-export type StartArea = '/office' | '/settings' | '/platform'
+/** The areas a person can start in: the office's work, its settings, and, for Kognita's operators, what the platform
+ * does in this office (roadmap PH3). */
+export type StartArea = '/office' | '/settings' | '/platform/office'
 export function startAreas(roles: string[], operator: boolean): StartArea[] {
-  const areas: (StartArea | false)[] = [seesWork(roles) && '/office', configures(roles) && '/settings', operator && '/platform']
+  const areas: (StartArea | false)[] = [seesWork(roles) && '/office', configures(roles) && '/settings', operator && '/platform/office']
   return areas.filter((area): area is StartArea => area !== false)
 }
 

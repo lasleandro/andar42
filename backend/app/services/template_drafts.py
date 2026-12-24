@@ -23,7 +23,7 @@ from ..flows.definition import DefinitionError, FlowDefinition, parse_definition
 from ..flows.validator import reach
 from ..models import TemplateVersion
 from . import platform_console
-from .template_store import TemplateRefused, problems, stored_version, version_catalog
+from .template_store import TemplateRefused, problems, stored_version, version_catalog, with_libraries
 from .templates import from_files
 
 #: The files a draft may hold.
@@ -120,7 +120,7 @@ def save_file(db, key: str, version: str, path: str, revision: int, *, text: str
     if path not in files and len(files) >= MAX_FILES:
         raise _refuse("schema", f"a template holds at most {MAX_FILES} files", path)
     files[path] = stored
-    found.bundle = {"files": files}
+    found.bundle = {"files": with_libraries(db, files) if path.startswith("flows/") else files}
     found.revision += 1
     db.flush()
     platform_console.record(db, "template.draft_saved", actor_user_id, None,
@@ -136,7 +136,7 @@ def remove_file(db, key: str, version: str, path: str, revision: int, actor_user
     if not path.startswith(REMOVABLE) or path not in files:
         raise TemplateRefused("not_found")
     del files[path]
-    found.bundle = {"files": files}
+    found.bundle = {"files": with_libraries(db, files) if path.startswith("flows/") else files}
     if path.startswith("flows/"):
         found.layout = {flow: nodes for flow, nodes in (found.layout or {}).items() if f"flows/{flow}.yaml" != path}
     found.revision += 1

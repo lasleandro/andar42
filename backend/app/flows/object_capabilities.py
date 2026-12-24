@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from ..ontology.declaration import ObjectType, Ontology
+from ..ontology.declaration import ObjectType, Ontology, ref_target
 from .catalog import INTERNAL, MODEL_SYSTEM, WORKSPACE, Capability, Signature, Touch
 
 
@@ -59,10 +59,15 @@ def _link(params: Mapping[str, Any], ontology: Ontology) -> Signature:
     return Signature({"object": f"ref<{link.from_type}>", "target": f"ref<{link.to_type}>"}, {})
 
 
+def _choice_values(spec: ObjectType) -> dict[str, frozenset[str]]:
+    """The values of each `choice` attribute, for the decisions that read it."""
+    return {name: frozenset(attribute.values) for name, attribute in spec.attributes.items() if attribute.values}
+
+
 def _read(params: Mapping[str, Any], ontology: Ontology) -> Signature:
     key, spec = _type(params, ontology)
     required = {name: attribute.range for name, attribute in spec.attributes.items() if attribute.required}
-    return Signature({"object": f"ref<{key}>"}, required)
+    return Signature({"object": f"ref<{key}>"}, required, choices=_choice_values(spec))
 
 
 def _write(params: Mapping[str, Any], ontology: Ontology) -> Signature:
@@ -70,6 +75,33 @@ def _write(params: Mapping[str, Any], ontology: Ontology) -> Signature:
     if spec.identifier is None:
         raise ValueError(f"a {key} has no identifier to key its row by")
     return Signature({"object": f"ref<{key}>"}, {})
+
+
+#: The outputs `entry.extract` gives besides the type's attributes.
+_ENTRY_EXTRACT_OUTPUTS = {"outcome": "text", "extraction": "external"}
+
+
+def _entry_extract(params: Mapping[str, Any], ontology: Ontology) -> Signature:
+    """The entry read before its case (roadmap MS2): each attribute the model can read becomes an output, set when it
+    was found with its excerpt and fits its type, empty otherwise."""
+    key, spec = _type(params, ontology)
+    readable = {name: attribute.range for name, attribute in spec.attributes.items()
+                if ref_target(attribute.range) is None}
+    clash = sorted(set(readable) & set(_ENTRY_EXTRACT_OUTPUTS))
+    if clash:
+        raise ValueError(f"a {key} has attributes named like the extraction's own outputs: {', '.join(clash)}")
+    return Signature({"entry": "ref<entry>"}, _ENTRY_EXTRACT_OUTPUTS | readable, choices=_choice_values(spec))
+
+
+def _entry_classify(params: Mapping[str, Any], ontology: Ontology) -> Signature:
+    """The entry put in one class of a declared choice list (roadmap MS3): `class` is one of its values, or empty
+    when the model's answer is a doubt."""
+    key = params["classes"]
+    classes = ontology.choices.get(key)
+    if classes is None:
+        raise ValueError(f"{key!r} is not a declared choice list")
+    outputs = {"class": "choice", "excerpt": "text", "outcome": "text", "classification": "external"}
+    return Signature({"entry": "ref<entry>"}, outputs, choices={"class": frozenset(classes.values)})
 
 
 def _extract(params: Mapping[str, Any], ontology: Ontology) -> Signature:
@@ -101,6 +133,16 @@ OBJECT_CAPABILITIES: dict[str, Capability] = {
     "object.extract": Capability(WORKSPACE, reads=True, verb="extracted", object="object",
                                  touches=(Touch("drive", "read"), Touch(MODEL_SYSTEM, "read")),
                                  parameters=("type",), derive=_extract),
+    # Reads one entry's message and attachments with the tenant's model before any case (roadmap MS2); gives each
+    # value found as an output of the flow. Nothing read is stored but the evidence.
+    "entry.extract": Capability(WORKSPACE, reads=True, verb="extracted", object="entry",
+                                touches=(Touch("gmail", "read"), Touch(MODEL_SYSTEM, "read")),
+                                parameters=("type",), derive=_entry_extract),
+    # Puts one entry in a class of a declared list with the tenant's model, before any case (roadmap MS3). An answer
+    # outside the list, or an excerpt not found in the original, is a doubt: `class` stays empty.
+    "entry.classify": Capability(WORKSPACE, reads=True, verb="proposed", object="entry",
+                                 touches=(Touch("gmail", "read"), Touch(MODEL_SYSTEM, "read")),
+                                 parameters=("classes",), derive=_entry_classify),
 }
 
 

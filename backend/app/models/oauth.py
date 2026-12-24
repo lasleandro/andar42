@@ -18,6 +18,9 @@ from sqlalchemy import (JSON, Boolean, CheckConstraint, Column, DateTime, Foreig
 from .base import Base
 
 CLIENT_STATUSES = ("active", "disabled")
+#: What an assistant may hold (roadmap CA1): offered to the offices, the template builder, both, or nothing yet. Always
+#: written in this order, space-separated.
+CLIENT_SCOPE_SETS = ("", "andar42:read", "andar42:build", "andar42:read andar42:build")
 POLICY_MODES = ("off", "allowlist")
 AUTHORIZATION_STATUSES = ("pending", "approved", "denied", "exchanged")
 TOKEN_KINDS = ("access", "refresh")
@@ -32,14 +35,17 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 
 class OAuthClient(Base):
-    """An AI assistant the platform knows, and its exact return addresses: a public client (PKCE, no secret), or an
-    office's own confidential client (`tenant_id`, `host` and `secret_digest` set), accepted in that office only."""
+    """An AI assistant the platform knows, its exact return addresses and its uses (`scopes`): a public client (PKCE,
+    no secret), or an office's own confidential client (`tenant_id`, `host` and `secret_digest` set), accepted in that
+    office only and holding `andar42:read` only."""
 
     __tablename__ = "oauth_clients"
     __table_args__ = (
         CheckConstraint(_in("status", CLIENT_STATUSES), name="ck_oauth_clients_status"),
         CheckConstraint("(tenant_id IS NULL) = (secret_digest IS NULL) AND (tenant_id IS NULL) = (host IS NULL)",
                         name="ck_oauth_clients_dedicated"),
+        CheckConstraint(_in("scopes", CLIENT_SCOPE_SETS), name="ck_oauth_clients_scopes"),
+        CheckConstraint("tenant_id IS NULL OR scopes = 'andar42:read'", name="ck_oauth_clients_office_scopes"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -47,6 +53,7 @@ class OAuthClient(Base):
     client_name = Column(String(150), nullable=False)
     redirect_uris = Column(JSON, nullable=False)
     status = Column(String(16), nullable=False, default="active")
+    scopes = Column(String(64), nullable=False, default="", server_default="")
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     host = Column(String(64), nullable=True)

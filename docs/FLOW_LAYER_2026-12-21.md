@@ -26,11 +26,11 @@ and its `nodes`. Names are lower snake case, without a double underscore (inline
 
 | Node type | What it does | Leaves by |
 | --- | --- | --- |
-| `human.task` | A task for whoever holds `role` in the run's project and carteira, answered with one of `decisions`, due after `due`. `bind` lists the values the decision is about; `separate_from` names tasks whose deciders may not decide this one. | `routes`: one target per decision |
-| `decision` | A rule: the first `when` whose `ref` `equals` the value names the next node. | `then` of a condition, or `otherwise` |
+| `human.task` | A task for whoever holds `role` in the run's project and carteira, answered with one of `decisions`, due after `due`. `bind` lists the values the decision is about; `separate_from` names tasks whose deciders may not decide this one. `automation` lets a rule decide it (see [Decisions by rule](#decisions-by-rule)). | `routes`: one target per decision |
+| `decision` | A rule: the first condition of `when` that holds names the next node. A condition is one comparison of a `ref` (`equals`, `in` a list, `above` or `below` a number, money or date, `present`), or `all` of 2 to 10 comparisons. | `then` of a condition, or `otherwise` |
 | `wait.timer` | Waits for `duration`. `owner` is the role that answers for the wait when it runs late. | `next` |
-| `connector.call` | An operation (`capability`) on a connected system, with `inputs`. A protected capability needs `approval`: the `human.task` whose `approved` decision authorizes it. | `routes.ok`, `routes.unknown`, `routes.denied` |
-| `subflow` | Another published flow (`flow`, `version`), run in place, with `inputs` mapped from this flow. | `routes`: one target per outcome of the subflow |
+| `connector.call` | An operation (`capability`) on a connected system, with `inputs`. A protected capability needs `approval`: the `human.task` whose `approved` decision authorizes it. A step that works with the model may name `model`, a model profile of its template, which each project maps to one of the tenant's models. | `routes.ok`, `routes.unknown`, `routes.denied` |
+| `subflow` | Another published flow (`flow`, `version`), run in place, with `inputs` mapped from this flow. With `library`, a library's flow: `version` names the library's published version, whose flow is copied into the template. | `routes`: one target per outcome of the subflow |
 | `native.step` | A registered Python `function` with typed inputs and outputs, for what the node types do not express. | `next` |
 | `conclusion` | Ends the run with its `outcome`. | |
 
@@ -54,12 +54,13 @@ the project document's "Validações de publicação":
 | Rule | Refused when |
 | --- | --- |
 | `missing_reference` | A route, `approval` or `separate_from` names no node of the right kind; a capability, function or subflow version does not exist; an input is missing or extra; a value is read before it is set on every path to the node that reads it. |
-| `incompatible_types` | A value of one type feeds an input of another, or a condition compares a value with something it can never be. |
+| `incompatible_types` | A value of one type feeds an input of another, or a condition compares a value with something it can never be (an order on a value that has none, a reference with anything but `present`). |
 | `unreachable_node` | No path from `start` reaches the node. |
 | `condition_without_alternative` | A `decision` has no `otherwise` and its conditions do not cover every value of the one choice they test. |
 | `loop_without_limit` | A cycle passes through no node with `max_visits`. |
 | `wait_without_owner` | A `wait.timer` has no `owner`. |
 | `effect_without_approval` | A protected effect has no approval task with an `approved` decision, a path reaches it without that decision, or it sends a value the approval does not `bind`. |
+| `unsafe_automation` | A rule could approve a protected effect without a condition (`when`), or refuse one alone (the level `never`). |
 | `missing_connection` | The tenant has no connection of the kind the capability needs (H17). |
 | `vocabulary` | The template's `vocabulary.yaml` names a node the flow does not have, a decision a task does not offer, or a term it does not declare, or places a node in a system its capability does not touch (see [Office events](#office-events)). |
 
@@ -111,6 +112,20 @@ idempotency key.
    provider cannot say, the effect is `unknown`.
 
 Separation of duties is per task: whoever decided a task named in `separate_from` is refused (403) on this one.
+
+## Decisions by rule
+
+A task's `automation` (`flows/automation.py`) names the `decision` a rule takes, the model step it follows (`after`,
+a step that works with the model and says how its reading went) and comparisons (`when`, whose operand may be
+`param.<name>`, a policy parameter the tenant sets). The rule decides when the reading ended without a doubt and every
+comparison holds; otherwise a person does, or, at the level `never`, the rule takes `doubt_decision`. The author
+ships a `level` and the `levels` the tenant may choose instead, per project, in `settings.automation_levels`.
+
+A task decided by rule has no person: `flow_tasks.decided_by_rule` is set and `decided_by` is empty, the objects it
+accepted get a revision with the basis `accepted` (never `confirmed`), and the trail and the office's events name the
+system. An approval given by rule authorizes its effect like a person's, and the effect's receipt says
+`approved_by_rule`. Why and where this applies is in the
+[model steps roadmap](FINISHED_ROADMAPS/ROADMAP_MODEL_STEPS_AND_SHARED_SUBFLOWS_2026-12-24.md) (§5).
 
 ## Versions and simulation
 

@@ -5,7 +5,12 @@ What is kept: pre-registered public clients with PKCE, an office's own confident
 to the tenant they chose by signing in, short access tokens and rotating refresh tokens (reusing a rotated one revokes
 the family), and the tenant's policy (`ai_client_policy.is_client_allowed`), checked at consent, at exchange and
 refresh, and on every call. What is cut: dynamic and metadata-document clients, MFA policy, external applications,
-per-host redirect exceptions. The one scope reads.
+per-host redirect exceptions.
+
+Two scopes, one per token: `andar42:read` for the offices' server (`/mcp/`), checked against the tenant's policy, and
+`andar42:build` for the template builder (`/mcp-build/`, roadmap BM), given only to a platform operator (D-BM1). A
+client holds the scopes the platform console gave it (`OAuthClient.scopes`, roadmap CA1), checked at `/authorize`, at
+consent, exchange and refresh, and on every call.
 
 The SDK checks the protocol (PKCE, redirect matching, error shapes); `mcp_adapter/oauth_provider.py` translates.
 """
@@ -25,12 +30,15 @@ from sqlalchemy.orm import Session
 
 from ..core.access import Principal
 from ..core.database import tenant_transaction
-from ..models import OAuthAuthorization, OAuthClient, OAuthToken
+from ..models import OAuthAuthorization, OAuthClient, OAuthToken, User
 from .ai_client_policy import is_client_allowed
 from .audit import record_event
 
 SCOPE = "andar42:read"
+BUILD_SCOPE = "andar42:build"
+#: The offices' server's scopes; `ALL_SCOPES` adds the builder's.
 OAUTH_SCOPES = (SCOPE,)
+ALL_SCOPES = (SCOPE, BUILD_SCOPE)
 REQUEST_MINUTES = 10
 CODE_MINUTES = 5
 
@@ -82,18 +90,61 @@ def get_client(db: Session, client_id: str) -> OAuthClient | None:
                                                 OAuthClient.status == "active")).one_or_none()
 
 
+def builds(scopes: str) -> bool:
+    """A request or token of the template builder."""
+    return BUILD_SCOPE in scopes.split()
+
+
+def holds(client: OAuthClient, scopes: str) -> bool:
+    """Whether the client was given every one of `scopes` on the console (its uses, D-CA2)."""
+    return set(scopes.split()) <= set(client.scopes.split())
+
+
+def client_permitted(db: Session, tenant_id: int, client_id: str, scopes: str) -> bool:
+    """An active client holding the scope; an office's request also on the tenant's list."""
+    client = get_client(db, client_id)
+    if client is None or not holds(client, scopes):
+        return False
+    return builds(scopes) or is_client_allowed(db, tenant_id, client_id)
+
+
+def is_operator(db: Session, user_id: int) -> bool:
+    user = db.get(User, user_id)
+    return user is not None and user.platform_operator
+
+
 # ── Authorization ────────────────────────────────────────────────────────────
 
 
-def start_authorization(db: Session, *, client_id: str, scopes: list[str], redirect_uri: str, explicit: bool,
-                        code_challenge: str, state: str | None, resource: str | None, mcp_resource: str) -> str:
-    """Record a pending request; the person decides on the consent page. Returns its id."""
-    if resource is not None and resource.rstrip("/") != mcp_resource.rstrip("/"):
+def _requested_scope(scopes: list[str], resource: str | None, mcp_resource: str, builder_resource: str | None) -> str:
+    """The one scope a request asks for: the builder's for the builder's address, the offices' otherwise. A request
+    for both, or for a scope its resource does not serve, is refused (one scope per token)."""
+    served = {mcp_resource.rstrip("/"): SCOPE}
+    if builder_resource is not None:
+        served[builder_resource.rstrip("/")] = BUILD_SCOPE
+    target = resource.rstrip("/") if resource is not None else None
+    if target is not None and target not in served:
         raise OAuthServerError("invalid_target", "The resource is not this server's")
-    if any(scope not in OAUTH_SCOPES for scope in scopes):
+    wanted = set(scopes) or {served[target] if target is not None else SCOPE}
+    if len(wanted) != 1 or not wanted <= set(served.values()):
         raise OAuthServerError("invalid_scope", "Unknown scope")
+    scope = wanted.pop()
+    if target is not None and served[target] != scope:
+        raise OAuthServerError("invalid_scope", "The scope is not this resource's")
+    return scope
+
+
+def start_authorization(db: Session, *, client_id: str, scopes: list[str], redirect_uri: str, explicit: bool,
+                        code_challenge: str, state: str | None, resource: str | None, mcp_resource: str,
+                        builder_resource: str | None = None) -> str:
+    """Record a pending request; the person decides on the consent page. Returns its id. `builder_resource` is the
+    builder's address when it is on. A scope the client does not hold is refused."""
+    scope = _requested_scope(scopes, resource, mcp_resource, builder_resource)
+    client = get_client(db, client_id)
+    if client is None or not holds(client, scope):
+        raise OAuthServerError("invalid_scope", "The client may not ask for this scope")
     request_id = uuid.uuid4().hex
-    db.add(OAuthAuthorization(request_id=request_id, client_id=client_id, scopes=" ".join(scopes or OAUTH_SCOPES),
+    db.add(OAuthAuthorization(request_id=request_id, client_id=client_id, scopes=scope,
                               redirect_uri=redirect_uri, redirect_uri_provided_explicitly=explicit,
                               code_challenge=code_challenge, state=state, resource=resource,
                               expires_at=_now() + timedelta(minutes=REQUEST_MINUTES)))
@@ -115,11 +166,20 @@ def _redirect(request: OAuthAuthorization, values: dict[str, str]) -> str:
     return f"{request.redirect_uri}{separator}{urlencode(query)}"
 
 
+def may_approve(db: Session, principal: Principal, request: OAuthAuthorization) -> bool:
+    """Whether this person may approve this request: the client is permitted, and a builder's request is approved
+    only by a platform operator (D-BM1)."""
+    if builds(request.scopes) and not is_operator(db, principal.user_id):
+        return False
+    return client_permitted(db, principal.tenant_id, request.client_id, request.scopes)
+
+
 def decide(db: Session, principal: Principal, request: OAuthAuthorization, approve: bool, issuer: str,
            now: datetime) -> str:
     """The person's decision, in the tenant of their session. Returns where to send the browser back to the client.
-    A client the tenant does not allow is refused before anything is recorded."""
-    if approve and not is_client_allowed(db, principal.tenant_id, request.client_id):
+    A client the tenant does not allow, or a builder's request a non-operator approves, is refused before anything is
+    recorded."""
+    if approve and not may_approve(db, principal, request):
         raise OAuthServerError("client_not_allowed", "The tenant does not allow this assistant")
     request.tenant_id, request.user_id, request.decided_at = principal.tenant_id, principal.user_id, now
     record_event(db, tenant_id=principal.tenant_id, actor_user_id=principal.user_id,
@@ -183,7 +243,7 @@ def exchange_code(sessions: Sessions, client_id: str, code: str, access_minutes:
     now = _now()
     with tenant_transaction(sessions, tenant_id) as db:
         request = _code_request(db, client_id, code, now, lock=True)
-        if request is None or not is_client_allowed(db, tenant_id, client_id):
+        if request is None or not client_permitted(db, tenant_id, client_id, request.scopes):
             raise OAuthServerError("invalid_grant", "The authorization code is not valid")
         request.status = "exchanged"
         return _issue(db, tenant_id=tenant_id, user_id=request.user_id, client_id=client_id, scopes=request.scopes,
@@ -217,7 +277,8 @@ def _revoke_family(db: Session, family_id: str, now: datetime) -> None:
                .values(revoked_at=now))
 
 
-def exchange_refresh(sessions: Sessions, client_id: str, token: str, access_minutes: int, refresh_days: int) -> IssuedTokens:
+def exchange_refresh(sessions: Sessions, client_id: str, token: str, access_minutes: int,
+                     refresh_days: int) -> IssuedTokens:
     """Rotate a refresh token. A token already rotated is a replay: the whole family is revoked."""
     tenant_id = token_tenant(sessions, token)
     if tenant_id is None:
@@ -228,7 +289,7 @@ def exchange_refresh(sessions: Sessions, client_id: str, token: str, access_minu
                                                   OAuthToken.client_id == client_id).with_for_update()).one_or_none()
         if row is None or row.revoked_at is not None or aware(row.expires_at) <= now:
             raise OAuthServerError("invalid_grant", "The refresh token is not valid")
-        if row.rotated_at is not None or not is_client_allowed(db, tenant_id, client_id):
+        if row.rotated_at is not None or not client_permitted(db, tenant_id, client_id, row.scopes):
             _revoke_family(db, row.family_id, now)
             db.commit()
             raise OAuthServerError("invalid_grant", "The refresh token is not valid")
@@ -239,7 +300,7 @@ def exchange_refresh(sessions: Sessions, client_id: str, token: str, access_minu
 
 
 def access_owner(sessions: Sessions, token: str) -> TokenOwner | None:
-    """Who a live access token acts for, while the tenant still allows its client; None otherwise."""
+    """Who a live access token acts for, while its client is still permitted; None otherwise."""
     tenant_id = token_tenant(sessions, token)
     if tenant_id is None:
         return None
@@ -248,7 +309,7 @@ def access_owner(sessions: Sessions, token: str) -> TokenOwner | None:
                                                   OAuthToken.kind == "access")).one_or_none()
         if row is None or row.revoked_at is not None or aware(row.expires_at) <= _now():
             return None
-        if get_client(db, row.client_id) is None or not is_client_allowed(db, tenant_id, row.client_id):
+        if not client_permitted(db, tenant_id, row.client_id, row.scopes):
             return None
         return TokenOwner(row.tenant_id, row.user_id, row.client_id, tuple(row.scopes.split()), aware(row.expires_at))
 

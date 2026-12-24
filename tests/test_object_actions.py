@@ -44,6 +44,14 @@ def test_signature_create_requires_the_required_attributes_only():
     assert ("missing_reference", "input due_on is not given") not in problems
 
 
+def test_signature_entry_extract_gives_each_readable_attribute():
+    signature = CATALOG.signature("entry.extract", {"type": "invoice"})
+
+    assert signature.inputs == {"entry": "ref<entry>"}
+    assert signature.outputs["amount"] == "money" and signature.outputs["outcome"] == "text"
+    assert "supplier" not in signature.outputs  # a reference is not read from a message
+
+
 @pytest.mark.parametrize("node, detail", [
     ({"capability": "object.create", "params": {"type": "employee"}}, "'employee' is not a declared type"),
     ({"capability": "object.create", "params": {}}, "object.create takes the parameters ['type']"),

@@ -48,6 +48,8 @@ class Signature:
     inputs: Mapping[str, ValueType] = field(default_factory=dict)
     outputs: Mapping[str, ValueType] = field(default_factory=dict)
     optional: frozenset[str] = frozenset()
+    #: The values a `choice` output can take (roadmap MS3), so a decision on it is checked against them.
+    choices: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

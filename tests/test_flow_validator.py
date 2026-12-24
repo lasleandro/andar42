@@ -228,3 +228,58 @@ def test_parse_definition_malformed_reference_type_refused():
     data = _data("synthetic_review") | {"inputs": {"case_ref": "ref<Case>"}}
     with pytest.raises(DefinitionError):
         parse_definition(yaml.safe_dump(data))
+
+
+def _decision(inputs: dict[str, str], when: list[dict], otherwise: str | None = "done") -> list[tuple[str, str | None]]:
+    """The problems of a flow that decides on its inputs (roadmap MS1)."""
+    check = {"type": "decision", "when": when} | ({"otherwise": otherwise} if otherwise else {})
+    data = {"id": "decide", "version": 1, "title": "Decide", "inputs": inputs, "start": "check",
+            "nodes": {"check": check, "done": {"type": "conclusion", "outcome": "done"}}}
+    return [(p.rule, p.node) for p in rules.validate(FlowDefinition.model_validate(data), Catalog(), set())]
+
+
+@pytest.mark.parametrize("kind, test, fits", [
+    ("number", {"above": 3}, True),
+    ("money", {"below": "1500.00"}, True),
+    ("money", {"above": "lots"}, False),
+    ("date", {"above": "2026-12-01"}, True),
+    ("date", {"below": "next week"}, False),
+    ("text", {"above": 3}, False),  # only numbers, money and dates are ordered
+    ("text", {"in": ["a", "b"]}, True),
+    ("number", {"in": ["a"]}, False),
+    ("ref<case>", {"present": True}, True),  # any value may be asked whether it is there
+], ids=["number above", "money below", "money above a word", "date above", "date below a word", "text above",
+        "text in", "number in texts", "reference present"])
+def test_validate_decision_operator_fits_the_value_type(kind, test, fits):
+    problems = _decision({"value": kind}, [{"ref": "inputs.value", **test, "then": "done"}])
+
+    assert (problems == []) is fits
+    assert all(problem == (rules.INCOMPATIBLE_TYPES, "check") for problem in problems)
+
+
+def test_validate_decision_all_checks_each_test():
+    when = [{"all": [{"ref": "inputs.amount", "above": 10}, {"ref": "inputs.name", "below": 3}], "then": "done"}]
+
+    assert _decision({"amount": "money", "name": "text"}, when) == [(rules.INCOMPATIBLE_TYPES, "check")]
+
+
+def test_validate_present_may_read_a_value_not_set_on_every_path():
+    data = _data("synthetic_review")
+    data["nodes"]["review"]["routes"]["approved"] = "read"
+    data["nodes"]["read"] = {"type": "connector.call", "capability": "mail.read",
+                             "routes": {"ok": "check", "unknown": "check", "denied": "check"}}
+    data["nodes"]["check"] = {"type": "decision", "when": [{"ref": "read.message", "present": True, "then": "cool_off"}],
+                              "otherwise": "done"}
+
+    assert _problems(data) == set()
+    data["nodes"]["check"]["when"][0] = {"ref": "read.message", "equals": "x", "then": "cool_off"}
+    assert (rules.MISSING_REFERENCE, "check") in _problems(data)
+
+
+def test_validate_condition_in_covering_every_choice_needs_no_alternative():
+    data = _data("synthetic_review")
+    data["nodes"]["cool_off"]["next"] = "check"
+    data["nodes"]["check"] = {"type": "decision", "when": [
+        {"ref": "review.decision", "in": ["approved", "rejected"], "then": "done"}]}
+
+    assert (rules.CONDITION_WITHOUT_ALTERNATIVE, "check") not in _problems(data)

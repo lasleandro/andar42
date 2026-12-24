@@ -16,7 +16,8 @@ from .base import Base
 
 #: `declared`: given by a person or an action as a fact. `proposed`: suggested (by the model), waiting for a person.
 #: `confirmed`: a person confirmed or corrected a proposal (Kirya labels facts the same way).
-REVISION_BASES = ("declared", "proposed", "confirmed")
+#: `accepted`: a rule took the proposed values without a person (roadmap MS4).
+REVISION_BASES = ("declared", "proposed", "confirmed", "accepted")
 #: What a revision was derived from.
 DERIVATIONS = ("extraction", "revision", "entry")
 ACTOR_KINDS = ("member", "agent", "external", "system")

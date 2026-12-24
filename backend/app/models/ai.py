@@ -1,4 +1,4 @@
-"""The tenant's model: its credential and every call made with it (roadmap FC5 step 1).
+"""The tenant's models: their credentials and every call made with them (roadmap FC5 step 1, MS5).
 
 The key itself is in the secret store; `ModelCredential` keeps which model it is for and what the last check or call
 showed, which is what the health data reads. `ModelCall` records each call's tokens, per case when there is one.
@@ -7,7 +7,7 @@ showed, which is what the health data reads. `ModelCall` records each call's tok
 from datetime import datetime, timezone
 
 from sqlalchemy import (Boolean, CheckConstraint, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String,
-                        Text, UniqueConstraint)
+                        Text, UniqueConstraint, false, text)
 
 from .base import Base
 
@@ -28,7 +28,9 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 class ModelCredential(Base):
     __tablename__ = "model_credentials"
     __table_args__ = (
-        UniqueConstraint("tenant_id", name="uq_model_credentials_tenant"),
+        UniqueConstraint("tenant_id", "provider", "model", name="uq_model_credentials_model"),
+        Index("uq_model_credentials_default", "tenant_id", unique=True, postgresql_where=text("is_default"),
+              sqlite_where=text("is_default")),
         CheckConstraint(_in("provider", MODEL_PROVIDERS), name="ck_model_credentials_provider"),
         CheckConstraint(_in("state", CREDENTIAL_STATES), name="ck_model_credentials_state"),
     )
@@ -37,6 +39,8 @@ class ModelCredential(Base):
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     provider = Column(String(32), nullable=False, default="gemini")
     model = Column(String(100), nullable=False)
+    #: The model a step uses when its profile is not mapped, or it names none (roadmap MS5): one per tenant.
+    is_default = Column(Boolean, nullable=False, default=False, server_default=false())
     state = Column(String(16), nullable=False, default="unchecked")
     #: The category of the last failure (`connectors/model.py`), kept until a call works again.
     last_error = Column(String(40), nullable=True)
@@ -63,6 +67,11 @@ class ModelCall(Base):
     latency_ms = Column(Integer, nullable=False, default=0)
     case_id = Column(Integer, nullable=True)
     run_id = Column(Integer, nullable=True)
+    #: The step that made the call, and the model profile it names (roadmap MS5); none for a check or a call made
+    #: outside a flow.
+    flow_key = Column(String(63), nullable=True)
+    node = Column(String(63), nullable=True)
+    profile = Column(String(63), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now, index=True)
 
 
@@ -73,18 +82,23 @@ EXTRACTION_OUTCOMES = ("complete", "incomplete", "unreadable", "unavailable")
 
 
 class Extraction(Base):
-    """One extraction of a case's fields from its released material, by the tenant's model."""
+    """One extraction of fields by the tenant's model: from a case's released material, or from one entry's message
+    and attachments before any case exists (`entry.extract`, roadmap MS2)."""
 
     __tablename__ = "extractions"
     __table_args__ = (
         UniqueConstraint("tenant_id", "id", name="uq_extractions_tenant_id"),
         CheckConstraint(_in("outcome", EXTRACTION_OUTCOMES), name="ck_extractions_outcome"),
+        CheckConstraint("case_id IS NOT NULL OR entry_id IS NOT NULL", name="ck_extractions_owner"),
         ForeignKeyConstraint(["tenant_id", "case_id"], ["cases.tenant_id", "cases.id"], name="fk_extractions_case"),
+        ForeignKeyConstraint(["tenant_id", "entry_id"], ["entries.tenant_id", "entries.id"],
+                             name="fk_extractions_entry"),
     )
 
     id = Column(Integer, primary_key=True)
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
-    case_id = Column(Integer, nullable=False, index=True)
+    case_id = Column(Integer, nullable=True, index=True)
+    entry_id = Column(Integer, nullable=True, index=True)
     run_id = Column(Integer, nullable=True)
     outcome = Column(String(16), nullable=False)
     #: The model failure's category, when `unavailable`.

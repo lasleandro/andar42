@@ -16,10 +16,10 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ..config import Settings
-from ..services.oauth_server import OAUTH_SCOPES, Sessions
+from ..services.oauth_server import BUILD_SCOPE, OAUTH_SCOPES, Sessions
 from ..services.rate_limit import check_rate_limit
 from ..services.request_context import resolve_client_address
-from .oauth_provider import Andar42OAuthProvider, mcp_resource
+from .oauth_provider import Andar42OAuthProvider, builder_resource, mcp_resource
 from .token_guard import TokenGuard
 
 REQUESTS_PER_MINUTE = 60
@@ -49,10 +49,13 @@ def build_oauth_routes(settings: Settings, sessions: Sessions) -> list[Route]:
     routes = create_auth_routes(Andar42OAuthProvider(settings, sessions), issuer)
     # Both forms of the address are the same resource: a client that drops the trailing slash looks the metadata up
     # at the bare path (RFC 9728 §3.3).
-    resource = mcp_resource(settings)
-    for address in (resource, resource.rstrip("/")):
-        routes += create_protected_resource_routes(AnyHttpUrl(address), [issuer], scopes_supported=list(OAUTH_SCOPES),
-                                                   resource_name="Andar 42")
+    served = [(mcp_resource(settings), list(OAUTH_SCOPES), "Andar 42")]
+    if builder_resource(settings) is not None:  # the template builder (roadmap BM1): its own scope
+        served.append((builder_resource(settings), [BUILD_SCOPE], "Andar 42 template builder"))
+    for resource, scopes, name in served:
+        for address in (resource, resource.rstrip("/")):
+            routes += create_protected_resource_routes(AnyHttpUrl(address), [issuer], scopes_supported=scopes,
+                                                       resource_name=name)
     return [Route(route.path, methods=sorted(route.methods or []),
                   endpoint=_RateLimited(TokenGuard(route.app, sessions) if route.path == "/token" else route.app))
             for route in routes]

@@ -54,6 +54,16 @@ describe('template part forms (WB3)', () => {
     expect(screen.getAllByRole('option', { name: 'ref<entry>' }).length).toBeGreaterThan(0)  // kernel types to refer to
   })
 
+  it('declares a choice list for classifying messages, each option with what it means (MS3)', () => {
+    const last = held<Ontology>({}, (value, change) => <OntologyForm value={value} palette={PALETTE} onChange={change} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Incluir lista de opções' }))
+    const meaning = screen.getAllByLabelText('O que significa (lido pelo modelo)')[0]
+    fireEvent.change(meaning, { target: { value: 'Uma nota fiscal a pagar' } })
+    fireEvent.blur(meaning)
+    fireEvent.click(screen.getByRole('button', { name: 'Incluir opção' }))
+    expect(last().choices).toEqual({ list: { values: { first: 'Uma nota fiscal a pagar', second: '', value: '' } } })
+  })
+
   it('writes a policy from closed choices: what it guards, the approvals and when', () => {
     const last = held<Policies>({ parameters: { large_amount: { range: 'money', default: '5000.00' } } },
       (value, change) => <PoliciesForm value={value} palette={PALETTE} onChange={change} />)

@@ -10,11 +10,11 @@ type Choice = { href: StartArea; title: MessageKey; description: MessageKey; Ico
 const CHOICES: Choice[] = [
   { href: '/settings', title: 'admin.nav', description: 'home.choose.settings', Icon: Settings, tone: 'bg-mint-soft text-accent' },
   { href: '/office', title: 'panel.office.nav', description: 'home.choose.office', Icon: Building2, tone: 'bg-peach text-warning' },
-  { href: '/platform', title: 'admin.platform.nav', description: 'home.choose.platform', Icon: Server, tone: 'bg-sky text-accent-secondary' },
+  { href: '/platform/office', title: 'admin.platform.office.title', description: 'home.choose.platform', Icon: Server, tone: 'bg-sky text-accent-secondary' },
 ]
 const CARD = 'group relative flex min-h-56 flex-col justify-between gap-6 rounded-panel border border-line bg-surface p-8 shadow-sm transition hover:-translate-y-0.5 hover:border-accent hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0'
 
-/** The start of a person with more than one area: the office's settings, its work, the platform's settings, each one
+/** The start of a person with more than one area: the office's settings, its work, what the platform does in it, each one
  * the person's roles open. With more than one project, the office's card lists them, each opening its own office. */
 export default function ChooserPage({ office, areas }: { office: string; areas: StartArea[] }) {
   const { locale } = useLocale()

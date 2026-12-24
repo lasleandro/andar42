@@ -10,8 +10,9 @@ export function apiFetch(path: string, init: RequestInit = {}): Promise<Response
   return fetch(path, { ...init, headers, credentials: 'include' })
 }
 
-/** The outcome of a write: ok, or the API's error code (`NETWORK` when there was no answer). */
-export type WriteResult<T = null> = { ok: true; data: T } | { ok: false; code: string }
+/** The outcome of a write: ok, or the API's error code (`NETWORK` when there was no answer), with the field at fault
+ * when the API names one. */
+export type WriteResult<T = null> = { ok: true; data: T } | { ok: false; code: string; field?: string }
 
 /** A new idempotency key. A form keeps one until its creation succeeds, so a retry cannot create twice. */
 export function newIdempotencyKey(): string {
@@ -32,9 +33,9 @@ export async function writeJson<T>(path: string, method: string, body?: unknown,
   try {
     const response = await apiFetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
     if (response.status === 204) return { ok: true, data: null as T }
-    const payload = await response.json().catch(() => null) as { data?: T; detail?: { code?: string } } | null
+    const payload = await response.json().catch(() => null) as { data?: T; detail?: { code?: string; field?: string | null } } | null
     if (response.ok) return { ok: true, data: payload?.data as T }
-    return { ok: false, code: payload?.detail?.code ?? 'INTERNAL_ERROR' }
+    return { ok: false, code: payload?.detail?.code ?? 'INTERNAL_ERROR', ...(payload?.detail?.field ? { field: payload.detail.field } : {}) }
   } catch {
     return { ok: false, code: 'NETWORK' }
   }

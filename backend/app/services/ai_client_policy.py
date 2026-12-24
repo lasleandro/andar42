@@ -23,7 +23,11 @@ from sqlalchemy.orm import Session
 from .. import error_codes
 from ..core.access import Principal
 from ..models import OAuthClient, OAuthToken, TenantAiClient, TenantAiClientPolicy
+from ..models.oauth import CLIENT_SCOPE_SETS
 from .audit import record_event
+
+#: The scope sets of an assistant offered to the offices (`oauth_server.SCOPE`, given on the console, roadmap CA1).
+_OFFERED = tuple(scopes for scopes in CLIENT_SCOPE_SETS if "andar42:read" in scopes.split())
 
 
 class AiClientPolicyError(ValueError):
@@ -58,8 +62,9 @@ def is_client_allowed(db: Session, tenant_id: int, client_id: str) -> bool:
 
 
 def platform_clients(db: Session) -> list[OAuthClient]:
-    """The active assistants every office can allow (not an office's own)."""
-    return list(db.scalars(select(OAuthClient).where(OAuthClient.status == "active", OAuthClient.tenant_id.is_(None))
+    """The active assistants offered to the offices, which every office can allow (not an office's own)."""
+    return list(db.scalars(select(OAuthClient).where(OAuthClient.status == "active", OAuthClient.tenant_id.is_(None),
+                                                     OAuthClient.scopes.in_(_OFFERED))
                            .order_by(OAuthClient.client_name)))
 
 

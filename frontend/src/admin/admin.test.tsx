@@ -44,6 +44,15 @@ const TRAIL = [
     actor_avatar: null, details: { capability: 'drive.file_case' }, case_id: 7, client_address: null, created_at: '2026-12-21T11:00:00+00:00' },
 ]
 
+const AUTOMATION = [{ flow: 'intake', node: 'review', title: 'Conferir a leitura do ofício', level: 'always', default: 'always',
+  levels: ['always', 'on_doubt'], by_rule: 4, by_person: 9, corrected: 1 }]
+
+const MODELS = [
+  { id: 1, provider: 'gemini', model: 'gemini-2.5-flash', is_default: true, state: 'failing', last_error: 'authentication_failed', checked_at: null, last_success_at: null },
+  { id: 2, provider: 'gemini', model: 'gemini-2.5-pro', is_default: false, state: 'unchecked', last_error: null, checked_at: null, last_success_at: null }]
+const PROFILES = { profiles: [{ key: 'careful', description: 'Ler ofícios: mais preciso', model: null }], models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+  default: 'gemini-2.5-flash', usage: [{ flow: 'oficio_intake', node: 'read', profile: 'careful', model: 'gemini-2.5-flash', calls: 3, input_tokens: 900, output_tokens: 60 }] }
+
 const CONNECTION = { id: 9, project_id: 5, kind: 'google_workspace', operator_subject: 'andar42@escritorio.test',
   mailboxes: ['controladoria@escritorio.test'], state: 'read_only', paused: false, checked_at: '2026-12-21T12:00:00+00:00',
   last_success_at: null, checks: { 'controladoria@escritorio.test': { 'https://www.googleapis.com/auth/gmail.send': 'denied' } } }
@@ -80,9 +89,11 @@ function stubServer(session: unknown = ADMIN, writes: Record<string, () => Respo
     if (path === '/api/v1/invitations') return json(200, { data: [{ id: 20, email: 'caio@escritorio.test', status: 'pending',
       expires_at: '2027-01-04T12:00:00+00:00', grants: [{ role: 'operator', project_id: 5, carteira_id: 7, function_key: 'controladoria' }] }] })
     if (path === '/api/v1/model-credential') return json(200, { data: { configured: true, provider: 'gemini', model: 'gemini-2.5-flash',
-      state: 'failing', last_error: 'authentication_failed', checked_at: null, last_success_at: null } })
+      state: 'failing', last_error: 'authentication_failed', checked_at: null, last_success_at: null, models: MODELS } })
+    if (path === '/api/v1/projects/5/model-profiles') return json(200, { data: PROFILES })
     if (path === '/api/v1/projects/5/connections') return json(200, { data: CONNECTIONS })
     if (path === '/api/v1/projects/5/mappings') return json(200, { data: MAPPINGS })
+    if (path === '/api/v1/projects/5/automation') return json(200, { data: AUTOMATION })
     if (path === '/api/v1/roles') return json(200, { data: ROLES })
     if (path === '/api/v1/ai-clients') return json(200, { data: { policy: { mode: 'allowlist', egress_acknowledged_at: null },
       assistants: [{ key: 'claude-ai', name: 'Claude', kind: 'platform', allowed: true, people: [], open_url: null }],
@@ -201,6 +212,33 @@ describe('projects', () => {
       ['/api/v1/projects/5/carteiras', { name: 'Cível' }],
     ]))
   })
+
+  it('maps a model profile of the template to one of the office\'s models and shows what each step spent', async () => {
+    const calls = stubServer()
+    renderAdmin('/settings/projects')
+    const section = await screen.findByRole('region', { name: 'Modelos de IA de Ofícios' })
+    expect(within(section).getByText('Ler ofícios: mais preciso')).toBeTruthy()
+    expect(within(section).getByText('oficio_intake.read com gemini-2.5-flash: 3 chamadas, 900 tokens de entrada e 60 de saída')).toBeTruthy()
+    const model = within(section).getByLabelText('Modelo usado') as HTMLSelectElement
+    expect(Array.from(model.options).map(option => option.text)).toEqual(['O padrão do escritório (gemini-2.5-flash)', 'gemini-2.5-flash', 'gemini-2.5-pro'])
+    fireEvent.change(model, { target: { value: 'gemini-2.5-pro' } })
+    await waitFor(() => expect(writes(calls).map(call => [call.path, call.body])).toEqual([
+      ['/api/v1/projects/5/model-profiles', { profile: 'careful', model: 'gemini-2.5-pro' }],
+    ]))
+  })
+
+  it('shows how many tasks a rule decided and saves the level the administrator chooses', async () => {
+    const calls = stubServer(ADMIN, { 'PUT /api/v1/projects/5/automation': () => new Response(JSON.stringify({ data: AUTOMATION }), { status: 200 }) })
+    renderAdmin('/settings/projects')
+    const section = await screen.findByRole('region', { name: 'Automação de Ofícios' })
+    expect(within(section).getByText('Decididas pela regra: 4 · por uma pessoa: 9 · aceitas pela regra e corrigidas depois: 1')).toBeTruthy()
+    const level = within(section).getByLabelText('Uma pessoa confere') as HTMLSelectElement
+    expect(Array.from(level.options).map(option => option.text)).toEqual(['Sempre', 'Só quando houver dúvida'])
+    fireEvent.change(level, { target: { value: 'on_doubt' } })
+    await waitFor(() => expect(writes(calls).map(call => [call.path, call.body])).toEqual([
+      ['/api/v1/projects/5/automation', { flow: 'intake', node: 'review', level: 'on_doubt' }],
+    ]))
+  })
 })
 
 describe('AI model', () => {
@@ -221,6 +259,24 @@ describe('AI model', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Testar a chave' }))
     expect((await screen.findByText('A cota da chave acabou ou o limite de uso foi atingido.'))).toBeTruthy()
+  })
+
+  it('lists the other models registered under the key, tests and removes one, and registers another', async () => {
+    const calls = stubServer()
+    renderAdmin()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Modelo de IA' }))
+    const others = await screen.findByRole('region', { name: 'Outros modelos' })
+    expect(within(others).getByText('gemini-2.5-pro')).toBeTruthy()
+    expect(within(others).queryByText('gemini-2.5-flash')).toBeNull()  // the default is shown above, with the key
+    fireEvent.click(within(others).getByRole('button', { name: 'Testar a chave com gemini-2.5-pro' }))
+    fireEvent.click(within(others).getByRole('button', { name: 'Remover gemini-2.5-pro' }))
+    fireEvent.change(within(others).getByLabelText('Novo modelo'), { target: { value: 'gemini-2.5-flash-lite' } })
+    fireEvent.click(within(others).getByRole('button', { name: 'Cadastrar modelo' }))
+    await waitFor(() => expect(writes(calls).map(call => [call.method, call.path, call.body])).toEqual([
+      ['POST', '/api/v1/model-credential/checks', { model: 'gemini-2.5-pro' }],
+      ['DELETE', '/api/v1/model-credential/models/2', undefined],
+      ['POST', '/api/v1/model-credential/models', { model: 'gemini-2.5-flash-lite' }],
+    ]))
   })
 })
 

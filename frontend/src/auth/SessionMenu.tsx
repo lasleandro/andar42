@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Bot, LogIn, LogOut, Menu, Server } from 'lucide-react'
+import { BarChart3, Bot, LayoutGrid, LogIn, LogOut, Menu, Server } from 'lucide-react'
 import { AvatarHead } from '../avatars/AvatarHead'
 import { Button } from '../components/ui/button'
 import {
@@ -9,14 +9,15 @@ import {
 import LanguageSwitcher from '../LanguageSwitcher'
 import { useLocale, type Locale } from '../localeContext'
 import { message } from '../messages'
+import { followLink } from '../services/router'
 import { signOut, SIGN_IN_URL } from '../services/session'
 import { useToast } from '../ui/ToastContext'
 import ConnectedAppsDialog from './ConnectedAppsDialog'
 import { seesWork } from './roles'
 import { useSession } from './SessionContext'
 
-/** The header's right side. Signed in: one menu with the person (to their avatar), the platform's settings for
- * Kognita's operators, the assistants connected under their name, the language and sign-out.
+/** The header's right side. Signed in: one menu with the person (to their avatar), the offices and the platform's
+ * settings for Kognita's operators (roadmap PH1), the assistants connected under their name, the language and sign-out.
  * Signed out: the language and the way in. Only the language while the session loads. */
 export default function SessionMenu() {
   const { locale, setLocale } = useLocale()
@@ -63,6 +64,9 @@ export default function SessionMenu() {
       </DropdownMenuItem>
       {session.user.platform_operator && <>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href="/offices" onClick={followLink}><LayoutGrid size={16} aria-hidden="true" />{message(locale, 'offices.nav')}</a>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href="/platform"><Server size={16} aria-hidden="true" />{message(locale, 'admin.platform.nav')}</a>
         </DropdownMenuItem>

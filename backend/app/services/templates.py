@@ -189,10 +189,54 @@ def template_settings(reference: TemplateRef) -> dict[str, Any]:
     return _yaml(_required(reference), "template.yaml")
 
 
+@by_reference
+def template_model_profiles(reference: TemplateRef) -> dict[str, str]:
+    """The model profiles the template's steps ask for (roadmap MS5), each with what it is for; none for no template.
+    A draft's section of the wrong shape gives what can be read of it: its problems are told by the check."""
+    template = get(reference)
+    profiles = (_yaml(template, "template.yaml") or {}).get("model_profiles") if template is not None else None
+    if not isinstance(profiles, dict):
+        return {}
+    return {str(key): str(profile.get("description", "")) if isinstance(profile, dict) else ""
+            for key, profile in profiles.items()}
+
+
 def template_flows(reference: TemplateRef) -> dict[str, str]:
     """The template's flow definitions, as YAML text, by file name."""
     return {name[len("flows/"):-len(".yaml")]: body for name, body in sorted(_required(reference).files.items())
             if name.startswith("flows/")}
+
+
+#: Where a template holds the library flows its subflows call (roadmap MS6): `libraries/<library>/<version>/<flow>.yaml`,
+#: copied from the library's published version when the draft's flow is saved, and frozen with the template.
+LIBRARIES = "libraries/"
+
+
+def library_path(library: str, version: int | str, flow: str) -> str:
+    return f"{LIBRARIES}{library}/{version}/{flow}.yaml"
+
+
+def template_kind(reference: TemplateRef) -> str:
+    """`project`, a template a tenant installs, or `library`, flows other templates copy (roadmap MS6)."""
+    template = get(reference)
+    settings = _yaml(template, "template.yaml") if template is not None else None
+    return str((settings or {}).get("kind") or "project") if isinstance(settings, dict) else "project"
+
+
+@by_reference
+def library_flows(reference: TemplateRef) -> dict[tuple[str, int], Any]:
+    """The library flows copied into the template, by the id its subflows call them under (`<library>/<flow>`) and
+    the library's version; none for no template."""
+    from ..flows.definition import parse_definition
+
+    template = get(reference)
+    found = {}
+    for name, text in sorted(template.files.items()) if template is not None else []:
+        if name.startswith(LIBRARIES):
+            library, version, _ = name[len(LIBRARIES):].split("/")
+            definition = parse_definition(text)
+            found[(f"{library}/{definition.id}", int(version))] = definition
+    return found
 
 
 @by_reference

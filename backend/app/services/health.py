@@ -70,7 +70,7 @@ def _connections(db: Session, project_id: int, now: datetime) -> list[dict[str, 
 
 
 def _model(db: Session) -> dict[str, Any]:
-    credential = db.scalars(select(ModelCredential).order_by(ModelCredential.id.desc()).limit(1)).first()
+    credential = db.scalars(select(ModelCredential).where(ModelCredential.is_default)).first()  # the key's default model
     if credential is None:
         return {"state": "missing", "causes": ["model_missing"], "acts": "tenant_admin"}
     causes = [] if credential.state == "ok" else [f"model_{credential.state}"]

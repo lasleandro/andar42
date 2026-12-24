@@ -9,10 +9,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from ..ontology.policies import On
-from .catalog import Catalog, Signature
+from .automation import PARAM, reads as automation_reads
+from .catalog import MODEL_SYSTEM, Catalog, Signature
 from .definition import (
+    Automation,
     Conclusion,
     ConnectorCall,
     Decision,
@@ -36,6 +40,8 @@ EFFECT_WITHOUT_APPROVAL = "effect_without_approval"
 MISSING_CONNECTION = "missing_connection"
 UNKNOWN_TYPE = "unknown_type"
 POLICY_UNMET = "policy_unmet"
+#: A rule that would approve a protected effect with no person and no condition (roadmap MS4, decision D-2).
+UNSAFE_AUTOMATION = "unsafe_automation"
 
 #: The decision of an approval task that authorizes a protected effect.
 APPROVED = "approved"
@@ -78,9 +84,9 @@ def reads(node) -> list[str]:
     """The references a node reads."""
     match node:
         case HumanTask():
-            return list(node.bind)
+            return list(node.bind) + (automation_reads(node.automation) if node.automation else [])
         case Decision():
-            return [condition.ref for condition in node.when]
+            return [test.ref for condition in node.when for test in condition.tests]
         case ConnectorCall() | Subflow() | NativeStep():
             return list(node.inputs.values())
         case WaitTimer() if node.until is not None:
@@ -123,6 +129,7 @@ class _Check:
         self._loops()
         self._owners()
         self._effects()
+        self._automations()
         self._policies()
         return self.problems
 
@@ -160,6 +167,9 @@ class _Check:
                     self._problem(MISSING_CONNECTION, name, f"the tenant has no {connection} connection")
                 case ConnectorCall():
                     self._parameters(name, node)
+                    if node.model is not None and not self._is_model_step(node):
+                        self._problem(MISSING_REFERENCE, name, f"model names a profile, but {node.capability} is "
+                                      "not a model step")
                 case NativeStep() if node.function not in self.catalog.functions:
                     self._problem(MISSING_REFERENCE, name, f"function {node.function} does not exist")
                 case Subflow():
@@ -195,9 +205,9 @@ class _Check:
                 self._problem(UNKNOWN_TYPE, node, f"{where} refers to {ref_type(kind)!r}, which is not a type")
 
     def _subflow(self, name: str, node: Subflow) -> None:
-        child = self.catalog.flow(node.flow, node.version)
+        child = self.catalog.flow(node.called, node.version)
         if child is None:
-            self._problem(MISSING_REFERENCE, name, f"flow {node.flow} version {node.version} is not published")
+            self._problem(MISSING_REFERENCE, name, f"flow {node.called} version {node.version} is not published")
             return
         outcomes = {step.outcome for step in child.nodes.values() if isinstance(step, Conclusion)}
         for outcome in sorted(outcomes - set(node.routes)):
@@ -217,8 +227,9 @@ class _Check:
             case Subflow():
                 return {f"{name}.outcome": Value("choice", frozenset(node.routes))}
             case ConnectorCall() if label == "ok" and self._signature(node) is not None:
-                outputs = self._signature(node).outputs
-                return {f"{name}.{key}": Value(kind) for key, kind in outputs.items()}
+                signature = self._signature(node)
+                return {f"{name}.{key}": Value(kind, frozenset(signature.choices.get(key, ())))
+                        for key, kind in signature.outputs.items()}
             case NativeStep() if node.function in self.catalog.functions:
                 outputs = self.catalog.functions[node.function].outputs
                 return {f"{name}.{key}": Value(kind) for key, kind in outputs.items()}
@@ -257,7 +268,7 @@ class _Check:
             for ref in reads(node):
                 if ref not in known:
                     self._problem(MISSING_REFERENCE, name, f"{ref} names no input or node output")
-                elif ref not in available[name]:
+                elif ref not in available[name] and not _only_asks_presence(node, ref):
                     self._problem(MISSING_REFERENCE, name, f"{ref} is not set on every path to here")
             self._types(name, node, available[name])
 
@@ -267,18 +278,21 @@ class _Check:
                 return dict(self._signature(node).inputs)
             case NativeStep() if node.function in self.catalog.functions:
                 return dict(self.catalog.functions[node.function].inputs)
-            case Subflow() if self.catalog.flow(node.flow, node.version) is not None:
-                return dict(self.catalog.flow(node.flow, node.version).inputs)
+            case Subflow() if self.catalog.flow(node.called, node.version) is not None:
+                return dict(self.catalog.flow(node.called, node.version).inputs)
         return None
 
     def _types(self, name: str, node, available: dict[str, Value]) -> None:
         if isinstance(node, WaitTimer) and node.until in available and available[node.until].type != "date":
             self._problem(INCOMPATIBLE_TYPES, name, f"until takes a date, {node.until} is {available[node.until].type}")
+        if isinstance(node, HumanTask) and node.automation:
+            self._rule_types(name, node.automation, available)
         if isinstance(node, Decision):
-            for condition in node.when:
-                value = available.get(condition.ref)
-                if value is not None and not _comparable(value, condition.equals):
-                    self._problem(INCOMPATIBLE_TYPES, name, f"{condition.ref} is never {condition.equals!r}")
+            for test in (test for condition in node.when for test in condition.tests):
+                value = available.get(test.ref)
+                if value is not None and not _fits(value, test):
+                    self._problem(INCOMPATIBLE_TYPES, name,
+                                  f"{test.ref} cannot be compared with {test.operator} {test.operand!r}")
             return
         expected = self._expected_inputs(node)
         if expected is None:
@@ -312,14 +326,22 @@ class _Check:
 
     def _exhaustive(self, node: Decision) -> bool:
         """True when the conditions name every possible value of one choice or flag."""
+        if any(condition.operator not in ("equals", "in") for condition in node.when):
+            return False
         refs = {condition.ref for condition in node.when}
         if len(refs) != 1:
             return False
         possible = self._possible_values(refs.pop())
-        return possible is not None and possible <= {condition.equals for condition in node.when}
+        named = {value for condition in node.when
+                 for value in (condition.in_ if condition.operator == "in" else [condition.equals])}
+        return possible is not None and possible <= named
 
     def _possible_values(self, ref: str) -> set | None:
+        """Every value `ref` can take, when it is always set: a capability's choice is left out, since it may be empty
+        (a classification's doubt, a field not found; roadmap MS3)."""
         for name, node in self.nodes.items():
+            if isinstance(node, ConnectorCall):
+                continue
             for label, _ in edges(node):
                 value = self._produced(name, node, label).get(ref)
                 if value is not None and value.type == "choice":
@@ -372,6 +394,46 @@ class _Check:
             self._problem(EFFECT_WITHOUT_APPROVAL, name, f"{ref} is sent but not bound by {node.approval}")
 
 
+    # ── Automation (roadmap MS4) ────────────────────────────────────────────
+
+    def _rule_types(self, name: str, automation: Automation, available: dict[str, Value]) -> None:
+        """Each condition of a task's rule fits its value; a `param.<name>` operand names a declared parameter."""
+        declared = self.catalog.policies.parameters
+        for test in automation.when:
+            value = available.get(test.ref)
+            operand = test.operand
+            if isinstance(operand, str) and operand.startswith(PARAM):
+                parameter = declared.get(operand[len(PARAM):])
+                if parameter is None:
+                    self._problem(MISSING_REFERENCE, name, f"{operand} is not a parameter of the policies")
+                elif value is not None and not _parameter_fits(value.type, parameter.range):
+                    self._problem(INCOMPATIBLE_TYPES, name, f"{test.ref} cannot be compared with {operand}")
+            elif value is not None and not _fits(value, test):
+                self._problem(INCOMPATIBLE_TYPES, name, f"{test.ref} cannot be compared with {test.operator} {operand!r}")
+
+    def _automations(self) -> None:
+        approvals = {node.approval for node in self.nodes.values() if isinstance(node, ConnectorCall)
+                     and node.approval and node.capability in self.catalog.capabilities
+                     and self.catalog.capabilities[node.capability].protected}
+        for name, node in self.nodes.items():
+            if not isinstance(node, HumanTask) or node.automation is None:
+                continue
+            after = self.nodes.get(node.automation.after) if node.automation.after else None
+            if node.automation.after and not self._is_model_step(after):
+                self._problem(MISSING_REFERENCE, name, f"after names {node.automation.after}, which is not a model step")
+            if name in approvals and "never" in node.automation.allowed:
+                self._problem(UNSAFE_AUTOMATION, name, "a rule never takes the refusal of an approval for a person")
+            if name in approvals and not node.automation.when:
+                self._problem(UNSAFE_AUTOMATION, name, "a rule approves an effect only under a condition (when)")
+
+    def _is_model_step(self, node) -> bool:
+        """A call of a capability that reads with the model and says how it went (`outcome`)."""
+        if not isinstance(node, ConnectorCall) or node.capability not in self.catalog.capabilities:
+            return False
+        signature = self._signature(node)
+        touches_model = any(touch.system == MODEL_SYSTEM for touch in self.catalog.capabilities[node.capability].touches)
+        return touches_model and signature is not None and "outcome" in signature.outputs
+
     # ── Declared policies (roadmap ON4) ─────────────────────────────────────
 
     def _policies(self) -> None:
@@ -419,6 +481,70 @@ def guards(on: On, node: ConnectorCall) -> bool:
     """Whether a policy's `on` names this call: its capability, and the type and target state it acts on."""
     return (on.action == node.capability and (on.type is None or node.params.get("type") == on.type)
             and (on.to_state is None or node.params.get("state") == on.to_state))
+
+
+def _only_asks_presence(node, ref: str) -> bool:
+    """A decision (or a task's rule) that only asks whether `ref` is present may read it where it is not set on every
+    path."""
+    if isinstance(node, Decision):
+        tests = [test for condition in node.when for test in condition.tests]
+    elif isinstance(node, HumanTask) and node.automation:
+        tests = list(node.automation.when)
+    else:
+        return False
+    read = [test for test in tests if test.ref == ref]
+    return bool(read) and all(test.operator == "present" for test in read)
+
+
+def _parameter_fits(kind: str, parameter_range: str) -> bool:
+    """Whether a value of `kind` may be compared with a parameter of `parameter_range` (money with money or a
+    number, a number with a number, a text with a text)."""
+    if kind in ("money", "number"):
+        return parameter_range in ("money", "number")
+    return kind == parameter_range
+
+
+#: The value types `above` and `below` order.
+ORDERED = ("number", "money", "date")
+
+
+def _fits(value: Value, test) -> bool:
+    """Whether a decision's test may compare the value with its operand (roadmap MS1)."""
+    match test.operator:
+        case "present":
+            return True
+        case "equals":
+            return _comparable(value, test.equals)
+        case "in":
+            return all(_comparable(value, literal) for literal in test.in_)
+    return value.type in ORDERED and _orderable(value.type, test.operand)
+
+
+def _orderable(kind: str, literal) -> bool:
+    """Whether `above` or `below` may order a value of `kind` against the literal: a number for a number, a number or
+    a decimal string for money, an ISO date (YYYY-MM-DD) for a date."""
+    if isinstance(literal, bool):
+        return False
+    if kind == "date":
+        return isinstance(literal, str) and _is_date(literal)
+    if isinstance(literal, (int, float)):
+        return True
+    return kind == "money" and isinstance(literal, str) and _is_decimal(literal)
+
+
+def _is_date(text: str) -> bool:
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return len(text) == 10
+
+
+def _is_decimal(text: str) -> bool:
+    try:
+        return Decimal(text).is_finite()
+    except InvalidOperation:
+        return False
 
 
 def _comparable(value: Value, literal) -> bool:

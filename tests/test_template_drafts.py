@@ -38,6 +38,18 @@ def test_template_draft_check_founder_flows_in_under_300_ms():
     assert found["problems"] == [] and len(found["reach"]["oficio_intake"]) == 40
 
 
+def test_template_draft_check_intake_flow_named_before_it_exists_is_a_plan_problem_not_an_error():
+    """As an assistant writes `template.yaml` before its flows (roadmap BM): the words are read once the plan parses."""
+    version = _version("contas_a_pagar")
+    files = dict(version.bundle["files"])
+    del files["flows/invoice_intake.yaml"]
+    version.bundle = {"files": files}
+
+    found = template_drafts.check(version)["problems"]
+
+    assert ("plan", "plan.yaml") in {(p["rule"], p["file"]) for p in found}
+
+
 def test_template_draft_check_reach_lists_values_set_on_every_path_with_their_types():
     reach = template_drafts.check(_version("contas_a_pagar"))["reach"]["invoice_intake"]
 

@@ -82,18 +82,17 @@ export default function OfficeMenu({ currentName, roles, operator = false }: { c
   </DropdownMenu>
 }
 
-/** The person's other offices, each a button that switches to it: shown where the current office has nothing. */
+/** Where the current office has nothing for the person: a way to their other offices, on the offices page (roadmap
+ * PH4, D-PH8). Nothing when they have no other. */
 export function OtherOffices() {
   const { locale } = useLocale()
   const others = useTenants().filter(tenant => !tenant.current)
-  const { switching, switchTo } = useTenantSwitch()
 
   if (others.length === 0) return null
   return <div className="mt-4 flex flex-wrap items-center gap-2">
     <span>{message(locale, 'auth.tenant.others')}</span>
-    {others.map(tenant => <Button key={tenant.id} type="button" disabled={switching}
-      onClick={() => void switchTo(tenant.id)}>
-      <Building2 size={15} aria-hidden="true" />{message(locale, 'auth.tenant.goTo', { office: tenant.display_name })}
-    </Button>)}
+    <Button asChild variant="outline">
+      <a href="/offices" onClick={followLink}><LayoutGrid size={15} aria-hidden="true" />{message(locale, 'offices.seeAll')}</a>
+    </Button>
   </div>
 }

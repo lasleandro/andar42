@@ -54,9 +54,15 @@ export const revokeInvitation = (invitationId: number) => writeJson(`/api/v1/inv
 export const createCarteira = (projectId: number, name: string, key: string) =>
   writeJson<Carteira>(`/api/v1/projects/${projectId}/carteiras`, 'POST', { name }, key)
 
+/** A model registered under the office's key (roadmap MS5); one of them is the default. */
+export type RegisteredModel = {
+  id: number; provider: string; model: string; is_default: boolean; state: 'unchecked' | 'ok' | 'failing'
+  last_error: string | null; checked_at: string | null; last_success_at: string | null
+}
 export type ModelCredential = {
   configured: boolean; provider: string; model: string; state?: 'unchecked' | 'ok' | 'failing'
   last_error?: string | null; checked_at?: string | null; last_success_at?: string | null
+  models?: RegisteredModel[]
 }
 
 export async function getModelCredential(): Promise<ModelCredential> {
@@ -66,8 +72,26 @@ export async function getModelCredential(): Promise<ModelCredential> {
 }
 export const setModelKey = (apiKey: string, model: string) =>
   writeJson<ModelCredential>('/api/v1/model-credential', 'PUT', { api_key: apiKey, model })
-export const checkModelKey = () => writeJson<ModelCredential & { outcome: string }>('/api/v1/model-credential/checks', 'POST')
+/** Test the key with a model: the default one when none is named. */
+export const checkModelKey = (model?: string) =>
+  writeJson<ModelCredential & { outcome: string }>('/api/v1/model-credential/checks', 'POST', model ? { model } : undefined)
 export const removeModelKey = () => writeJson('/api/v1/model-credential', 'DELETE')
+export const addModel = (model: string) => writeJson<ModelCredential>('/api/v1/model-credential/models', 'POST', { model })
+export const removeModel = (id: number) => writeJson(`/api/v1/model-credential/models/${id}`, 'DELETE')
+
+/** A model profile of a project's template (roadmap MS5): what it is for, and the office's model it uses (null: the
+ * default model). */
+export type ModelProfile = { key: string; description: string; model: string | null }
+/** What a step spent with the model in the last days. */
+export type ModelUsage = { flow: string; node: string; profile: string | null; model: string; calls: number; input_tokens: number; output_tokens: number }
+export type ModelProfiles = { profiles: ModelProfile[]; models: string[]; default: string | null; usage: ModelUsage[] }
+export async function getModelProfiles(projectId: number): Promise<ModelProfiles> {
+  const response = await apiFetch(`/api/v1/projects/${projectId}/model-profiles`)
+  if (!response.ok) throw new Error(`GET model profiles answered ${response.status}`)
+  return (await response.json() as { data: ModelProfiles }).data
+}
+export const setModelProfile = (projectId: number, profile: string, model: string | null) =>
+  writeJson<ModelProfiles>(`/api/v1/projects/${projectId}/model-profiles`, 'PUT', { profile, model })
 
 /** A desk of a project: its key (fixed), the name the office gave it, and the template's. */
 export type Desk = { key: string; title: string; template_title: string; agent: (Profile & { name: string }) | null }
@@ -85,6 +109,16 @@ export const getLabels = (projectId: number, locale: string) => readList<LabelEn
 /** Rename some words in one language; `null` goes back to the template's. */
 export const setLabels = (projectId: number, locale: string, labels: Record<string, string | null>) =>
   writeJson<LabelEntry[]>(`/api/v1/projects/${projectId}/labels`, 'PUT', { locale, labels })
+
+/** A task a rule may decide (roadmap MS4): the level it runs at, the levels its template allows, and what happened at
+ * it (decided by the rule, by a person, and what the rule accepted that a person later corrected). */
+export type AutomationStep = {
+  flow: string; node: string; title: string; role: string; level: string; default: string; levels: string[]
+  decision: string; doubt_decision: string | null; by_rule: number; by_person: number; corrected: number
+}
+export const getAutomation = (projectId: number) => readList<AutomationStep>(`/api/v1/projects/${projectId}/automation`)
+export const setAutomation = (projectId: number, flow: string, node: string, level: string) =>
+  writeJson<AutomationStep[]>(`/api/v1/projects/${projectId}/automation`, 'PUT', { flow, node, level })
 
 /** One event of the office's trail, as `GET /api/v1/audit/events` gives it (FC6b step 5). */
 export type TrailEvent = {

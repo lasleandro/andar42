@@ -15,6 +15,7 @@ import AvatarPage from './avatars/AvatarPage'
 import CreditsPage from './avatars/CreditsPage'
 import CasePage from './panel/CasePage'
 import PlatformPage from './platform/PlatformPage'
+import OfficePlatformPage from './platform/OfficePlatformPage'
 import HealthPage from './panel/HealthPage'
 import EventsPage from './panel/EventsPage'
 import OfficePage from './panel/OfficePage'
@@ -73,14 +74,17 @@ function Page() {
     return <AppShell title={message(locale, 'avatar.credits.title')}><CreditsPage /></AppShell>
   }
   if (path === '/offices') {
-    return <AppShell title={message(locale, 'offices.title')}><OfficesPage /></AppShell>
+    return <AppShell title={message(locale, 'offices.title')} scope="platform"><OfficesPage /></AppShell>
+  }
+  if (path === '/platform/office') {
+    return <AppShell title={message(locale, 'admin.platform.office.title')}><OfficePlatformPage /></AppShell>
   }
   if (path === '/platform') {
-    return <AppShell title={message(locale, 'admin.platform.title')}><PlatformPage /></AppShell>
+    return <AppShell title={message(locale, 'admin.platform.title')} scope="platform"><PlatformPage /></AppShell>
   }
   const draft = path.match(/^\/platform\/templates\/([a-z][a-z0-9_]*)\/(\d+)$/)
   if (draft) {
-    return <AppShell title={message(locale, 'admin.builder.title')}><Suspense fallback={null}>
+    return <AppShell title={message(locale, 'admin.builder.title')} scope="platform"><Suspense fallback={null}>
       <TemplateEditorPage key={path} templateKey={draft[1]} version={draft[2]} /></Suspense></AppShell>
   }
   if (path === '/oauth/consent') {

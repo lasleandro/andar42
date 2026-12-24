@@ -34,7 +34,7 @@ from ..models.messages import MAX_BODY
 from . import platform_console
 from .audit import record_event
 from .template_store import TemplateRefused
-from .templates import Template, from_files, get, register, template_flows
+from .templates import Template, from_files, get, register, template_flows, template_kind
 
 ACTIVE = "active"
 AWAITING = "awaiting_connection"
@@ -74,13 +74,16 @@ def published(db: Session, tenant: Tenant, key: str, version: str) -> Template:
     if found is None:
         found = from_files(dict(row.bundle["files"]))
         register(found)
+    if template_kind(found) == "library":  # copied into templates, never installed on its own (roadmap MS6)
+        raise TemplateRefused("not_found")
     return found
 
 
 def _renumbered(definition: FlowDefinition, numbers: dict[str, int]) -> FlowDefinition:
     """The definition as the project's next version of it, its subflows pointing at the versions published with it."""
     nodes = {name: node.model_copy(update={"version": numbers[node.flow]})
-             if isinstance(node, Subflow) and node.flow in numbers else node for name, node in definition.nodes.items()}
+             if isinstance(node, Subflow) and node.library is None and node.flow in numbers else node
+             for name, node in definition.nodes.items()}
     return definition.model_copy(update={"version": numbers[definition.id], "nodes": nodes})
 
 

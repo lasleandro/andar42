@@ -7,7 +7,8 @@ position (`flows/compiler.py`).
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint
+from sqlalchemy import (JSON, Boolean, CheckConstraint, Column, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String,
+                        UniqueConstraint, false)
 
 from .base import Base
 
@@ -142,6 +143,7 @@ class FlowTask(Base):
         UniqueConstraint("run_id", "node", "visit", name="uq_flow_tasks_visit"),
         CheckConstraint(_in("status", TASK_STATUSES), name="ck_flow_tasks_status"),
         CheckConstraint("(status = 'decided') = (decision IS NOT NULL)", name="ck_flow_tasks_decision"),
+        CheckConstraint("NOT decided_by_rule OR decided_by IS NULL", name="ck_flow_tasks_rule_has_no_person"),
         _run_reference("flow_tasks"),
         Index("ix_flow_tasks_open", "tenant_id", "status", "due_at"),
         CheckConstraint(_in("assignment_reason", ASSIGNMENT_REASONS), name="ck_flow_tasks_assignment_reason"),
@@ -169,6 +171,8 @@ class FlowTask(Base):
     status = Column(String(20), nullable=False, default="open")
     decision = Column(String(63), nullable=True)
     decided_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    #: The task's automation decided it, not a person (roadmap MS4).
+    decided_by_rule = Column(Boolean, nullable=False, default=False, server_default=false())
     decided_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
     #: The person the task is assigned to, beside its function (`role`); NULL while it waits in the department's queue.

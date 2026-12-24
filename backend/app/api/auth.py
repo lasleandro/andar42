@@ -48,9 +48,10 @@ def _limit(request: Request, buckets: dict, max_requests: int) -> None:
     check_rate_limit(buckets, address, max_requests=max_requests, window_seconds=60)
 
 
-#: The one page sign-in may return to other than the home page: an assistant's consent request (roadmap MR5). A fixed
-#: shape, so the parameter cannot send the browser anywhere else.
-RETURN_TO = re.compile(r"^/oauth/consent\?request_id=[0-9a-f]{32}$")
+#: The pages sign-in may return to other than the home page: an assistant's consent request (roadmap MR5), and the
+#: console's step that changes an assistant's return addresses after signing in again (roadmap CA2). Fixed shapes, so
+#: the parameter cannot send the browser anywhere else.
+RETURN_TO = re.compile(r"^(/oauth/consent\?request_id=[0-9a-f]{32}|/platform\?tab=assistants&redirects=[A-Za-z0-9._:-]{3,255})$")
 
 
 def _back_to_app(reason: str | None = None, return_to: str | None = None, offices: bool = False) -> RedirectResponse:
@@ -63,9 +64,9 @@ def _back_to_app(reason: str | None = None, return_to: str | None = None, office
 
 
 @router.get("/google/start", dependencies=[Depends(public)])
-def google_start(request: Request, return_to: str | None = Query(None, max_length=64)) -> RedirectResponse:
-    """Send the browser to Google with fresh flow material sealed into a short-lived cookie. `return_to`: an
-    assistant's consent page to come back to (`RETURN_TO`); anything else returns to the home page."""
+def google_start(request: Request, return_to: str | None = Query(None, max_length=320)) -> RedirectResponse:
+    """Send the browser to Google with fresh flow material sealed into a short-lived cookie. `return_to`: a page to
+    come back to (`RETURN_TO`); anything else returns to the home page."""
     _limit(request, _SIGNIN_BUCKETS, SIGNIN_REQUESTS_PER_MINUTE)
     if not google_signin.configured():
         return _back_to_app("unavailable")
@@ -103,7 +104,8 @@ def google_callback(request: Request, code: str | None = None, state: str | None
         return _without_flow(_back_to_app(refusal.reason))
     offices = lands_on_selection(db, signed_in.user_id)
     response = _without_flow(_back_to_app(return_to=flow.get("return_to"), offices=offices))
-    sessions.set_session_cookies(response, signed_in.user_id, signed_in.tenant_id, signed_in.session_version)
+    sessions.set_session_cookies(response, signed_in.user_id, signed_in.tenant_id, signed_in.session_version,
+                                 sessions.now_timestamp())
     return response
 
 
@@ -140,12 +142,14 @@ def local_sign_in(body: LocalSignIn, request: Request, response: Response, db: S
         raise api_error(status.HTTP_401_UNAUTHORIZED, error_codes.INVALID_CREDENTIALS, "Wrong e-mail or password.")
     signed_in = platform_admin.sign_in(db)
     db.commit()
-    sessions.set_session_cookies(response, signed_in.user_id, signed_in.tenant_id, signed_in.session_version)
+    sessions.set_session_cookies(response, signed_in.user_id, signed_in.tenant_id, signed_in.session_version,
+                                 sessions.now_timestamp())
 
 
 @router.post("/refresh", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(public)])
 def refresh(request: Request, response: Response, db: Session = Depends(get_db)) -> None:
-    """New tokens from the refresh cookie, while the session and the membership are still valid."""
+    """New tokens from the refresh cookie, while the session and the membership are still valid. The sign-in's time
+    is the session's, not the refresh's."""
     _limit(request, _REFRESH_BUCKETS, REFRESH_REQUESTS_PER_MINUTE)
     require_csrf_header(request)
     token = request.cookies.get(sessions.REFRESH_COOKIE)
@@ -153,7 +157,8 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
     principal = claims and load_principal(db, int(claims["sub"]), claims["tid"], claims["session_version"])
     if not principal:
         raise api_error(status.HTTP_401_UNAUTHORIZED, error_codes.AUTH_REQUIRED, "Sign in to continue.")
-    sessions.set_session_cookies(response, principal.user_id, principal.tenant_id, principal.session_version)
+    sessions.set_session_cookies(response, principal.user_id, principal.tenant_id, principal.session_version,
+                                 sessions.signed_in_at(claims))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -209,5 +214,6 @@ def switch_tenant(body: TenantSwitch, request: Request, response: Response, prin
                  resource_type="session", resource_id=target.user_id)
     db.commit()
     target.bind(db)
-    sessions.set_session_cookies(response, target.user_id, target.tenant_id, target.session_version)
+    sessions.set_session_cookies(response, target.user_id, target.tenant_id, target.session_version,
+                                 principal.signed_in_at)
     return _session_body(db, target)

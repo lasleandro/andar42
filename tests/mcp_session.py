@@ -17,15 +17,18 @@ from backend.app import main
 from backend.app.api import guards
 from backend.app.config import Settings
 from backend.app.core.database import get_db
-from backend.app.mcp_adapter import oauth_routes, pipeline
+from backend.app.mcp_adapter import builder_pipeline, oauth_routes, pipeline
 
 BASE = "http://localhost"
 REDIRECT = "http://127.0.0.1:8765/callback"
+#: The template builder's scope and address (roadmap BM1).
+BUILD = ("andar42:build", f"{BASE}/mcp-build/")
 
 
 @contextmanager
-def mcp_app(pg_engine):
-    """A test client of the app with the MCP server on, every rate bucket empty."""
+def mcp_app(pg_engine, builder: bool = False):
+    """A test client of the app with the MCP server on, every rate bucket empty; with the template builder too when
+    `builder` (roadmap BM1), answering the assistants given `andar42:build` (roadmap CA1)."""
     factory = sessionmaker(bind=pg_engine)
 
     def test_db():
@@ -33,10 +36,12 @@ def mcp_app(pg_engine):
             yield db
 
     app = main.create_app(Settings(_env_file=None, pg_local_user="u", pg_local_password="p", mcp_enabled=True,
-                                   public_base_url=BASE, frontend_url=BASE, frontend_dist="/nonexistent-andar42-bundle"),
+                                   public_base_url=BASE, frontend_url=BASE, frontend_dist="/nonexistent-andar42-bundle",
+                                   mcp_builder_enabled=builder),
                           sessions=factory)
     app.dependency_overrides[get_db] = test_db
-    for buckets in (guards._ADMIN_WRITE_BUCKETS, guards._MEMBER_WRITE_BUCKETS, oauth_routes._BUCKETS, pipeline._BUCKETS):
+    for buckets in (guards._ADMIN_WRITE_BUCKETS, guards._MEMBER_WRITE_BUCKETS, oauth_routes._BUCKETS, pipeline._BUCKETS,
+                    builder_pipeline._BUCKETS):
         buckets.clear()
     with TestClient(app, base_url=BASE) as client:
         yield client
@@ -50,15 +55,22 @@ def allow(client: TestClient, admin: dict, client_id: str) -> None:
     assert allowed.status_code == 200, allowed.text
 
 
-def consent(client: TestClient, client_id: str, headers: dict, redirect: str = REDIRECT) -> tuple[str, str]:
-    """Authorize and approve: the code and the PKCE verifier that goes with it."""
+def request(client: TestClient, client_id: str, redirect: str = REDIRECT,
+            target: tuple[str, str] = ("andar42:read", f"{BASE}/mcp/")) -> tuple[str, str]:
+    """An assistant's authorization request for `target` (scope, resource): its id and the PKCE verifier."""
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     sent = client.get("/authorize", follow_redirects=False, params={
         "response_type": "code", "client_id": client_id, "redirect_uri": redirect, "code_challenge": challenge,
-        "code_challenge_method": "S256", "state": "s1", "scope": "andar42:read", "resource": f"{BASE}/mcp/"})
+        "code_challenge_method": "S256", "state": "s1", "scope": target[0], "resource": target[1]})
     assert sent.status_code == 302, sent.text
-    request_id = parse_qs(urlsplit(sent.headers["location"]).query)["request_id"][0]
+    return parse_qs(urlsplit(sent.headers["location"]).query)["request_id"][0], verifier
+
+
+def consent(client: TestClient, client_id: str, headers: dict, redirect: str = REDIRECT,
+            target: tuple[str, str] = ("andar42:read", f"{BASE}/mcp/")) -> tuple[str, str]:
+    """Authorize and approve: the code and the PKCE verifier that goes with it."""
+    request_id, verifier = request(client, client_id, redirect, target)
     decided = client.post(f"/api/v1/oauth/requests/{request_id}/decision", json={"approve": True}, headers=headers)
     assert decided.status_code == 200, decided.text
     back = parse_qs(urlsplit(decided.json()["data"]["redirect_to"]).query)
@@ -66,17 +78,18 @@ def consent(client: TestClient, client_id: str, headers: dict, redirect: str = R
     return back["code"][0], verifier
 
 
-def connect(client: TestClient, client_id: str, headers: dict, redirect: str = REDIRECT) -> str:
+def connect(client: TestClient, client_id: str, headers: dict, redirect: str = REDIRECT,
+            target: tuple[str, str] = ("andar42:read", f"{BASE}/mcp/")) -> str:
     """The assistant's sign-in: authorize, the person approves, the code is traded for an access token."""
-    code, verifier = consent(client, client_id, headers, redirect)
+    code, verifier = consent(client, client_id, headers, redirect, target)
     token = client.post("/token", data={"grant_type": "authorization_code", "code": code, "redirect_uri": redirect,
                                          "client_id": client_id, "code_verifier": verifier})
     assert token.status_code == 200, token.text
     return token.json()["access_token"]
 
 
-def rpc(client: TestClient, token: str, method: str, params: dict | None = None):
-    return client.post("/mcp/", headers={"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"},
+def rpc(client: TestClient, token: str, method: str, params: dict | None = None, path: str = "/mcp/"):
+    return client.post(path, headers={"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"},
                        json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
 
 

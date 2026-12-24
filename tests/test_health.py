@@ -51,7 +51,10 @@ def test_health_shows_each_injected_failure_with_its_cause_and_who_acts(office, 
         db.add_all([
             WorkspaceNotification(tenant_id=office.tenant, channel_id=channel.id, payload={},
                                   received_at=NOW - timedelta(hours=1)),
-            ModelCredential(tenant_id=office.tenant, model="gemini-test", state="failing", last_error="invalid_key"),
+            ModelCredential(tenant_id=office.tenant, model="gemini-test", is_default=True, state="failing",
+                            last_error="invalid_key"),
+            # a model registered later for a profile (roadmap MS5): health reads the default, not the newest
+            ModelCredential(tenant_id=office.tenant, model="gemini-other", state="ok"),
             Alert(tenant_id=office.tenant, case_id=case_id, kind="urgent", subject_key="at_limit", due_at=NOW,
                   recipient_user_id=office.user, send_at=NOW, status="failed", attempts=3),
             FlowEffect(tenant_id=office.tenant, run_id=suspended, node="send", visit=1, capability="mail.send_approved",

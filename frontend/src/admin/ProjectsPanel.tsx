@@ -8,6 +8,8 @@ import { message } from '../messages'
 import { formatDateTime, labelOr } from '../panel/labels'
 import { createCarteira, newIdempotencyKey, type InstallationStep, type Project } from '../services/admin'
 import { Field } from '../ui/controls'
+import AutomationSection from './AutomationSection'
+import ModelProfilesSection from './ModelProfilesSection'
 import { useApply } from './useApply'
 
 function NewCarteira({ project, onCreated }: { project: Project; onCreated: () => void }) {
@@ -70,6 +72,8 @@ export default function ProjectsPanel({ projects, onChanged }: { projects: Proje
           {project.carteiras.length ? project.carteiras.map(item => item.name).join(', ') : message(locale, 'admin.projects.noCarteiras')}
         </p>
         <NewCarteira project={project} onCreated={onChanged} />
+        <AutomationSection project={project} />
+        <ModelProfilesSection project={project} />
       </li>)}
     </ul>
   </div>

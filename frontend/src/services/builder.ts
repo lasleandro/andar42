@@ -47,6 +47,10 @@ export type Palette = {
   types: { key: string; states: string[]; identifier?: string | null; attributes?: { name: string; range: string; required: boolean }[]; schema?: unknown }[]
   links?: { key: string; from: string; to: string; cardinality: string }[]
   roles: string[]; desks: { key: string; title: string }[]
+  /** The model profiles `template.yaml` declares (roadmap MS5): a model step may name one. */
+  model_profiles?: { key: string; description: string }[]
+  /** The published libraries' flows a subflow may call (roadmap MS6): copied into the template when the flow is saved. */
+  libraries?: { library: string; version: number; id: string; title: string; inputs: Record<string, string>; outcomes: string[] }[]
   /** The closed choices of the part forms, from the declarations' own loaders. */
   grammar?: { kernel_types: string[]; scalar_ranges: string[]; containers: string[]; cardinalities: string[]; parameter_ranges: string[]; principals: string[]; value_types?: string[]; verbs?: string[] }
   /** The parts a new template starts from (by path, as content), offered to a draft made before them. */

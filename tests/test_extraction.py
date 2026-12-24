@@ -10,9 +10,13 @@ import pytest
 from sqlalchemy import select
 
 from backend.app.connectors.model import Completion, ModelError
-from backend.app.models import Case, DocumentReference, Entry, Evidence, Extraction, ModelCall
-from backend.app.services import model_calls
-from backend.app.services.extraction import FieldSpec, Source, evidence_of, extract_case, locate, prompt
+from backend.app.flows.compiler import PARAMS
+from backend.app.models import (Case, DocumentReference, Entry, Evidence, Extraction, FlowEffect, FlowRun, FlowVersion,
+                                ModelCall)
+from backend.app.ontology.declaration import parse_ontology
+from backend.app.services import model_calls, object_actions
+from backend.app.services.extraction import (FieldSpec, Source, evidence_of, extract_case, extract_entry, fields_of_type,
+                                             locate, prompt)
 from backend.app.services.templates import template_settings
 from fake_workspace import FakeWorkspace
 from pdf_samples import make_pdf
@@ -170,3 +174,97 @@ def test_extract_case_without_text_or_model_takes_the_manual_path(pg_engine, mak
     with office.installed.db() as db:
         assert db.scalars(select(Extraction.failure)).one() == failure
     assert model.requests == []
+
+
+# ── An entry read before its case (roadmap MS2) ─────────────────────────────
+
+INVOICE_TEXT = "Segue a nota NF-0042 da Alfa Ltda, no valor de 1500.00, com vencimento em 2027-01-10."
+INVOICE = parse_ontology("""
+types:
+  invoice:
+    attributes:
+      number: {range: text, required: true, description: "Número da nota"}
+      amount: {range: money, required: true, description: "Valor total"}
+      due_on: {range: date, description: "Vencimento"}
+      tax_id: {range: text, description: "CNPJ do fornecedor"}
+""")
+
+
+class EntryWithMessage:
+    """An entry that has arrived by e-mail and has no case yet: only its message's text to read."""
+
+    def __init__(self, pg_engine, make_member, key: str | None = None, text: str = INVOICE_TEXT):
+        self.installed = Installed(pg_engine, make_member, key)
+        self.workspace = FakeWorkspace()
+        message = self.workspace.deliver(self.installed.mailboxes[0], subject="Nota fiscal", text=text)
+        with self.installed.db() as db:
+            entry = Entry(tenant_id=self.installed.tenant, project_id=self.installed.project, source="gmail",
+                          source_key=f"{self.installed.mailboxes[0]}:{message.message_id}", subject=message.subject,
+                          body_text=message.text, received_at=datetime.now(timezone.utc), status="started")
+            db.add(entry)
+            db.flush()
+            self.entry = entry.id
+            model_calls.set_key(db, self.installed.tenant, None, "k" * 39, "gemini-2.5-flash")
+            db.commit()
+
+    def answer(self, **values: str) -> dict:
+        return {"fields": [{"name": name, "value": value, "source": f"entry:{self.entry}", "page": 1,
+                            "excerpt": INVOICE_TEXT} for name, value in values.items()]}
+
+
+@pytest.mark.postgres
+def test_extract_entry_reads_the_message_before_any_case(pg_engine, make_member, memory_secrets):
+    office = EntryWithMessage(pg_engine, make_member)
+    fields = fields_of_type(INVOICE.types["invoice"])
+
+    outcome, extraction = extract_entry(office.installed.sessions, office.installed.tenant, office.entry,
+                                        office.workspace, provider_for=ScriptedModel(office.answer(
+                                            number="NF-0042", amount="1500.00")), fields=fields, instructions="Leia.")
+
+    assert outcome == "complete"  # the required ones were found in the message itself
+    with office.installed.db() as db:
+        stored = db.get(Extraction, extraction)
+        assert (stored.entry_id, stored.case_id) == (office.entry, None)
+        amount = db.scalars(select(Evidence).where(Evidence.extraction_id == extraction, Evidence.field == "amount")).one()
+        assert (amount.entry_id, amount.located, amount.document_id) == (office.entry, True, None)
+
+
+@pytest.mark.postgres
+def test_extract_entry_without_text_is_unreadable(pg_engine, make_member, memory_secrets):
+    office = EntryWithMessage(pg_engine, make_member, text="")
+    model = ScriptedModel({"fields": []})
+
+    outcome, _ = extract_entry(office.installed.sessions, office.installed.tenant, office.entry, office.workspace,
+                               provider_for=model, fields=fields_of_type(INVOICE.types["invoice"]), instructions="Leia.")
+
+    assert outcome == "unreadable" and model.requests == []
+
+
+@pytest.mark.postgres
+def test_entry_extract_connector_gives_each_value_fitting_its_type(pg_engine, make_member, memory_secrets,
+                                                                   service_account_key, monkeypatch):
+    office = EntryWithMessage(pg_engine, make_member, key=service_account_key)
+    monkeypatch.setattr(object_actions, "template_ontology", lambda key: INVOICE)
+    monkeypatch.setattr(object_actions, "template_settings", lambda key: {})
+    with office.installed.db() as db:
+        version = FlowVersion(tenant_id=office.installed.tenant, project_id=office.installed.project, flow_key="intake",
+                              version=1, title="Intake", definition={}, digest="0" * 64)
+        db.add(version)
+        db.flush()
+        run = FlowRun(tenant_id=office.installed.tenant, project_id=office.installed.project, flow_version_id=version.id,
+                      inputs={"inputs.entry": str(office.entry)})
+        db.add(run)
+        db.flush()
+        key = f"t{office.installed.tenant}-r{run.id}-read-v1"
+        db.add(FlowEffect(tenant_id=office.installed.tenant, run_id=run.id, node="read", visit=1,
+                          capability="entry.extract", idempotency_key=key, receipt={}))
+        db.commit()
+    model = ScriptedModel(office.answer(number="NF-0042", amount="1500", due_on="10/01/2027"))
+    action = object_actions.EntryExtractAction(pg_engine, lambda secret, operator: office.workspace, model)
+
+    result = action.execute(office.installed.tenant, key, {PARAMS: {"type": "invoice"}, "entry": str(office.entry)})
+
+    assert result.outcome == "ok"
+    # a date not in ISO form does not fit its type and stays empty, as does a field not found
+    assert {k: result.outputs[k] for k in ("number", "amount", "due_on", "tax_id")} == {
+        "number": "NF-0042", "amount": "1500", "due_on": None, "tax_id": None}

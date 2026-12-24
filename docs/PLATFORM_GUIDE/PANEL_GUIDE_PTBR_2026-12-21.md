@@ -29,6 +29,10 @@ liberada na planilha, vira uma **entrada**. Para cada entrada, o Andar 42 procur
 
 Nada é escrito no Drive ou na planilha de registro antes de alguém liberar o conflito de um caso novo.
 
+Conforme o modelo do projeto, o Andar 42 também pode ler o e-mail e os anexos antes de procurar o caso, para saber do
+que se trata (por exemplo, uma nota fiscal a pagar ou outra mensagem) e seguir o caminho certo. A leitura é feita na
+hora e nada do conteúdo é guardado fora do lugar de origem. Quando a leitura fica em dúvida, quem decide é uma pessoa.
+
 ## A fila
 
 O **Painel** mostra o trabalho em aberto de dois jeitos, com os mesmos dados e as mesmas ferramentas: o **Quadro** e a
@@ -236,7 +240,8 @@ exemplo:
 
 Os eventos aparecem do mais recente ao mais antigo, agrupados por dia (Hoje, Ontem e as datas anteriores). Cada linha
 mostra quem fez: o avatar da pessoa, o robô do agente, um ícone de caixa de entrada para quem mandou um e-mail ou uma
-linha de planilha, e uma engrenagem para a própria plataforma. Ao lado ficam há quanto tempo foi (passe o mouse para
+linha de planilha, e uma engrenagem para a própria plataforma, inclusive quando uma regra decidiu uma tarefa no lugar
+de uma pessoa. Ao lado ficam há quanto tempo foi (passe o mouse para
 ver a data e a hora), a mesa e o código do caso, que abre a página dele.
 
 Os nomes são os de agora: se uma pessoa mudou de nome, os eventos antigos mostram o nome novo; se saiu do escritório,
@@ -314,6 +319,14 @@ valor**. Corrija o que estiver errado, complete o que faltar e clique em **Confi
 tarefa. O Andar 42 guarda o valor lido e o confirmado, com quem confirmou, e um valor que você não mudou continua
 ligado ao trecho de onde veio. Se alguém mudou os valores enquanto você conferia, eles são recarregados para você
 conferir de novo.
+
+**Tarefas que uma regra decide.** Quando o modelo do projeto permite e quem administra o escritório escolheu, uma
+regra pode decidir uma tarefa sem passar por ninguém: por exemplo, aceitar os valores de uma nota fiscal lidos sem
+nenhuma dúvida, ou dar a segunda aprovação de um pagamento abaixo do limite do escritório. Essas tarefas não aparecem
+na fila; o evento mostra que a plataforma decidiu. Quando a leitura tem alguma dúvida, a tarefa vem para uma pessoa,
+como sempre. Uma regra nunca recusa uma aprovação: recusar é sempre de uma pessoa. Quando um valor aceito pela regra é
+corrigido depois por uma pessoa, a correção fica registrada com o nome dela, e o escritório usa essas correções para
+decidir se a regra continua.
 
 Uma regra do escritório pode recusar uma decisão, mesmo de quem tem o papel para tomá-la: por exemplo, quem cadastrou
 uma nota não pode ser também quem a aprova, ou uma nota acima de um valor pede uma segunda aprovação de outra pessoa.

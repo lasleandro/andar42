@@ -22,7 +22,7 @@ from ..ontology.policies import PARAMETER_RANGES, PRINCIPALS
 from ..ontology.schemas import type_json_schema
 from .template_sections import NEEDS
 from .template_store import STARTER_PARTS
-from .templates import Template, template_office
+from .templates import Template, template_model_profiles, template_office
 
 #: Each node type, the class its schema is named by, and how it leaves (besides `on_limit` with `max_visits`).
 NODE_TYPES = (
@@ -45,6 +45,8 @@ def _choices(parameter: str, ontology: Ontology) -> list[str]:
         return sorted(ontology.types)
     if parameter == "link":
         return sorted(ontology.links)
+    if parameter == "classes":
+        return sorted(ontology.choices)
     return []
 
 
@@ -123,8 +125,9 @@ def _roles(template: Template, catalog: Catalog) -> list[str]:
     return sorted(used | seated)
 
 
-def palette(template: Template, catalog: Catalog) -> dict[str, Any]:
-    """The palette of a draft, from the catalog its flows are checked against (`template_store.version_catalog`)."""
+def palette(template: Template, catalog: Catalog, libraries: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The palette of a draft, from the catalog its flows are checked against (`template_store.version_catalog`),
+    with the published libraries' flows its subflows may call (roadmap MS6)."""
     schemas = definition_json_schema()["$defs"]
     ontology = catalog.ontology
     return {
@@ -137,12 +140,15 @@ def palette(template: Template, catalog: Catalog) -> dict[str, Any]:
                       for key, f in sorted(catalog.functions.items())],
         "flows": [{"id": d.id, "version": d.version, "title": d.title, "inputs": dict(d.inputs),
                    "outcomes": sorted({n.outcome for n in d.nodes.values() if isinstance(n, Conclusion)})}
-                  for (_, _), d in sorted(catalog.flows.items())],
+                  for (called, _), d in sorted(catalog.flows.items()) if called == d.id],
+        "libraries": libraries or [],
         "types": _types(ontology),
         "links": [{"key": key, "from": link.from_type, "to": link.to_type, "cardinality": link.cardinality}
                   for key, link in sorted(ontology.links.items())],
         "roles": _roles(template, catalog),
         "desks": [{"key": d["key"], "title": d.get("title", d["key"])} for d in template_office(template).get("desks") or []],
+        "model_profiles": [{"key": key, "description": description}
+                           for key, description in template_model_profiles(template).items()],
         "grammar": GRAMMAR,
         "starter": STARTER_PARTS,
     }

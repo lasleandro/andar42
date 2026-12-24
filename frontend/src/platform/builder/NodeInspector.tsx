@@ -1,36 +1,17 @@
-import { useEffect, useId, useState, type KeyboardEvent } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { useId } from 'react'
+import { Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
-import { NativeSelect } from '../../components/ui/native-select'
 import { useLocale } from '../../localeContext'
 import { message } from '../../messages'
 import { labelOr } from '../../panel/labels'
 import type { CapabilityInfo, FlowNode, Palette, Problem } from '../../services/builder'
-import { Field } from '../../ui/controls'
+import AutomationFields from './AutomationFields'
+import type { Condition } from './conditions'
+import DecisionFields from './DecisionFields'
 import { callingFlow, withDecisions } from './flowModel'
+import { CommitInput, Select, asText } from './inspectorFields'
 import { Where, systemsOf, type Place } from './parts/fields'
 
-/** A text field that commits on Enter or when it loses focus: one save per edit, not per key. */
-function CommitInput({ label, value, onCommit, list, pattern }:
-  { label: string; value: string; onCommit: (text: string) => void; list?: string; pattern?: string }) {
-  const [text, setText] = useState(value)
-  useEffect(() => setText(value), [value])
-  const commit = () => { if (text !== value) onCommit(text) }
-  const onKey = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter') commit() }
-  return <Field label={label}><Input value={text} list={list} pattern={pattern} onChange={event => setText(event.target.value)}
-    onBlur={commit} onKeyDown={onKey} /></Field>
-}
-
-function Select({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
-  const known = options.some(([key]) => key === value)
-  return <Field label={label}><NativeSelect value={value} onChange={event => onChange(event.target.value)}>
-    {!known && <option value={value}>{value}</option>}
-    {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-  </NativeSelect></Field>
-}
-
-const asText = (value: unknown) => (value === undefined || value === null ? '' : String(value))
 const choicesOf = (parameter: CapabilityInfo['parameters'][number], params: Record<string, string>): string[] =>
   Array.isArray(parameter.choices) ? parameter.choices : parameter.choices[params[parameter.depends_on ?? ''] ?? ''] ?? []
 
@@ -50,9 +31,11 @@ function ListInput({ label, value, list, onCommit }: { label: string; value: unk
     onCommit={text => { const items = text.split(',').map(item => item.trim()).filter(Boolean); onCommit(items.length ? items : undefined) }} />
 }
 
-type Others = { tasks: string[]; end: string }
+type Others = { tasks: string[]; end: string; modelSteps: string[] }
 
-function TypeFields({ node, palette, refs, others, onChange }: { node: FlowNode; palette: Palette | null; refs: string; others: Others; onChange: (node: FlowNode) => void }) {
+function TypeFields({ node, palette, reach, refs, others, onChange }: {
+  node: FlowNode; palette: Palette | null; reach: Record<string, string>; refs: string; others: Others; onChange: (node: FlowNode) => void
+}) {
   const { locale } = useLocale()
   const set = (field: string, value: unknown) => onChange({ ...node, [field]: value })
   const label = (field: string) => labelOr(locale, `admin.builder.field.${field}`, field)
@@ -66,6 +49,8 @@ function TypeFields({ node, palette, refs, others, onChange }: { node: FlowNode;
       <ListInput label={label('bind')} value={node.bind} list={refs} onCommit={items => set('bind', items)} />
       <ListInput label={label('separate_from')} value={node.separate_from} onCommit={items => set('separate_from', items)} />
       {others.tasks.length > 0 && <p className="text-xs text-ink-muted">{message(locale, 'admin.builder.tasksHint', { tasks: others.tasks.join(', ') })}</p>}
+      <AutomationFields automation={node.automation as Parameters<typeof AutomationFields>[0]['automation']} decisions={(node.decisions ?? []) as string[]}
+        modelSteps={others.modelSteps} reach={reach} refs={refs} onChange={automation => set('automation', automation)} />
     </>
     case 'connector.call': {
       const capability = palette?.capabilities.find(c => c.key === node.capability)
@@ -77,26 +62,15 @@ function TypeFields({ node, palette, refs, others, onChange }: { node: FlowNode;
         {capability?.parameters.map(parameter => <Select key={parameter.name} label={parameter.name} value={params[parameter.name] ?? ''}
           options={choicesOf(parameter, params).map(choice => [choice, choice])} onChange={choice => set('params', { ...params, [parameter.name]: choice })} />)}
         <Inputs names={Object.keys(variant?.inputs ?? capability?.inputs ?? {})} value={inputs} refs={refs} onChange={value => set('inputs', value)} />
+        {(capability?.touches?.some(t => t.system === 'model') || node.model !== undefined) && <Select label={label('model')}
+          value={asText(node.model)} onChange={profile => set('model', profile || undefined)}
+          options={[['', message(locale, 'admin.builder.defaultModel')],
+            ...(palette?.model_profiles ?? []).map(p => [p.key, `${p.key} · ${p.description}`] as [string, string])]} />}
         {(capability?.protected || node.approval !== undefined) && <Select label={label('approval')} value={asText(node.approval)}
           options={[['', '-'], ...others.tasks.map(task => [task, task] as [string, string])]} onChange={task => set('approval', task || undefined)} />}
       </>
     }
-    case 'decision': {
-      const conditions = (node.when ?? []) as { ref: string; equals: unknown; then: string }[]
-      const put = (index: number, change: Partial<{ ref: string; equals: unknown }>) =>
-        set('when', conditions.map((c, i) => i === index ? { ...c, ...change } : c))
-      return <fieldset className="flex flex-col gap-2"><legend className="text-xs font-bold text-navy">{label('when')}</legend>
-        {conditions.map((condition, index) => <div key={index} className="flex items-end gap-2">
-          <CommitInput label={message(locale, 'admin.builder.field.ref', { n: index + 1 })} value={condition.ref} list={refs} onCommit={text => put(index, { ref: text.trim() })} />
-          <CommitInput label={label('equals')} value={asText(condition.equals)}
-            onCommit={text => put(index, { equals: text === 'true' ? true : text === 'false' ? false : text })} />
-          {conditions.length > 1 && <Button variant="outline" size="sm" aria-label={message(locale, 'admin.builder.removeCondition', { n: index + 1 })}
-            onClick={() => set('when', conditions.filter((_, i) => i !== index))}><Trash2 size={14} aria-hidden="true" /></Button>}
-        </div>)}
-        <Button variant="outline" size="sm" className="self-start" onClick={() => set('when', [...conditions, { ...conditions[0], equals: '' }])}>
-          <Plus size={14} aria-hidden="true" />{message(locale, 'admin.builder.addCondition')}</Button>
-      </fieldset>
-    }
+    case 'decision': return <DecisionFields when={(node.when ?? []) as Condition[]} reach={reach} refs={refs} onChange={when => set('when', when)} />
     case 'wait.timer': return <>
       {/* a wait takes a duration or a date to wait until: setting one takes the other away */}
       <CommitInput label={label('duration')} value={asText(node.duration)}
@@ -108,10 +82,21 @@ function TypeFields({ node, palette, refs, others, onChange }: { node: FlowNode;
         onChange={role => set('owner', role || undefined)} />
     </>
     case 'subflow': {
-      const flow = palette?.flows.find(f => f.id === node.flow)
+      // the template's flows by id, and the libraries' flows (roadmap MS6) by library, version and id
+      const libraries = palette?.libraries ?? []
+      const libraryValue = (f: { library: string; version: number; id: string }) => `${f.library}/${f.version}/${f.id}`
+      const value = node.library ? `${node.library}/${node.version}/${node.flow}` : asText(node.flow)
+      const flow = node.library ? libraries.find(f => libraryValue(f) === value) : palette?.flows.find(f => f.id === node.flow)
+      const choose = (chosen: string) => {
+        const fromLibrary = libraries.find(f => libraryValue(f) === chosen)
+        const own = palette?.flows.find(f => f.id === chosen)
+        if (fromLibrary) onChange({ ...callingFlow(node, fromLibrary, others.end), library: fromLibrary.library })
+        else if (own) onChange({ ...callingFlow(node, own, others.end), library: undefined })
+      }
       return <>
-        <Select label={label('flow')} value={asText(node.flow)} options={(palette?.flows ?? []).map(f => [f.id, f.title || f.id])}
-          onChange={id => { const chosen = palette?.flows.find(f => f.id === id); if (chosen) onChange(callingFlow(node, chosen, others.end)) }} />
+        <Select label={label('flow')} value={value} onChange={choose} options={[
+          ...(palette?.flows ?? []).map(f => [f.id, f.title || f.id] as [string, string]),
+          ...libraries.map(f => [libraryValue(f), message(locale, 'admin.builder.libraryFlow', { flow: f.title || f.id, library: f.library, version: f.version })] as [string, string])]} />
         <Inputs names={Object.keys(flow?.inputs ?? {})} value={inputs} refs={refs} onChange={value => set('inputs', value)} />
       </>
     }
@@ -173,7 +158,7 @@ export default function NodeInspector({ nodeKey, node, palette, reach, problems,
     <p className="text-xs font-bold uppercase tracking-wide text-accent">{labelOr(locale, `admin.builder.type.${node.type}`, node.type)}</p>
     <CommitInput label={message(locale, 'admin.builder.field.key')} value={nodeKey} pattern="[a-z](_?[a-z0-9])*" onCommit={text => onRename(text.trim())} />
     {node.type !== 'conclusion' && <CommitInput label={message(locale, 'admin.builder.field.title')} value={asText(node.title)} onCommit={text => onChange({ ...node, title: text })} />}
-    <TypeFields node={node} palette={palette} refs={refs} others={others} onChange={onChange} />
+    <TypeFields node={node} palette={palette} reach={reach} refs={refs} others={others} onChange={onChange} />
     {node.type !== 'conclusion' && <CommitInput label={message(locale, 'admin.builder.field.max_visits')} value={asText(node.max_visits)}
       pattern="[0-9]*" onCommit={text => onChange(limited(node, text, others.end))} />}
     <CommitInput label={message(locale, 'admin.builder.field.note')} value={asText(node.note)} onCommit={text => onChange({ ...node, note: text || undefined })} />

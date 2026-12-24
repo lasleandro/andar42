@@ -14,7 +14,7 @@
   "home.choose.settings": "Pessoas, papéis, conectores, chaves e mesas.",
   "home.choose.office": "As mesas, os casos e as tarefas da equipe.",
   "home.choose.projects": "Projetos do escritório",
-  "home.choose.platform": "Os escritórios clientes e o estado da plataforma.",
+  "home.choose.platform": "A situação deste escritório e os modelos instalados nele.",
   "offices.title": "Escolha um escritório",
   "offices.lead": "Os escritórios em que você trabalha, com os seus papéis em cada um. Os papéis decidem o que você encontra ao abrir o escritório.",
   "offices.mine": "Meus escritórios",
@@ -35,5 +35,16 @@
   "offices.confirmResume": "Reativar {office}?",
   "offices.confirmResumeText": "As pessoas do escritório voltam a entrar com os papéis que já tinham.",
   "offices.seeAll": "Ver todos os escritórios",
-  "offices.loading": "Lendo os escritórios…"
+  "offices.loading": "Lendo os escritórios…",
+  "offices.nav": "Escritórios",
+  "offices.platformLabel": "Plataforma",
+  "offices.platform": "Plataforma",
+  "offices.platformLead": "O que vale para todos os escritórios, na configuração da plataforma.",
+  "offices.card.templates": "Os modelos de trabalho e o construtor.",
+  "offices.card.installations": "Os modelos instalados em cada escritório.",
+  "offices.card.operators": "Quem tem o papel de operador da plataforma.",
+  "offices.card.trail": "O que foi feito no console, por quem e quando.",
+  "offices.showRetired": "Mostrar encerrados",
+  "offices.cannotSuspendCurrent": "Você está neste escritório agora. Para suspendê-lo, abra outro antes.",
+  "offices.sandbox": "Sandbox da plataforma"
 }

@@ -2,7 +2,9 @@
 
 Every member:
 - `GET /api/v1/oauth/requests/{id}` and `POST .../decision`: the consent page. The person is signed in; the tenant is
-  the one of their session. A client the tenant does not allow is refused (403 `AI_CLIENT_NOT_ALLOWED`).
+  the one of their session. A client the tenant does not allow is refused (403 `AI_CLIENT_NOT_ALLOWED`); so is a
+  request of the template builder (roadmap BM1) that is not a platform operator's, or of an assistant the console has
+  not given the builder (roadmap CA1).
 - `GET /api/v1/oauth/connected-apps` and `DELETE .../{tenant_id}/{connection_id}`: the assistants connected under the
   person's name, in every office, and ending one at once.
 - `GET /api/v1/oauth/chat-clients`: what the person needs to connect their own assistant.
@@ -94,11 +96,13 @@ def _pending(db: Session, request_id: str):
 @router.get("/oauth/requests/{request_id}")
 def authorization_request(request_id: str, principal: Principal = Depends(get_principal),
                           db: Session = Depends(get_db)) -> dict:
-    """What the person is asked to allow: the assistant, what it may read, and in which tenant."""
+    """What the person is asked to allow: the assistant, what it may read (or, for the builder, draft), and in which
+    tenant."""
     request, client = _pending(db, request_id)
     tenant = db.get(Tenant, principal.tenant_id)
+    allowed = oauth_server.may_approve(db, principal, request)
     return {"data": {"client_name": client.client_name, "scopes": request.scopes.split(), "tenant": tenant.display_name,
-                     "allowed": ai_client_policy.is_client_allowed(db, principal.tenant_id, client.client_id)}}
+                     "builder": oauth_server.builds(request.scopes), "allowed": allowed}}
 
 
 @router.post("/oauth/requests/{request_id}/decision")

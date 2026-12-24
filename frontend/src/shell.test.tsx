@@ -41,15 +41,15 @@ describe('where a person starts (FC6b step 1)', () => {
     expect(replacePage).not.toHaveBeenCalled()
   })
 
-  it('offers a platform operator the platform\'s settings too', async () => {
+  it('offers a platform operator what the platform does in this office too', async () => {
     renderAs(['tenant_admin'], '/', [], true)
-    expect((await screen.findByRole('link', { name: /Configuração da plataforma Os escritórios clientes/ })).getAttribute('href')).toBe('/platform')
+    expect((await screen.findByRole('link', { name: /Plataforma neste escritório A situação deste escritório/ })).getAttribute('href')).toBe('/platform/office')
     expect(screen.getByRole('link', { name: /Configuração do escritório Pessoas, papéis/ })).toBeTruthy()
   })
 
   it('offers a platform operator who only configures the office both settings', async () => {
     renderAs(['settings_admin'], '/', [], true)
-    expect(await screen.findByRole('link', { name: /Configuração da plataforma/ })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: /Plataforma neste escritório/ })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Escritório As mesas/ })).toBeNull()
     expect(replacePage).not.toHaveBeenCalled()
   })
@@ -118,5 +118,24 @@ describe('the header\'s search (FC6b step 1)', () => {
     renderAs(['settings_admin'], '/settings')
     await screen.findByRole('navigation', { name: 'Áreas' })
     expect(screen.queryByRole('searchbox', { name: 'Buscar casos' })).toBeNull()
+  })
+})
+
+describe('the platform\'s pages (roadmap PH0 and PH1)', () => {
+  it('wear the platform header: no office, no case search, the platform\'s tabs', async () => {
+    renderAs(['tenant_admin'], '/platform', [], true)
+    await screen.findByRole('navigation', { name: 'Áreas' })
+    expect(areas()).toEqual(['Escritórios', 'Configuração da plataforma'])
+    const banner = within(screen.getByRole('banner'))
+    expect(banner.getByText('Plataforma')).toBeTruthy()
+    expect(banner.queryByText('Escritório Modelo')).toBeNull()
+    expect(screen.queryByRole('searchbox', { name: 'Buscar casos' })).toBeNull()
+    expect(banner.getByRole('link', { name: 'Andar 42' }).getAttribute('href')).toBe('/offices')
+  })
+
+  it.each([[true, '/offices'], [false, null]])('lead an operator back to the offices from the account menu (operator: %s)', async (operator, href) => {
+    renderAs(['tenant_admin'], '/', [], operator)
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Menu da conta' }), { key: 'Enter' })
+    expect(screen.queryByRole('menuitem', { name: 'Escritórios' })?.getAttribute('href') ?? null).toBe(href)
   })
 })

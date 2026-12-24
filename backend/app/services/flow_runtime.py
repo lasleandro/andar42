@@ -22,19 +22,21 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ..core.database import set_tenant_context
+from ..flows.automation import level_of, rule_decision
 from ..flows.catalog import INTERNAL, Catalog
 from ..flows.definition import ConnectorCall, HumanTask, WaitTimer
 from ..flows.object_capabilities import acted_type
 from ..flows.effects import (CallResult, ConnectionSuspended, Connector, EffectUncertain, LookupUnsupported,
                              RecordingConnector)
-from ..models import FlowEffect, FlowRun, FlowTask, FlowTimer, NodeActivation, OfficeEvent
+from ..models import FlowEffect, FlowRun, FlowTask, FlowTimer, FlowVersion, NodeActivation, OfficeEvent, Project
 from .audit import record_event
 from .event_vocabulary import node_term, type_term
 from .templates import template_ontology
 from .office_events import SYSTEM, node_actor, record_office_event, run_scope
 from .connections import usable
-from .flow_tasks import open_task, still_holds
-from .policy_check import Refusal, effect_refusal
+from . import automation_levels
+from .flow_tasks import decide_by_rule, open_task, still_holds
+from .policy_check import Refusal, effect_refusal, parameters
 from .case_plan import close_if_reached
 
 #: Effect status to the outcome a connector node routes on.
@@ -83,7 +85,7 @@ class DatabaseRuntime:
                        .on_conflict_do_nothing(constraint="uq_flow_node_activations_visit"))
 
     def task(self, run_id: int, node: str, visit: int, spec: HumanTask, bound: dict[str, Any],
-             guards: dict[str, tuple[str, dict[str, Any]]]) -> str | None:
+             guards: dict[str, tuple[str, dict[str, Any]]], facts: dict[str, Any]) -> str | None:
         with self._tx() as db:
             row = self._task(db, run_id, node, visit)
             if row is not None:
@@ -93,7 +95,21 @@ class DatabaseRuntime:
         content = {effect: self.connectors[capability].fingerprint(self.tenant_id, inputs)
                    for effect, (capability, inputs) in guards.items()}
         with self._tx() as db:
-            return open_task(db, db.get(FlowRun, run_id), node, visit, spec, bound, content).decision
+            run = db.get(FlowRun, run_id)
+            ruled = self._by_rule(db, run, node, visit, spec, bound, content, facts) if spec.automation else None
+            return (ruled or open_task(db, run, node, visit, spec, bound, content)).decision
+
+    def _by_rule(self, db: Session, run: FlowRun, node: str, visit: int, spec: HumanTask, bound: dict[str, Any],
+                 content: dict[str, str], facts: dict[str, Any]) -> FlowTask | None:
+        """The task decided by its automation's rule, at the level the tenant chose (roadmap MS4); None when a person
+        decides it."""
+        project = db.get(Project, run.project_id)
+        flow_key = db.get(FlowVersion, run.flow_version_id).flow_key
+        level = level_of(spec.automation, automation_levels.chosen(project, flow_key, node))
+        decision = rule_decision(spec.automation, level, facts, parameters(project))
+        if decision is None:
+            return None
+        return decide_by_rule(db, run, node, visit, spec, bound, content, decision, level)
 
     def _task(self, db: Session, run_id: int, node: str, visit: int) -> FlowTask | None:
         return db.query(FlowTask).filter(FlowTask.run_id == run_id, FlowTask.node == node,
@@ -199,8 +215,11 @@ class DatabaseRuntime:
             if approval is None:
                 return "no_approval"
             approved = approval.content_digests.get(node)
-            receipt |= {"approval_task_id": approval.id, "approved_by": approval.decided_by, "approved_digest": approved}
-            if not still_holds(db, approval):
+            receipt |= {"approval_task_id": approval.id, "approved_by": approval.decided_by, "approved_digest": approved,
+                        "approved_by_rule": approval.decided_by_rule}
+            # A rule's approval (roadmap MS4) has no person to still hold the role: the published flow and the
+            # tenant's parameters are its authority, and its condition was checked on the values it approved.
+            if not approval.decided_by_rule and not still_holds(db, approval):
                 return "approver_no_longer_authorized"
         executed = connector.fingerprint(self.tenant_id, inputs)
         receipt |= {"executed_digest": executed, "matches_approval": executed == approved}
